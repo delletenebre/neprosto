@@ -340,10 +340,13 @@ class _DialogTitleBar extends StatelessWidget {
     );
     if (requiresInput) return heading;
     return Stack(
-      alignment: Alignment.centerLeft,
+      alignment: appleControls ? Alignment.centerLeft : Alignment.centerRight,
       children: [
         _DialogDragHandle(heading),
-        const Positioned(left: 3, child: _DialogCloseButton()),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 3),
+          child: _DialogCloseButton(),
+        ),
       ],
     );
   }
@@ -353,44 +356,51 @@ class _DialogCloseButton extends StatelessWidget {
   const _DialogCloseButton();
 
   @override
-  Widget build(BuildContext context) => m.IconButton(
-    tooltip: context.strings.close,
-    onPressed: () => Navigator.maybePop(context),
-    constraints: BoxConstraints.tight(const Size.square(28)),
-    padding: EdgeInsets.zero,
-    style: m.ButtonStyle(
-      tapTargetSize: m.MaterialTapTargetSize.shrinkWrap,
-      visualDensity: m.VisualDensity.standard,
-      animationDuration: Duration.zero,
-      splashFactory: m.NoSplash.splashFactory,
-      overlayColor: const WidgetStatePropertyAll(m.Colors.transparent),
-      iconColor: WidgetStateProperty.resolveWith(
-        (states) =>
-            states.contains(WidgetState.hovered) ||
-                states.contains(WidgetState.focused) ||
-                states.contains(WidgetState.pressed)
-            ? const Color(0xff69231e)
-            : m.Colors.transparent,
-      ),
-    ),
-    icon: Container(
-      width: 14,
-      height: 14,
-      alignment: Alignment.center,
-      decoration: const BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xffff6259), Color(0xffff8076)],
-        ),
-        border: Border.fromBorderSide(
-          BorderSide(color: Color(0xffe25750), width: .6),
+  Widget build(BuildContext context) {
+    final active = ModalRoute.isCurrentOf(context) ?? true;
+    return m.IconButton(
+      tooltip: context.strings.close,
+      onPressed: active ? () => Navigator.maybePop(context) : null,
+      constraints: BoxConstraints.tight(const Size.square(28)),
+      padding: EdgeInsets.zero,
+      style: m.ButtonStyle(
+        tapTargetSize: m.MaterialTapTargetSize.shrinkWrap,
+        visualDensity: m.VisualDensity.standard,
+        animationDuration: Duration.zero,
+        splashFactory: m.NoSplash.splashFactory,
+        overlayColor: const WidgetStatePropertyAll(m.Colors.transparent),
+        iconColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.hovered) ||
+                  states.contains(WidgetState.focused) ||
+                  states.contains(WidgetState.pressed)
+              ? const Color(0xff69231e)
+              : m.Colors.transparent,
         ),
       ),
-      child: const Icon(CupertinoIcons.xmark, size: 9),
-    ),
-  );
+      icon: Container(
+        width: 14,
+        height: 14,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: active ? null : context.colors.chrome,
+          gradient: active
+              ? const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xffff6259), Color(0xffff8076)],
+                )
+              : null,
+          border: Border.all(
+            color: active ? const Color(0xffe25750) : context.colors.line,
+            width: .6,
+          ),
+        ),
+        child: const Icon(CupertinoIcons.xmark, size: 9),
+      ),
+    );
+  }
 }
 
 class DeskDialog extends StatelessWidget {
@@ -595,8 +605,17 @@ class DeskPropertyGroup extends StatelessWidget {
       children: [
         for (final (i, row) in rows.indexed) ...[
           if (i > 0)
-            m.Divider(height: 1, thickness: .6, indent: 10, endIndent: 10, color: context.colors.line),
-          ConstrainedBox(constraints: const BoxConstraints(minHeight: 34), child: row),
+            m.Divider(
+              height: 1,
+              thickness: .6,
+              indent: 10,
+              endIndent: 10,
+              color: context.colors.line,
+            ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 34),
+            child: row,
+          ),
         ],
       ],
     ),

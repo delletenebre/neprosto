@@ -57,7 +57,12 @@ class PartFinishButton extends StatelessWidget {
               child: _Sample(current),
             ),
           if (grouped) value else Expanded(child: value),
-          Icon(grouped ? CupertinoIcons.chevron_right : CupertinoIcons.chevron_down, size: 13),
+          Icon(
+            grouped
+                ? CupertinoIcons.chevron_right
+                : CupertinoIcons.chevron_down,
+            size: 13,
+          ),
         ],
       ),
     );
@@ -250,10 +255,7 @@ class _Sample extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(3),
-    child: CustomPaint(
-      size: Size(35, height),
-      painter: _SamplePainter(finish),
-    ),
+    child: CustomPaint(size: Size(35, height), painter: _SamplePainter(finish)),
   );
 }
 

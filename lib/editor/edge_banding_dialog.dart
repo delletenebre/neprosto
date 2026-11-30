@@ -83,7 +83,12 @@ class EdgeBandingButton extends StatelessWidget {
               '${unit.format(band.thickness)} ${unit.symbol} · ${band.edges.length}/4',
               style: TextStyle(fontSize: 12, color: context.colors.muted),
             ),
-          Icon(grouped ? PhosphorIconsRegular.caretRight : PhosphorIconsRegular.caretDown, size: 13),
+          Icon(
+            grouped
+                ? PhosphorIconsRegular.caretRight
+                : PhosphorIconsRegular.caretDown,
+            size: 13,
+          ),
         ],
       ),
     );

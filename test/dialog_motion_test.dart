@@ -67,7 +67,14 @@ void main() {
         of: surface,
         matching: find.byTooltip('Закрыть'),
       );
-      expect(tester.getCenter(close).dx, lessThan(tester.getRect(title).left));
+      final closeBounds = tester.getRect(close);
+      final titleBounds = tester.getRect(title);
+      if (defaultTargetPlatform == TargetPlatform.macOS ||
+          defaultTargetPlatform == TargetPlatform.iOS) {
+        expect(closeBounds.right, lessThan(titleBounds.left));
+      } else {
+        expect(closeBounds.left, greaterThan(titleBounds.right));
+      }
       const delta = Offset(77, -42);
       await tester.drag(title, delta, kind: PointerDeviceKind.mouse);
       await tester.pumpAndSettle();
@@ -82,7 +89,9 @@ void main() {
     },
     variant: TargetPlatformVariant({
       TargetPlatform.macOS,
+      TargetPlatform.iOS,
       TargetPlatform.windows,
+      TargetPlatform.linux,
     }),
   );
 

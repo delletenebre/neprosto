@@ -140,12 +140,7 @@ Future<Project?> _editGroupSize(
             ),
           const SizedBox(height: 8),
           DeskPropertyGroup(
-            rows: [
-              PartFinishButton(
-                  finish,
-                  (v) => update(() => finish = v),
-              ),
-            ],
+            rows: [PartFinishButton(finish, (v) => update(() => finish = v))],
           ),
         ],
       ),

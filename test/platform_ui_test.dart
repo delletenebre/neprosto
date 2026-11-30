@@ -870,6 +870,14 @@ void main() {
       await mouse.removePointer();
       await t.sendKeyEvent(LogicalKeyboardKey.tab);
       await t.pumpAndSettle();
+      final closeGlyph = find.descendant(
+        of: find.byTooltip('Закрыть'),
+        matching: find.byIcon(cu.CupertinoIcons.xmark),
+      );
+      expect(Focus.of(t.element(closeGlyph)).hasFocus, isTrue);
+      expect(IconTheme.of(t.element(closeGlyph)).color!.a, 1);
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      await t.pumpAndSettle();
       await t.sendKeyEvent(LogicalKeyboardKey.tab);
       await t.pumpAndSettle();
       expect(Focus.of(t.element(label)).hasFocus, isTrue);

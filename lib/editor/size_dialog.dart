@@ -280,15 +280,30 @@ Future<List<Beam>?> _editParts(
             DeskPropertyGroup(
               rows: [
                 PartFinishButton(common((b) => b.finish), (finish) {
-                  update(() => drafts = [for (final b in drafts) b.copy(finish: finish)]);
+                  update(
+                    () => drafts = [
+                      for (final b in drafts) b.copy(finish: finish),
+                    ],
+                  );
                 }),
                 if (!multiple && drafts.single.supportsEdgeBanding)
-                  EdgeBandingButton(drafts.single, editor.displayUnit, () async {
-                    final banding = await editEdgeBanding(ctx, drafts.single, editor.displayUnit);
-                    if (ctx.mounted && banding != null) {
-                      update(() => drafts[0] = drafts.single.copy(banding: banding));
-                    }
-                  }),
+                  EdgeBandingButton(
+                    drafts.single,
+                    editor.displayUnit,
+                    () async {
+                      final banding = await editEdgeBanding(
+                        ctx,
+                        drafts.single,
+                        editor.displayUnit,
+                      );
+                      if (ctx.mounted && banding != null) {
+                        update(
+                          () =>
+                              drafts[0] = drafts.single.copy(banding: banding),
+                        );
+                      }
+                    },
+                  ),
               ],
             ),
           ],
