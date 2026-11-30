@@ -3,6 +3,7 @@ import 'palette.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/services.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart' show Tooltip;
@@ -232,7 +233,82 @@ class DialogHistoryIntent extends Intent {
   final bool redo;
 }
 
+/// Shares the available drag area with the title bar. A null alignment keeps
+/// the panel at its initial position, which can be centered or anchored.
+class DeskDialogPlacement extends StatefulWidget {
+  const DeskDialogPlacement({
+    super.key,
+    required this.insets,
+    required this.builder,
+  });
+
+  final EdgeInsets insets;
+  final Widget Function(Alignment? alignment, GlobalKey surface) builder;
+
+  @override
+  State<DeskDialogPlacement> createState() => _DeskDialogPlacementState();
+}
+
+class _DeskDialogPlacementState extends State<DeskDialogPlacement> {
+  final _fallbackSurface = GlobalKey();
+  GlobalKey get surface =>
+      DeskDialogRoute.surfaceKey(context) ?? _fallbackSurface;
+  Alignment? alignment;
+  Offset grabOffset = Offset.zero;
+
+  void start(DragStartDetails details) {
+    final panel = surface.currentContext!.findRenderObject()! as RenderBox;
+    grabOffset = panel.globalToLocal(details.globalPosition);
+  }
+
+  void move(DragUpdateDetails details) {
+    final workspace = context.findRenderObject()! as RenderBox;
+    final panel = surface.currentContext!.findRenderObject()! as RenderBox;
+    final bounds = widget.insets.deflateRect(Offset.zero & workspace.size);
+    final point =
+        workspace.globalToLocal(details.globalPosition) -
+        grabOffset -
+        bounds.topLeft;
+    double align(double value, double travel) =>
+        travel > 0 ? 2 * (value / travel).clamp(0.0, 1.0) - 1 : 0;
+    final next = Alignment(
+      align(point.dx, bounds.width - panel.size.width),
+      align(point.dy, bounds.height - panel.size.height),
+    );
+    if (alignment != next) setState(() => alignment = next);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(alignment, surface);
+}
+
+class _DialogDragHandle extends StatelessWidget {
+  const _DialogDragHandle(this.child);
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final placement = context
+        .findAncestorStateOfType<_DeskDialogPlacementState>();
+    if (placement == null) return child;
+    return TextFieldTapRegion(
+      child: MouseRegion(
+        cursor: SystemMouseCursors.move,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          dragStartBehavior: DragStartBehavior.down,
+          onPanStart: placement.start,
+          onPanUpdate: placement.move,
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
 class DeskDialog extends StatelessWidget {
+  static const _inset = EdgeInsets.all(18);
   final Widget title, content;
   final List<Widget> actions;
   final bool compact;
@@ -251,6 +327,20 @@ class DeskDialog extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
+    if (compact) {
+      final placement = context
+          .findAncestorStateOfType<_DeskDialogPlacementState>();
+      return _buildPanel(context, null, placement?.surface);
+    }
+    return DeskDialogPlacement(
+      insets:
+          _inset +
+          (appleControls ? EdgeInsets.zero : MediaQuery.viewInsetsOf(context)),
+      builder: (alignment, surface) => _buildPanel(context, alignment, surface),
+    );
+  }
+
+  Widget _buildPanel(BuildContext context, Alignment? alignment, Key? surface) {
     final primary = actions
         .whereType<DeskButton>()
         .where((b) => b.primary)
@@ -260,38 +350,67 @@ class DeskDialog extends StatelessWidget {
         ? [primary, ...actions.where((action) => action != primary)]
         : actions;
     final divided = macControls && !compact;
-    final padding = EdgeInsets.all(appleControls ? 20 : 18);
+    final padding = divided ? 0.0 : (appleControls ? 20.0 : 18.0);
     final separator = SizedBox(
       height: .7,
       child: ColoredBox(color: context.colors.line),
     );
-    final surface = DeskDialogRoute.surfaceKey(context);
+    final heading = DefaultTextStyle.merge(
+      style: TextStyle(
+        fontSize: divided ? 15 : 17,
+        fontWeight: FontWeight.w600,
+        color: context.colors.ink,
+      ),
+      child: title,
+    );
     final body = Padding(
       key: appleControls ? null : surface,
-      padding: divided ? EdgeInsets.zero : padding,
+      padding: EdgeInsets.only(bottom: padding),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: divided
-                ? const EdgeInsets.symmetric(horizontal: 18, vertical: 12)
-                : EdgeInsets.zero,
-            child: DefaultTextStyle.merge(
-              style: TextStyle(
-                fontSize: divided ? 15 : 17,
-                fontWeight: FontWeight.w600,
-                color: context.colors.ink,
+          if (compact)
+            _DialogDragHandle(
+              SizedBox(
+                height: padding,
+                child: Center(
+                  child: Container(
+                    width: 26,
+                    height: 3,
+                    decoration: BoxDecoration(
+                      color: context.colors.line,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
               ),
-              child: title,
             ),
-          ),
+          if (compact && title is! Text)
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: padding),
+              child: heading,
+            )
+          else
+            _DialogDragHandle(
+              Padding(
+                padding: divided
+                    ? const EdgeInsets.symmetric(horizontal: 18, vertical: 12)
+                    : EdgeInsets.fromLTRB(
+                        padding,
+                        compact ? 0 : padding,
+                        padding,
+                        0,
+                      ),
+                child: heading,
+              ),
+            ),
           if (divided) separator else const SizedBox(height: 13),
           Flexible(
             child: SingleChildScrollView(
               padding: divided && insetContent
                   ? const EdgeInsets.all(16)
-                  : EdgeInsets.zero,
+                  : EdgeInsets.symmetric(horizontal: padding),
               child: content,
             ),
           ),
@@ -299,16 +418,17 @@ class DeskDialog extends StatelessWidget {
           Padding(
             padding: divided
                 ? const EdgeInsets.symmetric(horizontal: 16, vertical: 10)
-                : EdgeInsets.zero,
+                : EdgeInsets.symmetric(horizontal: padding),
             child: _DialogActions(buttons, leadingAction),
           ),
         ],
       ),
     );
-    final inset = EdgeInsets.all(compact ? 0 : 18);
+    final inset = compact ? EdgeInsets.zero : _inset;
     final constraints = BoxConstraints(maxWidth: maxWidth);
     final dialog = appleControls
-        ? Center(
+        ? Align(
+            alignment: alignment ?? Alignment.center,
             widthFactor: compact ? 1 : null,
             heightFactor: compact ? 1 : null,
             child: Padding(
@@ -341,6 +461,7 @@ class DeskDialog extends StatelessWidget {
             child: body,
           )
         : m.Dialog(
+            alignment: alignment,
             insetPadding: inset,
             constraints: constraints,
             shape: RoundedRectangleBorder(

@@ -346,36 +346,50 @@ Future<T?> _showSizeDialog<T>(
     barrierDismissible: true,
     barrierLabel: context.strings.closePartDimensions,
     barrierColor: const Color(0x18000000),
-    builder: (ctx) => CustomSingleChildLayout(
-      delegate: _PartDialogLayout(origin),
-      child: CallbackShortcuts(
+    builder: (ctx) {
+      final form = CallbackShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.escape): () =>
               Navigator.pop(ctx),
         },
         child: StatefulBuilder(builder: builder),
-      ),
-    ),
+      );
+      return DeskDialogPlacement(
+        insets: const EdgeInsets.all(_PartDialogLayout.gap),
+        builder: (alignment, _) => CustomSingleChildLayout(
+          delegate: _PartDialogLayout(origin, alignment),
+          child: form,
+        ),
+      );
+    },
   );
 }
 
 class _PartDialogLayout extends SingleChildLayoutDelegate {
+  static const gap = 12.0;
   final Offset origin;
-  _PartDialogLayout(this.origin);
+  final Alignment? alignment;
+  _PartDialogLayout(this.origin, this.alignment);
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
-    final width = math.min(302.0, math.max(0.0, constraints.maxWidth - 24));
+    final width = math.min(
+      302.0,
+      math.max(0.0, constraints.maxWidth - 2 * gap),
+    );
     return BoxConstraints(
       minWidth: width,
       maxWidth: width,
-      maxHeight: math.max(0.0, constraints.maxHeight - 24),
+      maxHeight: math.max(0.0, constraints.maxHeight - 2 * gap),
     );
   }
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
-    const gap = 12.0;
+    if (alignment case final moved?) {
+      final bounds = const EdgeInsets.all(gap).deflateRect(Offset.zero & size);
+      return moved.inscribe(childSize, bounds).topLeft;
+    }
     final x = origin.dx + gap + childSize.width <= size.width - gap
         ? origin.dx + gap
         : origin.dx - gap - childSize.width;
@@ -389,7 +403,8 @@ class _PartDialogLayout extends SingleChildLayoutDelegate {
   }
 
   @override
-  bool shouldRelayout(_PartDialogLayout old) => old.origin != origin;
+  bool shouldRelayout(_PartDialogLayout old) =>
+      old.origin != origin || old.alignment != alignment;
 }
 
 Future<double?> editDimensionLabel(

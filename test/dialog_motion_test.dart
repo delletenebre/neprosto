@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, kSecondaryMouseButton;
 import 'package:flutter/rendering.dart' show ClipRRectLayer;
@@ -10,6 +11,7 @@ import 'package:neprosto/editor/finish_picker.dart';
 import 'package:neprosto/editor/drawing.dart';
 import 'package:neprosto/editor/scene.dart';
 import 'package:neprosto/editor/model.dart';
+import 'package:neprosto/editor/parts_panel.dart';
 import 'package:neprosto/main.dart';
 
 void main() {
@@ -35,7 +37,7 @@ void main() {
       final route = ModalRoute.of(context)! as DeskDialogRoute;
       expect(route.source!.bounds, source);
       final surface = find.byKey(DeskDialogRoute.surfaceKey(context)!);
-      final target = tester.getRect(surface);
+      var target = tester.getRect(surface);
       expect(source.width, lessThan(target.width));
       expect(source.height, lessThan(target.height));
 
@@ -55,12 +57,52 @@ void main() {
       await tester.pump(half);
       expectFrame();
       await tester.pumpAndSettle();
+      final title = find.descendant(
+        of: surface,
+        matching: find.text('Настройки'),
+      );
+      const delta = Offset(77, -42);
+      await tester.drag(title, delta, kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      target = target.shift(delta);
+      expect(tester.getRect(surface), rectMoreOrLessEquals(target));
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pump();
       await tester.pump(half);
       expectFrame();
       await tester.pumpAndSettle();
       expect(surface, findsNothing);
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+    }),
+  );
+
+  testWidgets(
+    'Dragging keeps the full dialog inside the resized workspace',
+    (tester) async {
+      await mount(tester);
+      await tester.tap(find.byTooltip('Настройки'));
+      await tester.pumpAndSettle();
+      final surface = find.byKey(
+        DeskDialogRoute.surfaceKey(tester.element(find.byType(DeskDialog)))!,
+      );
+      final title = find.descendant(
+        of: surface,
+        matching: find.text('Настройки'),
+      );
+      await tester.drag(title, const Offset(-1600, -1000));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(surface), const Offset(18, 18));
+      await tester.drag(title, const Offset(1600, 1000));
+      await tester.pumpAndSettle();
+      expect(tester.getBottomRight(surface), const Offset(1262, 782));
+      await tester.binding.setSurfaceSize(const Size(960, 680));
+      await tester.pumpAndSettle();
+      expect(tester.getBottomRight(surface), const Offset(942, 662));
+      expect(tester.getRect(surface).topLeft.dx, greaterThanOrEqualTo(18));
+      expect(tester.getRect(surface).topLeft.dy, greaterThanOrEqualTo(18));
     },
     variant: TargetPlatformVariant({
       TargetPlatform.macOS,
@@ -102,24 +144,65 @@ void main() {
   );
 
   testWidgets(
-    'A nested finish dialog uses its own button inside the part dialog',
+    'A moved part dialog and its nested finish dialog move independently',
     (tester) async {
-      await mount(tester);
-      final row = find.byKey(const ValueKey(1)).first;
+      final nativeMenu = defaultTargetPlatform == TargetPlatform.macOS;
+      if (nativeMenu) {
+        const popup = MethodChannel('neprosto/popup');
+        final messenger = tester.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(popup, (call) async {
+          if (call.method != 'contextMenu') return null;
+          return (call.arguments['items'] as List).indexOf(
+            'Название и размеры…',
+          );
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(popup, null));
+      }
+      final project = Project.bench();
+      await mount(tester, Editor(project));
+      final label = find.descendant(
+        of: find.byType(PartsPanel),
+        matching: find.text(project.byId[1]!.name),
+      );
+      final row = find.ancestor(
+        of: label,
+        matching: find.byKey(const ValueKey(1)),
+      );
       await tester.tap(
-        row,
+        label,
         kind: PointerDeviceKind.mouse,
         buttons: kSecondaryMouseButton,
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Название и размеры…'));
-      await tester.pumpAndSettle();
+      if (!nativeMenu) {
+        await tester.tap(find.text('Название и размеры…'));
+        await tester.pumpAndSettle();
+      }
       final parent = find.byType(DeskDialog);
       final partRoute =
           ModalRoute.of(tester.element(parent))! as DeskDialogRoute;
       final rowBounds = tester.getRect(row);
       expect(partRoute.source!.bounds.topLeft, rowBounds.topLeft);
       expect(partRoute.source!.bounds.width, rowBounds.width);
+
+      final parentSurface = find.byKey(
+        DeskDialogRoute.surfaceKey(tester.element(parent))!,
+      );
+      final name = find.byKey(const ValueKey('part-dialog-name'));
+      await tester.enterText(name, 'Сиденье');
+      await tester.pump();
+      final nameFocus = FocusManager.instance.primaryFocus!;
+      final handle =
+          tester.getRect(parentSurface).topCenter + const Offset(0, 9);
+      await tester.dragFrom(
+        handle,
+        const Offset(-1600, -1000),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      final parentRect = tester.getRect(parentSurface);
+      expect(parentRect.topLeft, const Offset(12, 12));
+      expect(nameFocus.hasPrimaryFocus, isTrue);
 
       final button = find.descendant(
         of: parent,
@@ -132,10 +215,36 @@ void main() {
           ModalRoute.of(tester.element(find.byType(DeskDialog).last))!
               as DeskDialogRoute;
       expect(nested.source!.bounds, source);
+      final nestedSurface = find.byKey(
+        DeskDialogRoute.surfaceKey(
+          tester.element(find.byType(DeskDialog).last),
+        )!,
+      );
+      final title = tester
+          .widget<DeskDialog>(find.byType(DeskDialog).last)
+          .title;
+      final nestedRect = tester.getRect(nestedSurface);
+      const delta = Offset(95, 33);
+      await tester.drag(find.byWidget(title), delta);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(nestedSurface),
+        rectMoreOrLessEquals(nestedRect.shift(delta)),
+      );
+      expect(tester.getRect(parentSurface), parentRect);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(ModalRoute.of(tester.element(parent)), same(partRoute));
+      expect(tester.getRect(parentSurface), parentRect);
+      expect(
+        find.descendant(of: name, matching: find.text('Сиденье')),
+        findsOneWidget,
+      );
     },
+    variant: TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+    }),
   );
 
   testWidgets('Reduced motion presents and dismisses the panel immediately', (

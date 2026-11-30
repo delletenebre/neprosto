@@ -67,7 +67,7 @@ class DeskDialogRoute<T> extends RawDialogRoute<T> {
   final DialogSource? source;
   final _surface = GlobalKey();
 
-  static Key? surfaceKey(BuildContext context) {
+  static GlobalKey? surfaceKey(BuildContext context) {
     final route = ModalRoute.of(context);
     return route is DeskDialogRoute ? route._surface : null;
   }

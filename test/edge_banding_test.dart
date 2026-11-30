@@ -273,7 +273,13 @@ void main() {
       expect(t.widget<DeskButton>(all).onPressed, isNull);
       await tap(clear);
       expect(t.widget<DeskButton>(clear).onPressed, isNull);
-      final panel = t.getRect(find.byKey(const ValueKey('band-panel')));
+      final diagram = find.byKey(const ValueKey('band-panel'));
+      final original = t.getRect(diagram);
+      const move = Offset(140, -45);
+      await t.drag(find.text('Кромка · ${shelf().name}'), move);
+      await t.pumpAndSettle();
+      final panel = t.getRect(diagram);
+      expect(panel, rectMoreOrLessEquals(original.shift(move)));
       await t.tapAt(Offset(panel.left + 4, panel.bottom));
       await t.pumpAndSettle();
       await t.tapAt(Offset(panel.right, panel.top + 14));
