@@ -100,22 +100,82 @@ class AppLocalizationsKy extends AppLocalizations {
       'Терс эмес чегинүүнү жана оң кадамды киргизиңиз.';
 
   @override
-  String get addConnection => 'Бириктиргич кошуу';
+  String get fittingLibrary => 'Бекиткичтер китепканасы';
+
+  @override
+  String get fittingEditor => 'Бекиткичти түзөтүү';
+
+  @override
+  String get newFitting => 'Жаңы бекиткич';
+
+  @override
+  String get fittingName => 'Бекиткичтин аталышы';
+
+  @override
+  String get fittingSearch => 'Бекиткичти табуу';
+
+  @override
+  String get fittingHeight => 'Бийиктиги';
+
+  @override
+  String get fittingCommonDepth => 'Жалпы тереңдик';
+
+  @override
+  String get fittingFace => 'Тактанын бети';
+
+  @override
+  String get fittingEdge => 'Тактанын учу';
+
+  @override
+  String get fittingInvalid =>
+      'Аталышын, өлчөмдөрүн жана тешиктерин текшериңиз.';
+
+  @override
+  String get fittingDepthNeeded =>
+      'Бул схемага бургулоо тереңдиги керек. Редактордогу «Жалпы тереңдик» талаасын толтуруңуз.';
+
+  @override
+  String fittingSurfaceNeeded(String surface) {
+    return 'Бул бекиткичке керектүү бет — $surface.';
+  }
+
+  @override
+  String get fittingLoadError =>
+      'Бекиткичтер китепканасын окуу мүмкүн болгон жок.';
+
+  @override
+  String get fittingAddPoint =>
+      'Тешиктин борборун кошуу үчүн схеманы чыкылдатыңыз.';
+
+  @override
+  String get fittingOriginHint =>
+      '0 — орнотуу чекити. X оңго, Y ылдый багытталган. Түзөтүү үчүн тешикти чыкылдатыңыз.';
+
+  @override
+  String get connectionsTool => 'Бириктирүүлөр';
+
+  @override
+  String get connectionClick => 'Чыкылдатуу';
+
+  @override
+  String get connectionAltClick => 'Alt + чыкылдатуу';
+
+  @override
+  String get connectionShiftClick => 'Shift + чыкылдатуу';
+
+  @override
+  String get connectionEdges => 'Бирикменин четтеринен';
+
+  @override
+  String get connectionNearest => 'Жакынкы бирикмеге чейин';
+
+  @override
+  String connectionPlacementHint(String modifier) {
+    return 'Бирикмени чыкылдатып бекиткич коюңуз · $modifier — кадамсыз · $modifier + оң баскыч — база · Esc — чыгуу';
+  }
 
   @override
   String get connectionWoodScrew => 'Жыгач бурама';
-
-  @override
-  String get connectionDatumEdge => 'Эсептөө кыры';
-
-  @override
-  String get connectionKitCount => 'Топтомдордун саны';
-
-  @override
-  String get connectionEditKit => 'Топтомду жөндөө';
-
-  @override
-  String get connectionAllKits => 'Баары';
 
   @override
   String get connectionTouchRequired => 'Беттери тийишкен эки тетикти тандаңыз';
@@ -129,9 +189,6 @@ class AppLocalizationsKy extends AppLocalizations {
 
   @override
   String get dowel => 'Шкант';
-
-  @override
-  String get dowels => 'Шканттар';
 
   @override
   String get connectionRuler => 'Бириктиргич сызгычы';
@@ -150,23 +207,6 @@ class AppLocalizationsKy extends AppLocalizations {
 
   @override
   String get panelEdges => 'Кырлар';
-
-  @override
-  String get beforeHardware => 'Бекиткичке чейин';
-
-  @override
-  String get afterHardware => 'Бекиткичтен кийин';
-
-  @override
-  String get bothHardware => 'Эки жакта';
-
-  @override
-  String get chooseConnectionBase =>
-      'Эсеп баштала турган бурчка жакын кырды басыңыз.';
-
-  @override
-  String get placeConnection =>
-      'Калыпты сызгыч боюнча жылдырып, тешиктерди кошуу үчүн басыңыз.';
 
   @override
   String get placeOnDrawing => 'Чиймеге жайгаштыруу';
@@ -2724,4 +2764,39 @@ class AppLocalizationsKy extends AppLocalizations {
   @override
   String get assemblePorch =>
       'Баскычтар менен аянтчанын алкактарын чогултуп, тактайларды туура жыгачка бураңыз. Тосмо мамыларын алкакка болттоңуз. Кол кармагычты эңишке жараша кесип, мамыларга бекитиңиз. Негизге бекитүүнү жерине жараша тандаңыз.';
+
+  @override
+  String get exportBazisModel => 'БАЗИС-Мебельщикке экспорттоо…';
+
+  @override
+  String get bazisModel => 'БАЗИС-Мебельщик модели';
+
+  @override
+  String get bazisModelSaved => 'БАЗИС модели сакталды';
+
+  @override
+  String bazisOmitted(int count) {
+    return 'Өткөрүлбөй калган объекттер же операциялар: $count.';
+  }
+
+  @override
+  String get bazisNoPanels =>
+      'Моделде колдоого алынган контурлуу панелдер жок.';
+
+  @override
+  String get cleanBazis => 'B3D белгилерин тазалоо…';
+
+  @override
+  String get cleanBazisCopy => 'Белгилери жок көчүрмө';
+
+  @override
+  String bazisTagsMasked(int count) {
+    return 'Көчүрмөдө алмаштырылган белгилердин саны: $count.';
+  }
+
+  @override
+  String get bazisChooseCopy => 'Көчүрмөгө башка ат тандаңыз.';
+
+  @override
+  String get bazisNoTags => 'Файлда көрсөтүлгөн белгилер жок.';
 }

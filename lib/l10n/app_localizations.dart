@@ -251,41 +251,143 @@ abstract class AppLocalizations {
   /// **'Введите отступ от нуля и положительный шаг.'**
   String get drillGridInvalid;
 
-  /// No description provided for @addConnection.
+  /// No description provided for @fittingLibrary.
   ///
   /// In ru, this message translates to:
-  /// **'Добавить соединение'**
-  String get addConnection;
+  /// **'Библиотека крепежей'**
+  String get fittingLibrary;
+
+  /// No description provided for @fittingEditor.
+  ///
+  /// In ru, this message translates to:
+  /// **'Редактор крепежа'**
+  String get fittingEditor;
+
+  /// No description provided for @newFitting.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новый крепёж'**
+  String get newFitting;
+
+  /// No description provided for @fittingName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Название крепежа'**
+  String get fittingName;
+
+  /// No description provided for @fittingSearch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Найти крепёж'**
+  String get fittingSearch;
+
+  /// No description provided for @fittingHeight.
+  ///
+  /// In ru, this message translates to:
+  /// **'Высота'**
+  String get fittingHeight;
+
+  /// No description provided for @fittingCommonDepth.
+  ///
+  /// In ru, this message translates to:
+  /// **'Общая глубина'**
+  String get fittingCommonDepth;
+
+  /// No description provided for @fittingFace.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пласть'**
+  String get fittingFace;
+
+  /// No description provided for @fittingEdge.
+  ///
+  /// In ru, this message translates to:
+  /// **'Торец'**
+  String get fittingEdge;
+
+  /// No description provided for @fittingInvalid.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверьте название, размеры и отверстия.'**
+  String get fittingInvalid;
+
+  /// No description provided for @fittingDepthNeeded.
+  ///
+  /// In ru, this message translates to:
+  /// **'Для этой схемы нужна глубина сверления. Укажите её в поле «Общая глубина».'**
+  String get fittingDepthNeeded;
+
+  /// No description provided for @fittingSurfaceNeeded.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поверхность для этого крепежа — {surface}.'**
+  String fittingSurfaceNeeded(String surface);
+
+  /// No description provided for @fittingLoadError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось прочитать библиотеку крепежей.'**
+  String get fittingLoadError;
+
+  /// No description provided for @fittingAddPoint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Щёлкните на схеме, чтобы добавить центр отверстия.'**
+  String get fittingAddPoint;
+
+  /// No description provided for @fittingOriginHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'0 — точка установки. X направлен вправо, Y вниз. Щёлкните отверстие для правки.'**
+  String get fittingOriginHint;
+
+  /// No description provided for @connectionsTool.
+  ///
+  /// In ru, this message translates to:
+  /// **'Соединения'**
+  String get connectionsTool;
+
+  /// No description provided for @connectionClick.
+  ///
+  /// In ru, this message translates to:
+  /// **'Клик'**
+  String get connectionClick;
+
+  /// No description provided for @connectionAltClick.
+  ///
+  /// In ru, this message translates to:
+  /// **'Alt-клик'**
+  String get connectionAltClick;
+
+  /// No description provided for @connectionShiftClick.
+  ///
+  /// In ru, this message translates to:
+  /// **'Shift-клик'**
+  String get connectionShiftClick;
+
+  /// No description provided for @connectionEdges.
+  ///
+  /// In ru, this message translates to:
+  /// **'От краёв стыка'**
+  String get connectionEdges;
+
+  /// No description provided for @connectionNearest.
+  ///
+  /// In ru, this message translates to:
+  /// **'До ближайшего соединения'**
+  String get connectionNearest;
+
+  /// No description provided for @connectionPlacementHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Клик по стыку — поставить крепёж · {modifier} — без шага · {modifier} + ПКМ — выбрать базу · Esc — выйти'**
+  String connectionPlacementHint(String modifier);
 
   /// No description provided for @connectionWoodScrew.
   ///
   /// In ru, this message translates to:
   /// **'Саморез по дереву'**
   String get connectionWoodScrew;
-
-  /// No description provided for @connectionDatumEdge.
-  ///
-  /// In ru, this message translates to:
-  /// **'Кромка отсчёта'**
-  String get connectionDatumEdge;
-
-  /// No description provided for @connectionKitCount.
-  ///
-  /// In ru, this message translates to:
-  /// **'Количество комплектов'**
-  String get connectionKitCount;
-
-  /// No description provided for @connectionEditKit.
-  ///
-  /// In ru, this message translates to:
-  /// **'Настроить комплект'**
-  String get connectionEditKit;
-
-  /// No description provided for @connectionAllKits.
-  ///
-  /// In ru, this message translates to:
-  /// **'Все'**
-  String get connectionAllKits;
 
   /// No description provided for @connectionTouchRequired.
   ///
@@ -310,12 +412,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Шкант'**
   String get dowel;
-
-  /// No description provided for @dowels.
-  ///
-  /// In ru, this message translates to:
-  /// **'Шканты'**
-  String get dowels;
 
   /// No description provided for @connectionRuler.
   ///
@@ -352,36 +448,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Торцы'**
   String get panelEdges;
-
-  /// No description provided for @beforeHardware.
-  ///
-  /// In ru, this message translates to:
-  /// **'До крепежа'**
-  String get beforeHardware;
-
-  /// No description provided for @afterHardware.
-  ///
-  /// In ru, this message translates to:
-  /// **'После крепежа'**
-  String get afterHardware;
-
-  /// No description provided for @bothHardware.
-  ///
-  /// In ru, this message translates to:
-  /// **'С двух сторон'**
-  String get bothHardware;
-
-  /// No description provided for @chooseConnectionBase.
-  ///
-  /// In ru, this message translates to:
-  /// **'Нажмите на торец ближе к тому углу, от которого вести отсчёт.'**
-  String get chooseConnectionBase;
-
-  /// No description provided for @placeConnection.
-  ///
-  /// In ru, this message translates to:
-  /// **'Переместите шаблон вдоль шкалы и нажмите, чтобы добавить отверстия.'**
-  String get placeConnection;
 
   /// No description provided for @placeOnDrawing.
   ///
@@ -5012,6 +5078,66 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Соберите рамы ступеней и площадки, закрепите настил к поперечинам. Стойки ограждения стяните с рамой болтами. Поручень подрежьте под уклон и закрепите на стойках. Крепление к основанию выбирают по месту установки.'**
   String get assemblePorch;
+
+  /// No description provided for @exportBazisModel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Экспорт в БАЗИС-Мебельщик…'**
+  String get exportBazisModel;
+
+  /// No description provided for @bazisModel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Модель БАЗИС-Мебельщик'**
+  String get bazisModel;
+
+  /// No description provided for @bazisModelSaved.
+  ///
+  /// In ru, this message translates to:
+  /// **'Модель БАЗИС сохранена'**
+  String get bazisModelSaved;
+
+  /// No description provided for @bazisOmitted.
+  ///
+  /// In ru, this message translates to:
+  /// **'При переносе пропущено объектов или операций: {count}.'**
+  String bazisOmitted(int count);
+
+  /// No description provided for @bazisNoPanels.
+  ///
+  /// In ru, this message translates to:
+  /// **'В модели нет панелей с поддерживаемым контуром.'**
+  String get bazisNoPanels;
+
+  /// No description provided for @cleanBazis.
+  ///
+  /// In ru, this message translates to:
+  /// **'Убрать метки из B3D…'**
+  String get cleanBazis;
+
+  /// No description provided for @cleanBazisCopy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Копия без меток'**
+  String get cleanBazisCopy;
+
+  /// No description provided for @bazisTagsMasked.
+  ///
+  /// In ru, this message translates to:
+  /// **'Имена меток в копии заменены: {count}.'**
+  String bazisTagsMasked(int count);
+
+  /// No description provided for @bazisChooseCopy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Укажите для копии другое имя файла.'**
+  String get bazisChooseCopy;
+
+  /// No description provided for @bazisNoTags.
+  ///
+  /// In ru, this message translates to:
+  /// **'В файле нет указанных меток.'**
+  String get bazisNoTags;
 }
 
 class _AppLocalizationsDelegate

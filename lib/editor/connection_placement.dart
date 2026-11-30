@@ -1,248 +1,238 @@
 part of 'viewport.dart';
 
-/// A jig projected on the centreline of a stock edge. The datum stays fixed
-/// while the pointer travels along the edge, including in perspective views.
+ConnectionClick get _connectionClick {
+  final keys = HardwareKeyboard.instance;
+  return keys.isAltPressed
+      ? ConnectionClick.alt
+      : keys.isShiftPressed
+      ? ConnectionClick.shift
+      : ConnectionClick.plain;
+}
+
+bool get _freeConnection =>
+    HardwareKeyboard.instance.isMetaPressed ||
+    HardwareKeyboard.instance.isControlPressed;
+
 class _ConnectionPlacement {
-  _ConnectionPlacement(
-    this.scene,
-    this.part,
-    this.base,
-    this.offset,
-    this.pattern,
-    this.ruler,
-  );
+  _ConnectionPlacement(this.scene, this.contact, this.editor, this.pointer);
   final Scene scene;
-  final Beam part;
-  final ConnectionBase base;
-  final double offset;
-  final ConnectionPattern pattern;
-  final ConnectionRuler ruler;
-  bool get usesRuler => pattern.kind != ConnectionKind.pocket;
-  double get length => base.edge.length(part.size);
-  late final layout = pattern.layout(
-    part,
-    base.edge,
-    base.fromEnd,
-    offset,
-    ruler.pitch,
-  );
-  late final issue = pattern.issue(part, layout);
+  final PartContact contact;
+  final Editor editor;
+  final Offset? pointer;
+  late final fitting = editor.connectionFittings[_connectionClick]!;
+  late final center = contact.rowCenter(fitting, editor.connectionBack);
+  late final limits = contact.limits(center, contact.along);
+  late final start = center + contact.along * (limits?.$1 ?? 0);
+  late final end = center + contact.along * (limits?.$2 ?? 0);
+  late final double pitch = editor.connectionRuler.pitch;
+  late final Vector3 base =
+      editor.connectionDatum ??
+      (contact.isSurface
+          ? contact.overlap.reduce(
+              (a, b) =>
+                  (a - b).dot(contact.along + contact.across) <= 0 ? a : b,
+            )
+          : start);
+  Offset screen(Vector3 point) => scene.camera.project(point, scene.size);
 
-  static Vector3 point(Beam b, PanelEdge edge, double fraction) {
-    final fixed = edge.atMax ? 1.0 : 0.0;
-    return b.pointAt(
-      Vector3(
-        edge.alongWidth ? fixed : fraction,
-        edge.alongWidth ? fraction : fixed,
-        .5,
-      ),
-    );
-  }
-
-  Offset at(double distance) => scene.camera.project(
-    point(
-      part,
-      base.edge,
-      base.fromEnd ? 1 - distance / length : distance / length,
-    ),
-    scene.size,
-  );
-
-  static _ConnectionPlacement? pick(
-    Scene scene,
-    Editor editor,
-    Offset? pointer, {
-    bool forClick = false,
-  }) {
-    final locked = editor.connectionBase;
-    final hit = pointer == null ? null : scene.hit(pointer);
-    final part = locked != null
-        ? editor.project.byId[locked.partId]
-        : hit?.beam ??
-              (pointer == null
-                  ? null
-                  : scene.edgeAt(pointer, surface: null)?.face.beam);
-    if (part == null || part.hidden) return null;
-    final cam = scene.camera;
-    var nearest = double.infinity;
-    _ConnectionPlacement? best;
-    final options = locked != null
-        ? [locked.edge]
-        : hit != null && hit.face < 4 && hit.isOuterFace
-        ? [PanelEdge.values[hit.face]]
-        : PanelEdge.values;
-    for (final edge in options) {
-      final start = point(part, edge, 0), end = point(part, edge, 1);
-      final a = cam.project(start, scene.size),
-          b = cam.project(end, scene.size),
-          line = b - a;
-      if (line.distanceSquared < 4) continue;
-      final pos = pointer ?? a;
-      final cursor = pos - a;
-      final t =
-          ((cursor.dx * line.dx + cursor.dy * line.dy) / line.distanceSquared)
-              .clamp(0.0, 1.0);
-      final gap = (pos - (a + line * t)).distance;
-      if (gap >= nearest ||
-          (forClick &&
-              locked != null &&
-              (hit == null ? gap > 32 : hit.beam.id != part.id))) {
-        continue;
-      }
-      final f0 = cam.projectionFactor(start), f1 = cam.projectionFactor(end);
-      final along = t * f0 / (t * f0 + (1 - t) * f1);
-      final far = locked?.fromEnd ?? (along > .5);
-      final length = edge.length(part.size);
-      final distance = (far ? 1 - along : along) * length;
-      final offset = editor.connectionPattern.kind == ConnectionKind.pocket
-          ? (pointer == null ? length / 2 : distance)
-          : locked == null || pointer == null
-          ? editor.connectionRuler.first
-          : editor.connectionRuler.snap(distance);
-      nearest = gap;
-      best = _ConnectionPlacement(
-        scene,
-        part,
-        (partId: part.id, edge: edge, fromEnd: far),
-        offset,
-        editor.connectionPattern,
-        editor.connectionRuler,
-      );
+  /// Project the mouse onto an edge centreline in screen space, correcting
+  /// the interpolation for perspective. A broad face uses both coordinates.
+  Vector3? pick(Offset? at, {bool choosingDatum = false}) {
+    if (at == null || limits == null) return null;
+    if (contact.isSurface) {
+      final plane = WorkPlane('', center, contact.along, contact.across);
+      final p = scene.camera.onPlane(at, scene.size, plane);
+      return p != null && contact.contains(p) ? p : null;
     }
-    return best;
+    final a = screen(start), b = screen(end), line = b - a;
+    if (line.distanceSquared < 4) return null;
+    final delta = at - a;
+    final t = ((delta.dx * line.dx + delta.dy * line.dy) / line.distanceSquared)
+        .clamp(0.0, 1.0);
+    final polygon = Path()
+      ..addPolygon(contact.overlap.map(screen).toList(), true);
+    if ((at - (a + line * t)).distance > 14 && !polygon.contains(at)) {
+      return null;
+    }
+    if (choosingDatum) {
+      if ((at - a).distance <= 8) return start;
+      if ((at - b).distance <= 8) return end;
+    }
+    final f0 = scene.camera.projectionFactor(start),
+        f1 = scene.camera.projectionFactor(end);
+    return start + (end - start) * (t * f0 / (t * f0 + (1 - t) * f1));
   }
+
+  Vector3? _target() {
+    final p = pick(pointer);
+    if (p == null || _freeConnection) return p;
+    final custom = editor.connectionDatum != null;
+    double snap(Vector3 axis) {
+      final d = (p - base).dot(axis);
+      if (custom) return (d / pitch).round() * pitch - d;
+      final first = editor.connectionRuler.first;
+      // On angled overlaps either axis can extend below the default datum.
+      final n = math.max(0, ((d.abs() - first) / pitch).round());
+      return (d < 0 ? -1 : 1) * (first + n * pitch) - d;
+    }
+
+    final result = p + contact.along * snap(contact.along);
+    if (contact.isSurface) result.add(contact.across * snap(contact.across));
+    return result;
+  }
+
+  late final point = _target();
+  late final drilling = point == null
+      ? null
+      : contact.bore(fitting, point!, back: editor.connectionBack);
+  double distance(Vector3 a, Vector3 b) =>
+      contact.isSurface ? a.distanceTo(b) : (a - b).dot(contact.along).abs();
+  late final nearest = point == null || contact.marks.isEmpty
+      ? null
+      : contact.marks.reduce(
+          (a, b) => distance(point!, a) <= distance(point!, b) ? a : b,
+        );
+
+  List<double> get edgeDistances => [
+    for (final axis in [contact.along, if (contact.isSurface) contact.across])
+      if (contact.limits(point!, axis) case final bounds?) ...[
+        bounds.$1.abs(),
+        bounds.$2.abs(),
+      ],
+  ];
 }
 
 class _ConnectionScalePainter extends CustomPainter {
-  _ConnectionScalePainter(this.view, this.colors, this.textStyle);
-  final TextStyle textStyle;
+  const _ConnectionScalePainter(this.view, this.colors);
   final _ConnectionPlacement view;
   final EditorPalette colors;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final a = view.at(0), b = view.at(view.length);
-    final line = b - a;
-    if (line.distance < 2) return;
-    final normal = Offset(-line.dy, line.dx) / line.distance;
+    final contact = view.contact;
+    final outline = Path()
+      ..addPolygon(contact.overlap.map(view.screen).toList(), true);
+    canvas.drawPath(
+      outline,
+      Paint()..color = colors.accent.withValues(alpha: .18),
+    );
     final pen = Paint()
       ..color = colors.accent
-      ..strokeWidth = 2;
-    final outline = Paint()
-      ..color = colors.accent.withValues(alpha: .40)
-      ..strokeWidth = 1.3;
-    for (final edge in PanelEdge.values) {
-      final axis = [
-        for (final t in [0.0, 1.0])
-          view.scene.camera.project(
-            _ConnectionPlacement.point(view.part, edge, t),
-            size,
-          ),
-      ];
-      canvas.drawLine(axis.first, axis.last, outline);
-    }
-    canvas.drawLine(a, b, pen);
-    if (view.usesRuler) {
-      final stride = math.max(
-        1,
-        (8 * view.length / (line.distance * view.ruler.pitch)).ceil(),
-      );
-      final count = ((view.length - view.ruler.first) / view.ruler.pitch)
-          .floor();
-      // Bound rendering work when a zoomed edge extends far beyond the viewport.
-      final drawStride = math.max(stride, (count / 2000).ceil());
-      for (var n = 0; n <= count; n += drawStride) {
-        final at = view.at(view.ruler.first + n * view.ruler.pitch);
-        canvas.drawLine(at - normal * 3, at + normal * 3, pen);
-      }
-    }
-    canvas.drawCircle(a, 5, Paint()..color = colors.field);
-    canvas.drawCircle(a, 5, pen..style = PaintingStyle.stroke);
-    pen.style = PaintingStyle.fill;
-    final labelBounds = <Rect>[];
-    void mark(Offset center, String value) {
-      final label = TextPainter(
-        text: TextSpan(
-          text: value,
-          style: textStyle.copyWith(
-            fontSize: 12,
-            color: colors.ink,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      final rect = Rect.fromCenter(
-        center: center - normal * 15,
-        width: label.width + 6,
-        height: label.height + 2,
-      );
-      if (!labelBounds.any((r) => r.overlaps(rect))) {
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(rect, const Radius.circular(3)),
-          Paint()..color = colors.field,
-        );
-        label.paint(canvas, rect.topLeft + const Offset(3, 1));
-        labelBounds.add(rect);
-      }
-      label.dispose();
-    }
-
-    mark(a, '0');
-    final color = view.issue == null ? colors.accent : colors.danger;
-    Offset stock(Vector3 p) => view.scene.camera.project(
-      view.part.origin +
-          view.part.along * p.x +
-          view.part.across * p.y +
-          view.part.up * p.z,
-      size,
-    );
-    final geometry = Paint()
-      ..color = color.withValues(alpha: .8)
-      ..strokeWidth = 1.3
+      ..strokeWidth = 1.5
       ..style = PaintingStyle.stroke;
-    for (final hole in view.layout.faces) {
-      final drill = hole.drills(view.part.size).first;
-      final points = [
-        for (var n = 0; n < 36; n++)
-          stock(
-            drill.entry +
-                Vector3(
-                      math.cos(n * math.pi / 18),
-                      math.sin(n * math.pi / 18),
-                      0,
-                    ) *
-                    hole.diameter *
-                    .5,
-          ),
-      ];
-      canvas.drawPath(Path()..addPolygon(points, true), geometry);
+    canvas.drawPath(outline, pen);
+    final start = view.screen(view.start), end = view.screen(view.end);
+    if (!contact.isSurface) {
+      canvas.drawLine(start, end, pen);
+      final axis = end - start;
+      if (axis.distance > 2) {
+        final normal = Offset(-axis.dy, axis.dx) / axis.distance;
+        final origin =
+            (view.base - view.start).dot(contact.along) +
+            (view.editor.connectionDatum == null
+                ? view.editor.connectionRuler.first
+                : 0);
+        final length = view.start.distanceTo(view.end);
+        final stride = math.max(
+          1,
+          (8 * length / (axis.distance * view.pitch)).ceil(),
+        );
+        final step =
+            view.pitch * math.max(stride, (length / view.pitch / 2000).ceil());
+        final first = view.editor.connectionDatum == null
+            ? origin
+            : origin + (-origin / step).ceil() * step;
+        for (var d = first; d <= length; d += step) {
+          final at = view.screen(view.start + contact.along * d);
+          canvas.drawLine(at - normal * 3, at + normal * 3, pen);
+        }
+      }
     }
-    for (final drill in [
-      for (final h in view.layout.faces) ...h.drills(view.part.size).skip(1),
-      for (final h in view.layout.edges) ...h.drills(view.part.size),
-    ]) {
-      canvas.drawLine(stock(drill.entry), stock(drill.stop), geometry);
+    final base = view.screen(view.base);
+    canvas.drawRect(
+      Rect.fromCenter(center: base, width: 8, height: 8),
+      Paint()..color = colors.field,
+    );
+    canvas.drawRect(Rect.fromCenter(center: base, width: 8, height: 8), pen);
+    for (final p in contact.marks) {
+      canvas.drawCircle(view.screen(p), 4, Paint()..color = colors.field);
+      canvas.drawCircle(view.screen(p), 4, pen);
     }
-    for (final (index, item) in view.pattern.stations.indexed) {
-      final c = view.at(view.offset + index * view.ruler.pitch);
-      final r = item == ConnectionKind.dowel ? 4.0 : 6.0;
-      canvas.drawCircle(c, r, Paint()..color = colors.field);
-      canvas.drawCircle(
-        c,
-        r,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
+    final p = view.point;
+    if (p == null) return;
+    final at = view.screen(p);
+    if (view.nearest case final near?) {
+      canvas.drawLine(at, view.screen(near), pen..strokeWidth = 3);
+    }
+    final drilling = view.drilling!;
+    pen
+      ..color = drilling.issue == null ? colors.accent : colors.danger
+      ..strokeWidth = 2;
+    for (final part in [contact.part, contact.mate]) {
+      final layout = drilling.layouts[part.id]!;
+      Offset project(Vector3 local) => view.screen(
+        part.origin +
+            part.along * local.x +
+            part.across * local.y +
+            part.up * local.z,
       );
-      canvas.drawCircle(c, 1.4, Paint()..color = color);
-      mark(
-        c,
-        view.scene.input.unit.format(view.offset + index * view.ruler.pitch),
-      );
+      for (final drill in [
+        for (final h in layout.faces) ...h.drills(part.size),
+        for (final h in layout.edges) ...h.drills(part.size),
+      ]) {
+        canvas.drawLine(project(drill.entry), project(drill.stop), pen);
+      }
     }
+    canvas.drawCircle(at, 7, pen);
+    canvas.drawLine(at - const Offset(10, 0), at + const Offset(10, 0), pen);
+    canvas.drawLine(at - const Offset(0, 10), at + const Offset(0, 10), pen);
   }
 
   @override
-  bool shouldRepaint(_ConnectionScalePainter old) => true;
+  bool shouldRepaint(_ConnectionScalePainter oldDelegate) => true;
+}
+
+class _ConnectionReadout extends StatelessWidget {
+  const _ConnectionReadout(this.view);
+  final _ConnectionPlacement view;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings, unit = view.editor.displayUnit;
+    final p = view.point;
+    String measure(double n) => '${unit.format(n, digits: 2)} ${unit.symbol}';
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: context.colors.field,
+        border: Border.all(color: context.colors.line),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${_connectionClick.label} · ${view.fitting.label}',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            if (p != null) ...[
+              Text(
+                '${s.connectionEdges} · ${view.edgeDistances.map(measure).join(' / ')}',
+              ),
+              Text(
+                '${s.baseDistance} · ${measure(view.distance(p, view.base))}',
+              ),
+              Text(
+                '${s.connectionNearest} · ${view.nearest == null ? '—' : measure(view.distance(p, view.nearest!))}',
+              ),
+              if (view.drilling?.issue case final issue?)
+                Text(issue, style: TextStyle(color: context.colors.danger)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }

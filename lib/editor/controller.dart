@@ -43,18 +43,21 @@ class Editor extends ChangeNotifier {
   ViewAngle selectedView = _defaultView;
   bool _freeView = false;
   ViewAngle? get activeView => _freeView ? null : selectedView;
-  bool get canOrbit => selectedView.projectionPlane == null;
+  bool get canOrbit =>
+      placingConnections || selectedView.projectionPlane == null;
 
   GridVisibility gridVisibility = const GridVisibility();
   WorkPlane plane = WorkPlane.xy();
   Tool tool = Tool.select;
   bool snap = true;
+  FittingLibrary fittingLibrary = FittingLibrary();
   ConnectionRuler connectionRuler = const ConnectionRuler();
-  ConnectionPattern connectionPattern = const ConnectionPattern(
-    ConnectionKind.dowel,
-    dowels: 1,
-  );
-  ConnectionBase? connectionBase;
+  Map<ConnectionClick, FittingChoice> connectionFittings = defaultFittings;
+  bool connectionBack = false;
+  Vector3? connectionDatum;
+  Future<void> Function(double)? persistConnectionPitch;
+  (Camera, ViewAngle, bool, bool)? _beforeConnection;
+  bool get placingConnections => _beforeConnection != null;
   (Beam, Beam)? _connectionPair;
   List<PartContact> _connectionContacts = const [];
   List<PartContact> get selectedContacts {
@@ -70,13 +73,60 @@ class Editor extends ChangeNotifier {
     return _connectionContacts;
   }
 
-  bool get canAddConnection => selection.length <= 1
-      ? project.visibleGeometry.beams.isNotEmpty
-      : selectedContacts.isNotEmpty;
+  PartContact? get selectedContact =>
+      selectedContacts.where((c) => c.face < 4).firstOrNull ??
+      selectedContacts.firstOrNull;
 
-  void beginConnection(ConnectionPattern pattern) {
-    connectionPattern = pattern;
-    setTool(Tool.connection);
+  bool get canAddConnection => selection.length < 2
+      ? project.visibleGeometry.beams.length >= 2
+      : selectedContact != null;
+
+  void beginConnection(
+    Map<ConnectionClick, FittingChoice> fittings,
+    bool back,
+    double pitch,
+  ) {
+    final contact = selectedContact;
+    if (contact == null) return;
+    if (!placingConnections) {
+      resetTransient();
+      _beforeConnection = (camera, selectedView, _freeView, fitRequested);
+      camera = camera.copy();
+      if (contact.isSurface && contact.normal.dot(camera.eye).abs() < .25 ||
+          !contact.isSurface && contact.along.dot(camera.eye).abs() > .9) {
+        camera.facePlane(
+          WorkPlane('', contact.center, contact.along, contact.across),
+        );
+      }
+      _freeView = true;
+      fitRequested = true;
+    }
+    connectionFittings = Map.unmodifiable(fittings);
+    connectionBack = back;
+    if (connectionRuler.pitch != pitch) {
+      connectionRuler = ConnectionRuler(
+        first: connectionRuler.first,
+        pitch: pitch,
+      );
+      persistConnectionPitch?.call(pitch).catchError((Object _) {
+        message = editorStrings.settingsSaveError;
+        refresh();
+      });
+    }
+    tool = Tool.connection;
+    refresh();
+  }
+
+  void _leaveConnection() {
+    if (_beforeConnection case final saved?) {
+      camera = saved.$1;
+      selectedView = saved.$2;
+      _freeView = saved.$3;
+      fitRequested = saved.$4;
+      _beforeConnection = null;
+      connectionDatum = null;
+      tool = Tool.select;
+    }
   }
 
   bool snapByDefault = true;
@@ -583,6 +633,7 @@ class Editor extends ChangeNotifier {
     selection = selection
         .where(project.visibleGeometry.byId.containsKey)
         .toSet();
+    if (placingConnections && selectedContact == null) _leaveConnection();
     if (tool == Tool.align &&
         (single == null || project.visibleGeometry.beams.length < 2)) {
       tool = Tool.select;
@@ -593,8 +644,11 @@ class Editor extends ChangeNotifier {
     }
   }
 
-  void resetTransient({bool keepPartToPlace = false}) {
-    connectionBase = null;
+  void resetTransient({
+    bool keepPartToPlace = false,
+    bool keepConnection = false,
+  }) {
+    if (!keepConnection) _leaveConnection();
     selectedDimension = null;
     _referencePickHeld = false;
     hoverAlignment = null;
@@ -617,7 +671,7 @@ class Editor extends ChangeNotifier {
     _future.add(project);
     _updateWorkspaceView(_past.last);
     project = _past.removeLast();
-    resetTransient();
+    resetTransient(keepConnection: true);
     _prune();
     onDocumentChange?.call(project);
     notifyListeners();
@@ -628,7 +682,7 @@ class Editor extends ChangeNotifier {
     _past.add(project);
     _updateWorkspaceView(_future.last);
     project = _future.removeLast();
-    resetTransient();
+    resetTransient(keepConnection: true);
     _prune();
     onDocumentChange?.call(project);
     notifyListeners();
@@ -721,7 +775,7 @@ class Editor extends ChangeNotifier {
 
   void _rememberView() {
     final preset = activeView;
-    if (preset != null && !fitRequested) {
+    if (!placingConnections && preset != null && !fitRequested) {
       _viewCameras[preset] = (camera.copy(), plane);
     }
   }
@@ -740,6 +794,14 @@ class Editor extends ChangeNotifier {
 
   void setView(ViewAngle next) {
     if (next == activeView) return;
+    if (placingConnections) {
+      selectedView = next;
+      _freeView = false;
+      camera.view(next);
+      fitRequested = true;
+      refresh();
+      return;
+    }
     _rememberView();
     resetTransient(keepPartToPlace: true);
     selectedView = next;

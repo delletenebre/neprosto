@@ -19,6 +19,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart'
 
 import '../l10n/strings.dart';
 import 'controls.dart';
+import 'fitting_library_dialog.dart';
 import 'controller.dart';
 import 'desk_text_field.dart';
 import 'step.dart';
@@ -249,6 +250,7 @@ class _HoleDraft {
       b,
       d,
       name: name,
+      savedFitting: original.savedFitting,
       datum: datum,
       anchorFace: anchorFace,
       boringEdge: original.boringEdge != null || edgeChosen || hasBolt
@@ -466,6 +468,7 @@ class _HoleDialogState extends State<_HoleDialog> {
     widget.input.unit,
     widget.editor.connectionRuler,
     datums,
+    widget.editor.fittingLibrary,
   );
   final faceCamera = Camera()..scale = 1;
   late bool viewBack =
@@ -2386,6 +2389,11 @@ class _HoleDialogState extends State<_HoleDialog> {
                     drillFace = null;
                   }, sequence: sequence),
                   place: (layout) => changeWork(() {
+                    if (jig.template != null) {
+                      groups = groups.assign(
+                        layoutRefs(layout, drafts.length, edges.length),
+                      );
+                    }
                     edges.addAll(layout.edges);
                     for (final hole in layout.faces) {
                       drafts.add(_HoleDraft(hole, widget.input, size));

@@ -18,7 +18,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     let window = mainFlutterWindow as? MainFlutterWindow
     if item.action == #selector(workspaceCommand(_:)) {
       guard let window = window, window.workspaceMenuEnabled else { return false }
-      return window.hasDocument || ["np.new", "np.open"].contains(item.identifier?.rawValue ?? "")
+      return window.hasDocument || ["np.new", "np.open", "np.cleanBazis"].contains(item.identifier?.rawValue ?? "")
     }
     if item.action == #selector(drawingSettings(_:)) {
       return window?.workspaceMenuEnabled == true

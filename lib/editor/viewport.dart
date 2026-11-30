@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'contact.dart';
 import 'controller.dart';
+import 'connection_picker.dart';
 import 'drawing.dart';
 import 'dialog_motion.dart';
 import 'grid_painter.dart';
@@ -93,6 +94,15 @@ class DrawingViewportState extends State<DrawingViewport> {
     final shift =
         key == LogicalKeyboardKey.shiftLeft ||
         key == LogicalKeyboardKey.shiftRight;
+    if (e.placingConnections &&
+        (command ||
+            shift ||
+            key == LogicalKeyboardKey.altLeft ||
+            key == LogicalKeyboardKey.altRight) &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      e.refresh();
+      return false;
+    }
     if ((command || shift) &&
         e.tool == Tool.beam &&
         e.first != null &&
@@ -556,17 +566,23 @@ class DrawingViewportState extends State<DrawingViewport> {
 
   void clickTool(Offset pos) {
     if (e.tool == Tool.connection) {
-      final view = _ConnectionPlacement.pick(scene, e, pos, forClick: true);
-      if (view == null) return;
-      if (e.connectionBase == null) {
-        e.connectionBase = view.base;
-        e.refresh();
-      } else if (view.issue == null) {
-        final layout = view.layout;
+      if (!e.placingConnections) {
+        final part = scene.hit(pos)?.beam;
+        if (part != null) pickConnectionPart(context, e, part.id);
+        return;
+      }
+      final contact = e.selectedContact!;
+      final view = _ConnectionPlacement(scene, contact, e, pos);
+      final drilling = view.drilling;
+      if (drilling != null && drilling.issue == null) {
         e.commit(
-          e.project.edit({view.part.id}, (b) => withDrillLayout(b, layout)),
+          e.project.edit(e.selection, (part) {
+            final layout = drilling.layouts[part.id]!;
+            return layout.faces.isEmpty && layout.edges.isEmpty
+                ? part
+                : withDrillLayout(part, layout);
+          }),
         );
-        e.setTool(Tool.select);
       }
       return;
     }
@@ -966,6 +982,7 @@ class DrawingViewportState extends State<DrawingViewport> {
   }
 
   Vector3 pivotAt(Offset position) {
+    if (e.placingConnections) return e.selectedContact!.center;
     final face = scene.hit(position);
     if (face != null) {
       final point = e.camera.onPlane(position, size, face.plane);
@@ -1025,6 +1042,16 @@ class DrawingViewportState extends State<DrawingViewport> {
   void finish(PointerUpEvent ev) {
     if (down != null && !dragged && buttons == kSecondaryMouseButton) {
       final at = ev.localPosition;
+      if (e.placingConnections) {
+        if (_freeConnection) {
+          final view = _ConnectionPlacement(scene, e.selectedContact!, e, at);
+          final point = view.pick(at, choosingDatum: true);
+          if (point != null) e.connectionDatum = point;
+        }
+        down = null;
+        e.refresh();
+        return;
+      }
       final hit = scene.hit(at);
       unawaited(
         showDrawingMenu(
@@ -1122,8 +1149,15 @@ class DrawingViewportState extends State<DrawingViewport> {
     return LayoutBuilder(
       builder: (context, box) {
         size = box.biggest;
+        final contact = e.placingConnections ? e.selectedContact : null;
         if (e.fitRequested) {
-          e.camera.fit(e.framedProject, size);
+          if (contact == null) {
+            e.camera.fit(e.framedProject, size);
+          } else {
+            e.camera.fitPoints(contact.overlap, size);
+            e.camera.target = contact.center.clone();
+            e.camera.pan = Offset.zero;
+          }
           e.fitRequested = false;
         }
         final c = e.camera;
@@ -1131,6 +1165,7 @@ class DrawingViewportState extends State<DrawingViewport> {
           e.project,
           e.lengthInput,
           e.tool,
+          contact,
           e.referenceId,
           e.alignment,
           e.alignThickness,
@@ -1157,6 +1192,9 @@ class DrawingViewportState extends State<DrawingViewport> {
               ? e.rotationPreview(previewAngle)
               : e.project;
           if (doorFrame != null && swing < 1) document = doorFrame(swing);
+          if (contact != null) {
+            document = Project(document.name, [contact.part, contact.mate]);
+          }
           cached = Scene(document, c, size, input: e.lengthInput);
           signature = sig;
         }
@@ -1168,8 +1206,13 @@ class DrawingViewportState extends State<DrawingViewport> {
         final anchor = partToPlace != null && hoverPosition != null
             ? pick(hoverPosition!)
             : null;
-        final connection = e.tool == Tool.connection
-            ? _ConnectionPlacement.pick(scene, e, hoverPosition)
+        final connection = contact != null
+            ? _ConnectionPlacement(
+                scene,
+                contact,
+                e,
+                dragged && down != null ? null : hoverPosition,
+              )
             : null;
         final feedback = selectionFeedback();
         final drawing = MouseRegion(
@@ -1282,7 +1325,7 @@ class DrawingViewportState extends State<DrawingViewport> {
                       painter: painted = DrawingPainter(
                         colors: context.colors,
                         scene: scene,
-                        hiddenOutlines: e.showHiddenOutlines
+                        hiddenOutlines: contact == null && e.showHiddenOutlines
                             ? e.project.beams.where((b) => b.hidden)
                             : const [],
                         selection: e.selection,
@@ -1309,7 +1352,8 @@ class DrawingViewportState extends State<DrawingViewport> {
                             ? rulerTarget
                             : null,
                         showRise: raising,
-                        dimensionsVisible: e.dimensionsVisible,
+                        dimensionsVisible:
+                            contact == null && e.dimensionsVisible,
                         showAllStockSizes: e.rulerActive,
                         dimensions:
                             e.rulerActive ||
@@ -1340,50 +1384,17 @@ class DrawingViewportState extends State<DrawingViewport> {
                         painter: _ConnectionScalePainter(
                           connection,
                           context.colors,
-                          DefaultTextStyle.of(context).style,
                         ),
                       ),
                     ),
                     Positioned(
-                      left: 84,
+                      left: 12,
                       right: 12,
                       bottom: 12,
                       child: IgnorePointer(
                         child: Align(
                           alignment: Alignment.bottomLeft,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 7,
-                            ),
-                            decoration: BoxDecoration(
-                              color: context.colors.field,
-                              border: Border.all(color: context.colors.line),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${connection.part.name} · ${connection.part.bandingEdgeLabel(connection.base.edge)}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                Text(
-                                  '${context.strings.baseDistance} · ${[for (final (i, _) in connection.pattern.stations.indexed) e.displayUnit.format(connection.offset + i * connection.ruler.pitch)].join(' / ')} ${e.displayUnit.symbol}',
-                                ),
-                                if (connection.issue case final issue?)
-                                  Text(
-                                    issue,
-                                    style: TextStyle(
-                                      color: context.colors.danger,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
+                          child: _ConnectionReadout(connection),
                         ),
                       ),
                     ),

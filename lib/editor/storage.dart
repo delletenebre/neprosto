@@ -1,16 +1,24 @@
 import '../l10n/strings.dart';
 
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'bazis/binary.dart';
+import 'bazis/model.dart';
+import 'drawing.dart';
 import 'model.dart';
+import 'palette.dart';
+import 'scene.dart';
 import 'parts_workbook.dart';
 
 XTypeGroup get projectType =>
     XTypeGroup(label: editorStrings.neprostoProject, extensions: ['neprosto']);
+XTypeGroup get bazisType =>
+    XTypeGroup(label: editorStrings.bazisModel, extensions: ['b3d']);
 const _files = MethodChannel('neprosto/project-files');
 bool get _mac => !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
 
@@ -34,33 +42,54 @@ class ProjectFile {
   );
 }
 
-Future<({Project project, ProjectFile? file})?> openProject() async {
+Future<({Project project, ProjectFile? file, int omitted})?>
+openProject({
+  Future<Project?> Function(Project)? confirmPro100Bands,
+}) async {
   final input = await openFile(
     acceptedTypeGroups: [
       projectType,
+      bazisType,
       XTypeGroup(label: editorStrings.brusDrafts, extensions: ['brus']),
     ],
     confirmButtonText: editorStrings.open,
   );
   if (input == null) return null;
-  if (!kIsWeb) return readProjectFile(ProjectFile(input.path));
-  return (project: Project.decode(await input.readAsString()), file: null);
-}
-
-Future<({Project project, ProjectFile file})> readProjectFile(
-  ProjectFile file,
-) async {
-  if (_mac) {
-    final data = (await _files.invokeMapMethod('read', file.toJson()))!;
-    return (
-      project: Project.decode(utf8.decode(data['bytes'] as Uint8List)),
-      file: ProjectFile.fromJson(data),
+  if (!kIsWeb) {
+    return readProjectFile(
+      ProjectFile(input.path),
+      confirmPro100Bands: confirmPro100Bands,
     );
   }
-  return (
-    project: Project.decode(await XFile(file.path).readAsString()),
-    file: file,
-  );
+  final result = _decodeFile(input.name, await input.readAsBytes());
+  final project = _isPro100(input.name) && confirmPro100Bands != null
+      ? await confirmPro100Bands(result.project)
+      : result.project;
+  if (project == null) return null;
+  return (project: project, file: null, omitted: result.omitted);
+}
+
+bool _isPro100(String name) =>
+    RegExp(r'\.(sto|meb)$', caseSensitive: false).hasMatch(name);
+
+Future<({Project project, ProjectFile file, int omitted})?> readProjectFile(
+  ProjectFile file, {
+  Future<Project?> Function(Project)? confirmPro100Bands,
+}) async {
+  late Uint8List bytes;
+  if (_mac) {
+    final data = (await _files.invokeMapMethod('read', file.toJson()))!;
+    bytes = data['bytes'] as Uint8List;
+    file = ProjectFile.fromJson(data);
+  } else {
+    bytes = await XFile(file.path).readAsBytes();
+  }
+  final result = _decodeFile(file.path, bytes);
+  final project = _isPro100(file.path) && confirmPro100Bands != null
+      ? await confirmPro100Bands(result.project)
+      : result.project;
+  if (project == null) return null;
+  return (project: project, file: file, omitted: result.omitted);
 }
 
 String _fileStem(Project p) {
@@ -127,4 +156,78 @@ Future<bool> savePartsWorkbook(
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   ).saveTo(location?.path ?? name);
   return true;
+}
+
+({Project project, int omitted}) _decodeFile(String name, Uint8List bytes) {
+  if (name.toLowerCase().endsWith('.b3d')) {
+    final stem = Uri.file(name, windows: name.contains('\\')).pathSegments.last;
+    return decodeBazis(bytes, filename: stem.substring(0, stem.length - 4));
+  }
+  return (project: Project.decode(utf8.decode(bytes)), omitted: 0);
+}
+
+Future<Uint8List> bazisThumbnail(Project project) async {
+  const size = ui.Size.square(256);
+  final camera = Camera()
+    ..fitPoints(project.beams.expand((b) => b.corners).toList(), size);
+  final recorder = ui.PictureRecorder();
+  final canvas = ui.Canvas(recorder)
+    ..drawColor(const ui.Color(0xffffffff), ui.BlendMode.src);
+  DrawingPainter(
+    scene: Scene(project, camera, size),
+    selection: const {},
+    colors: EditorPalette.light,
+    dimensions: false,
+    dimensionsVisible: false,
+  ).paint(canvas, size);
+  final picture = recorder.endRecording();
+  try {
+    final image = await picture.toImage(256, 256);
+    try {
+      final data = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+      return Uint8List.sublistView(data);
+    } finally {
+      image.dispose();
+    }
+  } finally {
+    picture.dispose();
+  }
+}
+
+Future<int?> saveBazisModel(Project project) async {
+  final stem = _fileStem(project);
+  final location = kIsWeb ? null : await _choose(stem, bazisType);
+  if (!kIsWeb && location == null) return null;
+  final data = encodeBazis(project, thumbnail: await bazisThumbnail(project));
+  final name = '$stem.b3d';
+  await XFile.fromData(
+    data.bytes,
+    name: name,
+    mimeType: 'application/octet-stream',
+  ).saveTo(location?.path ?? name);
+  return data.omitted;
+}
+
+Future<String?> cleanBazisCopy() async {
+  final file = await openFile(
+    acceptedTypeGroups: [bazisType],
+    confirmButtonText: editorStrings.open,
+  );
+  if (file == null) return null;
+  final result = maskBazisTags(await file.readAsBytes());
+  if (result.count == 0) return editorStrings.bazisNoTags;
+  final stem =
+      '${file.name.replaceFirst(RegExp(r'\.b3d$', caseSensitive: false), '')} - ${editorStrings.cleanBazisCopy}';
+  final location = kIsWeb ? null : await _choose(stem, bazisType);
+  if (!kIsWeb && location == null) return null;
+  if (!kIsWeb && location!.path.toLowerCase() == file.path.toLowerCase()) {
+    return editorStrings.bazisChooseCopy;
+  }
+  final name = '$stem.b3d';
+  await XFile.fromData(
+    result.bytes,
+    name: name,
+    mimeType: 'application/octet-stream',
+  ).saveTo(location?.path ?? name);
+  return editorStrings.bazisTagsMasked(result.count);
 }

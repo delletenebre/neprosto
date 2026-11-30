@@ -468,7 +468,45 @@ class _DrillViewState extends State<_DrillView> with TickerProviderStateMixin {
     DrillLayout? layout;
     String? issue;
     if (!shift) {
-      if (!jig.validBit) {
+      if (jig.template case final template?) {
+        if (template.needsDepth) {
+          issue = context.strings.fittingDepthNeeded;
+        } else if (!template.surfaces.contains(MountSurface.of(face.face))) {
+          issue = context.strings.fittingSurfaceNeeded(
+            template.surfaces.single.label,
+          );
+        } else if (jig.magnet && !jig.validGrid) {
+          issue = context.strings.drillGridInvalid;
+        } else {
+          final part = widget.part;
+          final uv = surface.basis[surface.u], vv = surface.basis[surface.v];
+          final origin =
+              part.origin +
+              uv * point.dx +
+              vv * point.dy +
+              surface.basis[surface.normal] *
+                  (face.face.isOdd ? part.size[surface.normal] : 0);
+          final (u, v) = switch (jig.quarterTurns) {
+            1 => (vv, -uv),
+            2 => (-uv, -vv),
+            3 => (-vv, uv),
+            _ => (uv, vv),
+          };
+          layout = template.layout(part, face.face, origin, u, v);
+          issue = connectionLayoutIssue(part, layout);
+          for (final hole in [
+            ...layout.faces.map((h) => h.drills(part.size).first),
+            ...layout.edges.map((h) => h.drill(part.size)),
+          ]) {
+            if (!surface.containsBore(
+              Offset(hole.entry[surface.u], hole.entry[surface.v]),
+              hole.diameter / 2,
+            )) {
+              issue = context.strings.connectionDoesNotFit;
+            }
+          }
+        }
+      } else if (!jig.validBit) {
         issue = context.strings.connectionDoesNotFit;
       } else if (jig.magnet && !jig.validGrid) {
         issue = context.strings.drillGridInvalid;
@@ -1092,22 +1130,34 @@ class _DrillGuides extends CustomPainter {
       canvas.drawLine(zero, corner, pen);
       canvas.drawLine(corner, center, pen);
       pen.color = p.issue == null ? colors.accent : colors.danger;
-      final radius = bit == null || bit! <= 0 || !bit!.isFinite
-          ? 0.0
-          : bit! / 2;
-      if (!settingZero && radius > 0) {
-        final path = Path()
-          ..addPolygon([
-            for (var i = 0; i < 40; i++)
-              s.screen(
-                p.point + Offset.fromDirection(i * math.pi / 20, radius),
-              ),
-          ], true);
-        canvas.drawPath(
-          path,
-          Paint()..color = pen.color.withValues(alpha: .30),
-        );
-        canvas.drawPath(path, pen..style = PaintingStyle.stroke);
+      final layout = p.layout;
+      final rings = [
+        if (layout != null) ...[
+          for (final h in layout.faces)
+            (
+              Offset(h.centerX(s.part.size), h.centerY(s.part.size)),
+              h.diameter / 2,
+            ),
+          for (final h in layout.edges)
+            (Offset(h.position(s.part.size), h.height), h.diameter / 2),
+        ] else if (bit != null && bit!.isFinite && bit! > 0)
+          (p.point, bit! / 2),
+      ];
+      if (!settingZero) {
+        for (final (point, radius) in rings) {
+          final path = Path()
+            ..addPolygon([
+              for (var i = 0; i < 40; i++)
+                s.screen(
+                  point + Offset.fromDirection(i * math.pi / 20, radius),
+                ),
+            ], true);
+          canvas.drawPath(
+            path,
+            Paint()..color = pen.color.withValues(alpha: .30),
+          );
+          canvas.drawPath(path, pen..style = PaintingStyle.stroke);
+        }
       }
       canvas.drawCircle(center, 4, pen..style = PaintingStyle.stroke);
       for (final d in [const Offset(8, 0), const Offset(0, 8)]) {

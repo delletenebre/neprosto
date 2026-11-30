@@ -181,6 +181,8 @@ class ProjectTabs extends ValueNotifier<ProjectTab?> {
     previous.releaseModifiers();
     if (tab == null) next.message = '';
     next
+      ..persistConnectionPitch = previous.persistConnectionPitch
+      ..fittingLibrary = previous.fittingLibrary
       ..connectionRuler = previous.connectionRuler
       ..snapByDefault = previous.snapByDefault
       ..dimensionsByDefault = previous.dimensionsByDefault

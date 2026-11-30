@@ -2,429 +2,218 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/strings.dart';
 import 'controller.dart';
+import 'controls.dart';
+import 'fitting_library_dialog.dart';
 import 'desktop.dart';
-import 'drawing.dart';
 import 'model.dart';
 import 'palette.dart';
-import 'scene.dart';
 
-typedef _ConnectionChoice = ({ConnectionPattern pattern, ConnectionPlan? plan});
+typedef _Setup = ({
+  Map<ConnectionClick, FittingChoice> fittings,
+  bool back,
+  double pitch,
+});
 
 Future<void> chooseConnection(BuildContext context, Editor editor) async {
   if (!editor.canAddConnection) return;
-  final navigator = Navigator.of(context, rootNavigator: true);
-  final contacts = editor.selectedContacts;
-  final ruler = editor.connectionRuler;
-  final result = await showDeskDialog<_ConnectionChoice>(
+  final contact = editor.selectedContact;
+  if (contact == null) {
+    editor.setTool(
+      editor.tool == Tool.connection ? Tool.select : Tool.connection,
+    );
+    return;
+  }
+  final result = await showDeskDialog<_Setup>(
     context: context,
-    builder: (_) => _ConnectionPicker(
-      editor.connectionPattern,
-      ruler,
-      editor.displayUnit,
-      contacts,
-    ),
+    builder: (_) => _ConnectionPicker(editor, contact),
   );
-  if (result == null || !navigator.mounted) return;
-  if (contacts.isEmpty) {
-    if (editor.selection.length <= 1) editor.beginConnection(result.pattern);
+  if (!identical(contact, editor.selectedContact)) return;
+  if (result == null) {
+    if (editor.tool == Tool.connection && !editor.placingConnections) {
+      editor.setTool(Tool.select);
+    }
     return;
   }
-  final plan = result.plan;
-  if (plan == null) return;
-  final contact = plan.contact;
-  if (editor.selection.length != 2 ||
-      [contact.part, contact.mate].any(
-        (b) =>
-            editor.project.byId[b.id] != b || !editor.selection.contains(b.id),
-      )) {
-    return;
-  }
-  final layouts = plan.layouts;
-  final ids = {
-    for (final entry in layouts.entries)
-      if (entry.value.faces.isNotEmpty || entry.value.edges.isNotEmpty)
-        entry.key,
-  };
-  editor.connectionPattern = result.pattern;
-  editor.commit(
-    editor.project.edit(ids, (b) => plan.rows[b.id]!.fold(b, withDrillLayout)),
-  );
+  editor.beginConnection(result.fittings, result.back, result.pitch);
 }
 
-ConnectionPlan? _plan(
-  List<PartContact> contacts,
-  ConnectionRuler ruler,
-  ConnectionPattern pattern,
-) => contacts
-    .map((contact) => contact.plan(pattern, ruler))
-    .nonNulls
-    .firstOrNull;
+void pickConnectionPart(BuildContext context, Editor editor, int id) {
+  if (editor.selection.length != 1) {
+    editor.select(id, individual: true);
+    return;
+  }
+  final first = editor.selection.single;
+  if (first == id) return;
+  editor.select(id, multi: true, individual: true);
+  if (editor.selectedContact != null) {
+    chooseConnection(context, editor);
+  } else {
+    editor.select(first, individual: true);
+    editor.message = context.strings.connectionTouchRequired;
+    editor.refresh();
+  }
+}
 
 class _ConnectionPicker extends StatefulWidget {
-  const _ConnectionPicker(this.previous, this.ruler, this.unit, this.contacts);
-  final ConnectionPattern previous;
-  final ConnectionRuler ruler;
-  final LengthUnit unit;
-  final List<PartContact> contacts;
+  const _ConnectionPicker(this.editor, this.contact);
+  final Editor editor;
+  final PartContact contact;
   @override
   State<_ConnectionPicker> createState() => _ConnectionPickerState();
 }
 
 class _ConnectionPickerState extends State<_ConnectionPicker> {
-  bool get paired => widget.contacts.isNotEmpty;
-  bool get cabinet => paired && widget.contacts.first.cabinet;
-  static const _kitCounts = [1, 2, 3, 4, 5, 6];
-  static const _cabinetKinds = [
-    ConnectionKind.dowel,
-    ConnectionKind.confirmat,
-    ConnectionKind.minifix,
-    ConnectionKind.maxifix,
-  ];
-
-  late final PartContact? cabinetContact = _findCabinetContact();
-  late final defaults = {
-    for (final kind in ConnectionKind.values)
-      if (paired || kind != ConnectionKind.woodScrew) kind: ?_available(kind),
+  List<FittingChoice> get available => <FittingChoice>[
+    ...ConnectionFitting.values,
+    ...widget.editor.fittingLibrary.templates,
+  ].where(widget.contact.supports).toList();
+  Set<ConnectionKind> get kinds => available.map((f) => f.kind).toSet();
+  late final choices = {
+    for (final click in ConnectionClick.values) click: initial(click),
   };
-  late ConnectionPattern shared =
-      !paired && defaults.containsKey(widget.previous.kind)
-      ? widget.previous
-      : _defaultPattern(
-          defaults.containsKey(widget.previous.kind)
-              ? widget.previous.kind
-              : defaults.keys.firstOrNull ?? widget.previous.kind,
-        );
-  final overrides = <int, ConnectionPattern>{};
-  int editingGroup = -1;
-  late bool fromEnd = cabinetContact?.plan(shared, widget.ruler) == null;
-  late int kitCount = _cabinetPlan(2) == null ? 1 : 2;
+  FittingChoice initial(ConnectionClick click) {
+    final previous = widget.editor.connectionFittings[click]!;
+    if (available.contains(previous)) return previous;
+    if (previous is FittingTemplate) {
+      final found = available
+          .whereType<FittingTemplate>()
+          .where((t) => t.id == previous.id)
+          .firstOrNull;
+      if (found != null) return found;
+    }
+    return available.where((f) => f.kind == previous.kind).firstOrNull ??
+        available.where((f) => f == ConnectionFitting.dowel40).firstOrNull ??
+        available.firstOrNull ??
+        previous;
+  }
 
-  ConnectionPattern _defaultPattern(ConnectionKind kind) {
-    return ConnectionPattern(
-      kind,
-      dowels: kind == ConnectionKind.dowel ? 1 : 0,
-      back: defaults[kind] ?? widget.previous.back,
+  late bool back = widget.editor.connectionBack;
+  late final pitch = LengthEditingController((
+    unit: widget.editor.displayUnit,
+    increment: null,
+  ), widget.editor.connectionRuler.pitch);
+  @override
+  void dispose() {
+    pitch.dispose();
+    super.dispose();
+  }
+
+  Widget slot(ConnectionClick click) {
+    final fitting = choices[click]!;
+    final sizes = available.where((f) => f.kind == fitting.kind);
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        SizedBox(width: 90, child: Text(click.label)),
+        MenuChoice<ConnectionKind>(
+          key: ValueKey('connection-kind-${click.name}'),
+          label: fitting.kind.label,
+          selected: fitting.kind,
+          items: [for (final kind in kinds) (kind, kind.label)],
+          change: (kind) => setState(() {
+            final options = available.where((f) => f.kind == kind);
+            choices[click] =
+                options.where(defaultFittings.values.contains).firstOrNull ??
+                options.first;
+          }),
+        ),
+        if (sizes.length > 1 ||
+            fitting.kind == ConnectionKind.dowel ||
+            fitting.kind == ConnectionKind.minifix ||
+            fitting.kind == ConnectionKind.confirmat ||
+            fitting.kind == ConnectionKind.saved)
+          MenuChoice<FittingChoice>(
+            key: ValueKey('connection-size-${click.name}'),
+            label: fitting.sizeLabel,
+            selected: fitting,
+            items: [for (final f in sizes) (f, f.sizeLabel)],
+            change: (f) => setState(() => choices[click] = f),
+          ),
+      ],
     );
-  }
-
-  PartContact? _findCabinetContact() {
-    if (!cabinet) return null;
-    final ordered = [
-      ...widget.contacts.where((c) => c.face < 4),
-      ...widget.contacts.where((c) => c.face >= 4),
-    ];
-    for (final contact in ordered) {
-      for (final kind in _cabinetKinds) {
-        for (final back in [false, true]) {
-          final pattern = ConnectionPattern(kind, back: back);
-          for (final base in [false, true]) {
-            if (contact.plan(pattern, widget.ruler, fromEnd: base) != null) {
-              return contact;
-            }
-          }
-        }
-      }
-    }
-    return null;
-  }
-
-  bool? _available(ConnectionKind kind) {
-    if (!paired) return widget.previous.back;
-    for (final back in [widget.previous.back, !widget.previous.back]) {
-      final pattern = ConnectionPattern(
-        kind,
-        dowels: kind == ConnectionKind.dowel ? 1 : 0,
-        back: back,
-      );
-      if (cabinet) {
-        if (cabinetContact?.plan(pattern, widget.ruler) != null ||
-            cabinetContact?.plan(pattern, widget.ruler, fromEnd: true) !=
-                null) {
-          return back;
-        }
-      } else if (_plan(widget.contacts, widget.ruler, pattern) != null) {
-        return back;
-      }
-    }
-    return null;
-  }
-
-  ConnectionPlan? _cabinetPlan(int count) => cabinetContact?.plan(
-    shared,
-    widget.ruler,
-    fromEnd: fromEnd,
-    groups: [for (var i = 0; i < count; i++) overrides[i] ?? shared],
-  );
-
-  void _edit(ConnectionPattern pattern) {
-    setState(() {
-      if (cabinet && editingGroup >= 0) {
-        overrides[editingGroup] = pattern;
-      } else {
-        shared = pattern;
-        overrides.clear();
-      }
-    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final s = context.strings, colors = context.colors;
-    final pattern = overrides[editingGroup] ?? shared;
-    final kind = pattern.kind, count = pattern.dowels;
-    final alone = kind == ConnectionKind.dowel;
-    final placement = cabinet
-        ? _cabinetPlan(kitCount)
-        : paired
-        ? _plan(widget.contacts, widget.ruler, pattern)
-        : null;
-    final adjustableRow = kind != ConnectionKind.pocket && (!paired || cabinet);
-    final reference = cabinetContact;
+    final s = context.strings;
+    final step = pitch.millimeters;
     return DeskDialog(
-      maxWidth: 525,
-      title: Text(s.addConnection),
+      maxWidth: 475,
+      title: Text(s.connectionsTool),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 12,
+        spacing: 10,
         children: [
-          if (paired)
+          Text(
+            '${widget.contact.part.name} · ${widget.contact.mate.name}',
+            style: TextStyle(color: context.colors.muted, fontSize: 12),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: DeskButton(
+              icon: const Icon(Icons.library_books_outlined, size: 16),
+              label: Text(s.fittingLibrary),
+              onPressed: () async {
+                if (await showFittingLibrary(
+                      context,
+                      widget.editor.fittingLibrary,
+                    ) &&
+                    mounted) {
+                  setState(() {
+                    for (final click in ConnectionClick.values) {
+                      final old = choices[click];
+                      if (old is FittingTemplate) {
+                        choices[click] =
+                            available
+                                .whereType<FittingTemplate>()
+                                .where((t) => t.id == old.id)
+                                .firstOrNull ??
+                            initial(click);
+                      }
+                    }
+                  });
+                }
+              },
+            ),
+          ),
+          if (choices.values.whereType<FittingTemplate>().any(
+            (t) => t.needsDepth,
+          ))
             Text(
-              [
-                widget.contacts.first.part,
-                widget.contacts.first.mate,
-              ].map((b) => '${b.name} · ${b.finish.texture.label}').join(' / '),
-              style: TextStyle(color: colors.muted, fontSize: 12),
+              s.fittingDepthNeeded,
+              style: TextStyle(color: context.colors.muted),
             ),
-          if (reference != null) ...[
-            Text(s.connectionDatumEdge),
-            DeskSegments(
-              fromEnd,
-              {
-                for (final end in [false, true])
-                  end: reference.part.bandingEdgeLabel(
-                    reference.datumEdge(end),
-                  ),
-              },
-              (value) => setState(() => fromEnd = value),
-              key: const ValueKey('connection-datum-edge'),
-            ),
-            Text(s.connectionKitCount),
-            DeskSegments(
-              kitCount,
-              {
-                for (final count in _kitCounts)
-                  if (count == kitCount || _cabinetPlan(count) != null)
-                    count: '$count',
-              },
-              (count) => setState(() {
-                kitCount = count;
-                if (editingGroup >= count) editingGroup = -1;
-              }),
-              key: const ValueKey('connection-kit-count'),
-            ),
-            if (kitCount > 1) ...[
-              Text(s.connectionEditKit),
-              DeskSegments(
-                editingGroup,
-                {
-                  -1: s.connectionAllKits,
-                  for (var i = 0; i < kitCount; i++) i: '${i + 1}',
-                },
-                (index) => setState(() => editingGroup = index),
-                key: const ValueKey('connection-edit-kit'),
-              ),
-            ],
-          ],
-          if (defaults.isNotEmpty)
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
+          if (available.isEmpty)
+            Text(s.connectionLayoutUnavailable)
+          else ...[
+            for (final click in ConnectionClick.values) slot(click),
+            if (choices.values.any(
+              (f) =>
+                  f.kind == ConnectionKind.minifix ||
+                  f.kind == ConnectionKind.pocket,
+            ))
+              DeskSegments(back, {
+                false: s.faceA,
+                true: s.faceB,
+              }, (v) => setState(() => back = v)),
+            Row(
+              spacing: 12,
               children: [
-                for (final choice in defaults.keys)
-                  DeskButton(
-                    key: ValueKey('connection-${choice.name}'),
-                    primary: kind == choice,
-                    child: Text(choice.label),
-                    onPressed: () {
-                      if (kind != choice) _edit(_defaultPattern(choice));
-                    },
+                Expanded(child: Text(s.markPitch)),
+                SizedBox(
+                  width: 85,
+                  child: DraftLengthField(
+                    pitch,
+                    () => setState(() {}),
+                    key: const ValueKey('connection-tool-pitch'),
                   ),
+                ),
               ],
             ),
-          if (defaults.isNotEmpty && adjustableRow) ...[
-            Text(s.dowels),
-            DeskSegments(
-              count,
-              {
-                for (final n in (alone ? [1, 2, 3] : [0, 1, 2])) n: '$n',
-              },
-              (n) => _edit(
-                ConnectionPattern(
-                  kind,
-                  dowels: n,
-                  back: pattern.back,
-                  side: !alone && n == 2
-                      ? DowelSide.both
-                      : n == 1 && pattern.side == DowelSide.both
-                      ? DowelSide.after
-                      : pattern.side,
-                ),
-              ),
-              key: const ValueKey('connection-dowel-count'),
-            ),
-            if (!alone && count > 0)
-              DeskSegments(
-                pattern.side,
-                {
-                  DowelSide.before: s.beforeHardware,
-                  if (count == 2) DowelSide.both: s.bothHardware,
-                  DowelSide.after: s.afterHardware,
-                },
-                (value) => _edit(
-                  ConnectionPattern(
-                    kind,
-                    dowels: count,
-                    side: value,
-                    back: pattern.back,
-                  ),
-                ),
-              ),
           ],
-          if (defaults.isNotEmpty &&
-              [
-                ConnectionKind.minifix,
-                ConnectionKind.maxifix,
-                ConnectionKind.pocket,
-              ].contains(kind))
-            DeskSegments(
-              pattern.back,
-              {false: s.faceA, true: s.faceB},
-              (value) => _edit(
-                ConnectionPattern(
-                  kind,
-                  dowels: count,
-                  side: pattern.side,
-                  back: value,
-                ),
-              ),
-            ),
-          if (paired)
-            if (placement != null) ...[
-              _PairConnectionPreview(placement),
-              if (cabinet) ...[
-                Text(
-                  s.baseDistance,
-                  style: TextStyle(color: colors.muted, fontSize: 12),
-                ),
-                Wrap(
-                  spacing: 16,
-                  runSpacing: 6,
-                  children: [
-                    for (final (i, row) in placement.stationRows.indexed)
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${i + 1} · ${row.map((item) => item.$1.label).join(' + ')}',
-                          ),
-                          Text(
-                            '${row.map((item) => widget.unit.format(item.$2)).join(' · ')} ${widget.unit.symbol}',
-                            style: TextStyle(color: colors.muted, fontSize: 12),
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
-              ],
-            ] else
-              Text(
-                s.connectionLayoutUnavailable,
-                style: TextStyle(color: colors.muted),
-              ),
-          if (!paired && kind != ConnectionKind.pocket)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: colors.field,
-                border: Border.all(color: colors.line),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 8,
-                  children: [
-                    Text(
-                      s.baseDistance,
-                      style: TextStyle(color: colors.muted, fontSize: 12),
-                    ),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (final (i, item) in pattern.stations.indexed)
-                          Expanded(
-                            child: Column(
-                              spacing: 3,
-                              children: [
-                                SizedBox(
-                                  height: 16,
-                                  child: Stack(
-                                    alignment: Alignment.center,
-                                    children: [
-                                      Positioned(
-                                        left: 0,
-                                        right: 0,
-                                        child: Divider(
-                                          height: 1,
-                                          color: colors.line,
-                                        ),
-                                      ),
-                                      Container(
-                                        width: item == ConnectionKind.dowel
-                                            ? 9
-                                            : 13,
-                                        height: item == ConnectionKind.dowel
-                                            ? 9
-                                            : 13,
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: item == ConnectionKind.dowel
-                                              ? colors.field
-                                              : colors.accent,
-                                          border: Border.all(
-                                            color: colors.accent,
-                                            width: 1.6,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Text(
-                                  '${widget.unit.format(widget.ruler.first + i * widget.ruler.pitch)} ${widget.unit.symbol}',
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                Text(
-                                  item.label,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: colors.muted,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
         ],
       ),
       actions: [
@@ -435,129 +224,23 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
         ),
         DeskButton(
           primary: true,
-          onPressed: paired && placement == null
+          onPressed:
+              available.isEmpty ||
+                  choices.values.whereType<FittingTemplate>().any(
+                    (t) => t.needsDepth,
+                  ) ||
+                  step == null ||
+                  step < .001 ||
+                  step > 1e8
               ? null
-              : () =>
-                    Navigator.pop(context, (pattern: shared, plan: placement)),
-          child: Text(paired ? s.apply : s.placeOnDrawing),
+              : () => Navigator.pop(context, (
+                  fittings: choices,
+                  back: back,
+                  pitch: step,
+                )),
+          child: Text(s.placeOnDrawing),
         ),
       ],
     );
   }
-}
-
-class _PairConnectionPreview extends StatelessWidget {
-  const _PairConnectionPreview(this.plan);
-
-  final ConnectionPlan plan;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final parts = [plan.contact.part, plan.contact.mate];
-    final holes = <(Vector3, Vector3)>[];
-    for (final part in parts) {
-      final layout = plan.layouts[part.id]!;
-      Vector3 world(Vector3 p) =>
-          part.origin + part.along * p.x + part.across * p.y + part.up * p.z;
-      for (final drill in [
-        for (final h in layout.faces) ...h.drills(part.size),
-        for (final h in layout.edges) ...h.drills(part.size),
-      ]) {
-        holes.add((world(drill.entry), world(drill.stop)));
-      }
-    }
-    return SizedBox(
-      height: 192,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final camera = Camera()..view(ViewAngle.iso);
-          final size = box.biggest;
-          camera.fitPoints([
-            ...plan.contact.overlap,
-            ?plan.datum,
-            for (final (start, stop) in holes) ...[start, stop],
-          ], size);
-          final scene = Scene(Project('', parts), camera, size);
-          return ColoredBox(
-            color: colors.paper,
-            child: ClipRect(
-              child: CustomPaint(
-                key: const ValueKey('paired-connection-preview'),
-                painter: DrawingPainter(
-                  scene: scene,
-                  selection: const {},
-                  dimensions: false,
-                  dimensionsVisible: false,
-                  colors: colors,
-                ),
-                foregroundPainter: _PairConnectionMarks(
-                  camera,
-                  holes,
-                  plan.marks,
-                  plan.datum,
-                  colors,
-                  DefaultTextStyle.of(context).style,
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _PairConnectionMarks extends CustomPainter {
-  const _PairConnectionMarks(
-    this.camera,
-    this.holes,
-    this.marks,
-    this.datum,
-    this.colors,
-    this.textStyle,
-  );
-
-  final Camera camera;
-  final List<(Vector3, Vector3)> holes;
-  final List<Vector3> marks;
-  final Vector3? datum;
-  final EditorPalette colors;
-  final TextStyle textStyle;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final stroke = Paint()
-      ..color = colors.accent
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round;
-    for (final (start, stop) in holes) {
-      canvas.drawLine(
-        camera.project(start, size),
-        camera.project(stop, size),
-        stroke,
-      );
-    }
-    if (datum case final base?) {
-      final at = camera.project(base, size);
-      canvas.drawCircle(at, 6, stroke);
-      final label = TextPainter(
-        text: TextSpan(
-          text: '0',
-          style: textStyle.copyWith(color: colors.accent, fontSize: 12),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      label.paint(canvas, at + Offset(-label.width / 2, 8));
-      label.dispose();
-    }
-    for (final mark in marks) {
-      final at = camera.project(mark, size);
-      canvas.drawCircle(at, 4, stroke);
-      canvas.drawCircle(at, 2, Paint()..color = colors.field);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PairConnectionMarks oldDelegate) => true;
 }

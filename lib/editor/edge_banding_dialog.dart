@@ -13,6 +13,76 @@ import 'palette.dart';
 import 'part_finish.dart';
 import 'step.dart';
 
+/// PRO100 records how many edges are banded, without a tape thickness.
+Future<Project?> choosePro100BandThickness(
+  BuildContext context,
+  Project project,
+) async {
+  final bands = {
+    for (final beam in project.beams)
+      if (beam.banding.edges.isNotEmpty) beam.id,
+  };
+  if (bands.isEmpty) return project;
+  double? thickness = 1;
+  final chosen = await showDeskDialog<double>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (_, update) {
+        final s = ctx.strings;
+        final valid = EdgeBanding.validSize(thickness);
+        void submit() {
+          if (valid) Navigator.pop(ctx, thickness);
+        }
+
+        return DeskDialog(
+          maxWidth: 340,
+          title: Text('${s.edgeBanding} · PRO100'),
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            spacing: controlGap,
+            children: [
+              Text('${s.bandThickness}, ${s.mm}'),
+              DeskTextField(
+                initialValue: '1',
+                autofocus: true,
+                onChanged: (text) => update(() {
+                  thickness = double.tryParse(text.trim().replaceAll(',', '.'));
+                }),
+                onSubmitted: (_) => submit(),
+              ),
+            ],
+          ),
+          actions: [
+            DeskButton(
+              plain: true,
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(s.cancel),
+            ),
+            DeskButton(
+              primary: true,
+              onPressed: valid ? submit : null,
+              child: Text(s.open),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+  if (chosen == null) return null;
+  return project.edit(
+    bands,
+    (beam) => beam.copy(
+      banding: EdgeBanding(
+        edges: beam.banding.edges,
+        thickness: chosen,
+        rgb: beam.banding.rgb,
+        width: beam.banding.width,
+      ),
+    ),
+  );
+}
+
 Future<EdgeBanding?> editEdgeBanding(
   BuildContext context,
   Beam part,

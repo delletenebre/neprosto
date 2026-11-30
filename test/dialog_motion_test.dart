@@ -96,6 +96,40 @@ void main() {
   );
 
   testWidgets(
+    'Linux checks the GTK close button position each time the dialog opens',
+    (tester) async {
+      const channel = MethodChannel('neprosto/window-settings');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      var layout = 'close,minimize,maximize:menu';
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'decorationLayout');
+        return layout;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await mount(tester);
+      for (final onLeft in [true, false]) {
+        if (!onLeft) layout = 'menu:minimize,maximize,close';
+        await tester.tap(find.byTooltip('Настройки'));
+        await tester.pumpAndSettle();
+        final dialog = find.byType(DeskDialog);
+        final title = find.descendant(
+          of: dialog,
+          matching: find.text('Настройки'),
+        );
+        final close = find.descendant(
+          of: dialog,
+          matching: find.byTooltip('Закрыть'),
+        );
+        expect(tester.getCenter(close).dx < tester.getCenter(title).dx, onLeft);
+        await tester.tap(close);
+        await tester.pumpAndSettle();
+        expect(dialog, findsNothing);
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+  );
+
+  testWidgets(
     'A required name prompt stays fixed until cancelled or completed',
     (tester) async {
       await mount(tester);

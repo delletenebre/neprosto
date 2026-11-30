@@ -43,40 +43,32 @@ class PartContact {
     },
   );
 
-  // Drills are stored on the rectangular stock axes. A cut or rabbet can
-  // remove material from that nominal drilling path.
-  bool get _rectangular => [part, mate].every(
-    (b) => !b.bevelled && b.rabbets.isEmpty && b.material != PartMaterial.metal,
-  );
+  bool get isSurface => face >= 4 && mateFace >= 4;
+  late final Vector3 normal = part.faceNormal(face);
+  late final Vector3 along = face < 2 ? part.across : part.along;
+  late final Vector3 across = face < 4 ? part.up : part.across;
+  late final _boundaries = [
+    for (var i = 0; i < overlap.length; i++)
+      if (overlap[i].distanceToSquared(overlap[(i + 1) % overlap.length]) >
+          1e-12)
+        _boundary(overlap[i], overlap[(i + 1) % overlap.length]),
+  ];
 
-  Vector3 get direction {
-    if (face < 4) return face < 2 ? part.across : part.along;
-    double span(Vector3 axis) {
-      final coordinates = overlap.map((p) => p.dot(axis));
-      return coordinates.reduce(math.max) - coordinates.reduce(math.min);
-    }
-
-    return span(part.along) >= span(part.across) ? part.along : part.across;
+  (Vector3, Vector3) _boundary(Vector3 a, Vector3 b) {
+    final inward = normal.cross(b - a).normalized();
+    return (a, (center - a).dot(inward) < 0 ? -inward : inward);
   }
 
-  bool get _alongLength => direction.dot(part.along).abs() > .5;
-  double get length => _alongLength ? part.size.x : part.size.y;
-  PanelEdge datumEdge(bool fromEnd) => _alongLength
-      ? (fromEnd ? PanelEdge.end : PanelEdge.start)
-      : (fromEnd ? PanelEdge.far : PanelEdge.near);
+  bool contains(Vector3 p, [double radius = 0]) => _boundaries.every(
+    (edge) => (p - edge.$1).dot(edge.$2) >= radius - _contactTolerance,
+  );
 
-  // Intersect the drill row with the actual mating polygon inset by the
-  // required radial clearance. The other part can be shifted or rotated.
-  (double, double)? _limits(Vector3 datum, Vector3 axis, double clearance) {
+  // Signed distances to the two ends of the polygon along a line through p.
+  (double, double)? limits(Vector3 p, Vector3 direction) {
     var low = double.negativeInfinity, high = double.infinity;
-    final normal = part.faceNormal(face);
-    for (var i = 0; i < overlap.length; i++) {
-      final a = overlap[i], b = overlap[(i + 1) % overlap.length];
-      if (a.distanceToSquared(b) < 1e-12) continue;
-      var inward = normal.cross(b - a).normalized();
-      if ((center - a).dot(inward) < 0) inward = -inward;
-      final slope = axis.dot(inward);
-      final bound = clearance - (datum - a).dot(inward);
+    for (final (a, inward) in _boundaries) {
+      final slope = direction.dot(inward);
+      final bound = (a - p).dot(inward);
       if (slope.abs() < _contactTolerance) {
         if (bound > _contactTolerance) return null;
       } else if (slope > 0) {
@@ -85,333 +77,296 @@ class PartContact {
         high = math.min(high, bound / slope);
       }
     }
-    return low <= high ? (low, high) : null;
+    return low <= high && low.isFinite && high.isFinite ? (low, high) : null;
   }
 
-  ({Vector3 datum, double low, double high, double clearance})? _rowGeometry(
-    ConnectionPattern pattern,
-    Vector3 axis,
-    double diameter,
-    double inset,
-  ) {
-    final kind = pattern.kind;
-    final cam =
-        kind == ConnectionKind.minifix || kind == ConnectionKind.maxifix;
-    final pocket = kind == ConnectionKind.pocket;
-    final screw = kind == ConnectionKind.woodScrew;
-    final confirmat = kind == ConnectionKind.confirmat;
-    final edge = face < 4 ? PanelEdge.values[face] : null;
-    if ((cam || confirmat) && (!cabinet || edge == null || mateFace < 4)) {
-      return null;
-    }
-    if (screw && cabinet) return null;
-    if (pocket &&
-        (cabinet ||
-            edge == null ||
-            part.size.z < 12 ||
-            (part.finish.texture != PartTexture.wood &&
-                part.finish.texture != PartTexture.plywood))) {
-      return null;
-    }
-
-    final datum = center - axis * (center - part.origin).dot(axis);
-    final row = ConnectionPattern(kind, back: pattern.back);
-    final camTemplate = cam
-        ? row.layout(part, edge!, false, 0, 0).faces.single
-        : null;
-    if (cam || pocket) {
-      final z = camTemplate?.drills(part.size).last.entry.z ?? part.size.z / 2;
-      datum.add(part.up * (z - (datum - part.origin).dot(part.up)));
-    }
-    final clearance = switch (kind) {
-      ConnectionKind.pocket => 9.525 / 2,
-      ConnectionKind.minifix => 4.0,
-      ConnectionKind.maxifix => 4.5,
-      ConnectionKind.confirmat => math.max(
-        3.5,
-        pattern.dowels > 0 ? diameter / 2 : 0.0,
-      ),
-      ConnectionKind.woodScrew => 2.25,
-      ConnectionKind.dowel => diameter / 2,
-    };
-    final margin = clearance + _contactTolerance;
-    final limits = _limits(datum, axis, margin);
-    if (limits == null) return null;
-    final (low, high) = limits;
-    final (start, end) = _limits(datum, axis, 0)!;
-    return (
-      datum: datum,
-      low: math.max(low, start + inset),
-      high: math.min(high, end - inset),
-      clearance: margin,
-    );
-  }
-
-  ConnectionPlan? plan(
-    ConnectionPattern pattern,
-    ConnectionRuler ruler, {
-    bool fromEnd = false,
-    List<ConnectionPattern>? groups,
-  }) {
-    if (!_rectangular) return null;
-    final patterns = cabinet ? groups ?? [pattern] : [pattern];
-    if (patterns.isEmpty) return null;
-    final axis = direction;
+  double get dowelDiameter {
     final thickness = math.min(part.size.z, mate.size.z);
-    // Round dowels in the sizes used by the wolfcraft Dowelmaster.
-    final diameter = thickness <= 14
-        ? 6.0
+    return thickness <= 14
+        ? 6
         : thickness <= 18
-        ? 8.0
-        : 10.0;
-    final inset = cabinet ? ruler.first : 0.0;
-    final geometry = [
-      for (final pattern in patterns)
-        _rowGeometry(pattern, axis, diameter, inset),
-    ].nonNulls.toList();
-    if (geometry.length != patterns.length) return null;
-    final low = geometry.map((r) => r.low).reduce(math.max);
-    final high = geometry.map((r) => r.high).reduce(math.min);
-    if (high < low) return null;
-    final reverse = cabinet && fromEnd;
-    final stationDirection = reverse ? -axis : axis;
-    final stationRows = cabinet
-        ? _cabinetStations(
-            patterns,
-            reverse ? length - high : low,
-            reverse ? length - low : high,
-            ruler,
-          )
-        : [_woodStations(pattern.kind, low, high, geometry.single.clearance)];
-    if (stationRows.isEmpty) return null;
-
-    final primary = <DrillLayout>[], secondary = <DrillLayout>[];
-    final marks = <Vector3>[];
-    for (final (index, stations) in stationRows.indexed) {
-      final row = geometry[index];
-      final base = reverse ? row.datum + axis * length : row.datum;
-      final layout = _buildRow(
-        patterns[index],
-        stations,
-        base,
-        stationDirection,
-        diameter,
-        reverse,
-      );
-      if (layout == null) return null;
-      primary.add(layout.first);
-      secondary.add(layout.second);
-      marks.addAll(layout.marks);
-    }
-    final base = geometry.first.datum;
-    final plan = ConnectionPlan(this, stationRows, marks, {
-      part.id: primary,
-      mate.id: secondary,
-    }, cabinet ? base + axis * (reverse ? length : 0) : null);
-    if (layoutIssue(part, plan.layouts[part.id]!) != null ||
-        layoutIssue(mate, plan.layouts[mate.id]!) != null) {
-      return null;
-    }
-    return plan;
+        ? 8
+        : 10;
   }
 
-  ({DrillLayout first, DrillLayout second, List<Vector3> marks})? _buildRow(
-    ConnectionPattern pattern,
-    List<(ConnectionKind, double)> stations,
-    Vector3 base,
-    Vector3 direction,
-    double diameter,
-    bool fromEnd,
-  ) {
-    final aDepth = part.size[face ~/ 2], bDepth = mate.size[mateFace ~/ 2];
-    final first = (faces: <PanelHole>[], edges: <EdgeHole>[]);
-    final second = (faces: <PanelHole>[], edges: <EdgeHole>[]);
-    final edge = face < 4 ? PanelEdge.values[face] : null;
-    final row = ConnectionPattern(pattern.kind, back: pattern.back);
-    final baseDirection = cabinet ? direction : null;
-    final marks = <Vector3>[];
-    for (final (item, distance) in stations) {
-      final point = base + direction * distance;
-      marks.add(point);
-      switch (item) {
-        case ConnectionKind.dowel:
-          final aMax = aDepth - 2, bMax = bDepth - 2;
-          if (math.min(aMax, bMax) < diameter) return null;
-          final total = math.min(diameter == 6 ? 32.0 : 42.0, aMax + bMax);
-          final a = (total / 2)
-              .clamp(
-                math.max(diameter, total - bMax),
-                math.min(aMax, total - diameter),
-              )
-              .toDouble();
-          _addBore(
-            first,
-            part,
-            face,
-            point,
-            diameter,
-            a,
-            EdgeHoleKind.dowel,
-            baseDirection: baseDirection,
-          );
-          _addBore(
-            second,
-            mate,
-            mateFace,
-            point,
-            diameter,
-            total - a,
-            EdgeHoleKind.dowel,
-            baseDirection: baseDirection,
-          );
-        case ConnectionKind.confirmat:
-        case ConnectionKind.woodScrew:
-          final isConfirmat = item == ConnectionKind.confirmat;
-          final depth = isConfirmat ? 50 - bDepth : math.min(aDepth - 2, 30.0);
-          if (depth < (isConfirmat ? 20 : 12) ||
-              depth > aDepth - 1 ||
-              bDepth > 40) {
-            return null;
-          }
-          final bit = isConfirmat
-              ? EdgeHoleKind.confirmat
-              : EdgeHoleKind.woodScrew;
-          _addBore(
-            first,
-            part,
-            face,
-            point,
-            isConfirmat ? 5 : 3,
-            depth,
-            bit,
-            baseDirection: baseDirection,
-          );
-          _addBore(
-            second,
-            mate,
-            mateFace ^ 1,
-            point,
-            isConfirmat ? 7 : 4.5,
-            null,
-            bit,
-            baseDirection: baseDirection,
-          );
-        case ConnectionKind.minifix:
-        case ConnectionKind.maxifix:
-          if (bDepth < 12) return null;
-          first.faces.add(
-            row.layout(part, edge!, fromEnd, distance, 0).faces.single,
-          );
-          final d = item == ConnectionKind.maxifix ? 8.0 : 5.0;
-          _addBore(
-            second,
-            mate,
-            mateFace,
-            point,
-            d,
-            math.min(11.0, bDepth - 2),
-            EdgeHoleKind.plain,
-            name: item.label,
-            baseDirection: baseDirection,
-          );
-        case ConnectionKind.pocket:
-          final pocketHole = row
-              .layout(part, edge!, false, distance, 0)
-              .edges
-              .single;
-          final direction =
-              part.faceNormal(face) * math.cos(pocketAngle) +
-              part.up * ((pattern.back ? -1 : 1) * math.sin(pocketAngle));
-          final tip = _stockPoint(mate, point + direction * 12);
-          if ([0, 1, 2].any((i) => tip[i] < 2 || tip[i] > mate.size[i] - 2)) {
-            return null;
-          }
-          first.edges.add(pocketHole);
+  double _camAxis(FittingChoice f) => f == ConnectionFitting.maxi35
+      ? 9.5
+      : part.size.z >= 18
+      ? 9
+      : part.size.z >= 16
+      ? 8
+      : 7.5;
+
+  Vector3 rowCenter(FittingChoice f, bool back) {
+    final height = switch (f.kind) {
+      ConnectionKind.minifix => back ? part.size.z - _camAxis(f) : _camAxis(f),
+      ConnectionKind.pocket => part.size.z / 2,
+      _ => null,
+    };
+    return height == null
+        ? center
+        : center + part.up * (height - (center - part.origin).dot(part.up));
+  }
+
+  bool supports(FittingChoice choice) {
+    // Edge and face bores are stored on the nominal stock axes. A sloping
+    // or recessed mating face needs a different entry plane.
+    bool outer(Beam b, int side) {
+      final i = side ~/ 2;
+      final axis = [b.along, b.across, b.up][i];
+      return b.material != PartMaterial.metal &&
+          b.faceNormal(side).dot(axis).abs() > 1 - _contactTolerance &&
+          ((center - b.origin).dot(axis) - (side.isOdd ? b.size[i] : 0)).abs() <
+              _contactTolerance;
+    }
+
+    if (!outer(part, face) || !outer(mate, mateFace)) return false;
+    if (choice is FittingTemplate) {
+      return {
+        MountSurface.of(face),
+        MountSurface.of(mateFace),
+      }.containsAll(choice.surfaces);
+    }
+    final f = choice as ConnectionFitting;
+    final depth = part.size[face ~/ 2], otherDepth = mate.size[mateFace ~/ 2];
+    return switch (f.kind) {
+      ConnectionKind.confirmat =>
+        face < 4 &&
+            mateFace >= 4 &&
+            f.length - otherDepth >= f.diameter &&
+            f.length - otherDepth < depth,
+      ConnectionKind.dowel =>
+        math.min(depth, otherDepth) - 2 >= dowelDiameter &&
+            depth + otherDepth - 4 >= f.length + 2,
+      ConnectionKind.minifix =>
+        face < 4 &&
+            mateFace >= 4 &&
+            otherDepth >= 12 &&
+            part.size.z >= (f == ConnectionFitting.maxi35 ? 19 : 15),
+      ConnectionKind.pocket =>
+        !cabinet &&
+            face < 4 &&
+            part.size.z >= 12 &&
+            (part.finish.texture == PartTexture.wood ||
+                part.finish.texture == PartTexture.plywood),
+      ConnectionKind.saved => false,
+      ConnectionKind.woodScrew => !cabinet && otherDepth <= 40 && depth >= 14,
+    };
+  }
+
+  /// Physical centres on the shared face, recovered from both parts so the
+  /// ruler also measures joints opened from disk or restored by undo.
+  late final List<Vector3> marks = _existingMarks();
+
+  List<Vector3> _existingMarks() {
+    Vector3 world(Beam b, Vector3 p) =>
+        b.origin + b.along * p.x + b.across * p.y + b.up * p.z;
+    Iterable<Vector3> entries(Beam b, int side) sync* {
+      for (final drill in [
+        for (final h in b.holes)
+          if (!h.savedFitting) ...h.drills(b.size),
+        for (final h in b.edgeHoles)
+          if (h.kind != EdgeHoleKind.pocket &&
+              h.kind != EdgeHoleKind.savedFitting)
+            h.drill(b.size),
+      ]) {
+        final p = drill.face == side
+            ? drill.entry
+            : drill.through && (drill.face ^ 1) == side
+            ? drill.stop
+            : null;
+        if (p != null) yield world(b, p);
       }
     }
-    return pattern.issue(part, first) == null
-        ? (first: first, second: second, marks: marks)
-        : null;
+
+    Iterable<Vector3> savedOrigins(Beam b, int side) sync* {
+      final datums = side >= 4
+          ? b.holes
+                .where((h) => h.savedFitting && h.back == side.isOdd)
+                .map((h) => h.datum)
+          : b.edgeHoles
+                .where(
+                  (h) =>
+                      h.kind == EdgeHoleKind.savedFitting &&
+                      h.edge.faceIndex == side,
+                )
+                .map((h) => h.datum);
+      for (final d in datums.nonNulls.toSet()) {
+        final p = Vector3.zero()
+          ..[side ~/ 2] = side.isOdd ? b.size[side ~/ 2] : 0;
+        p[side < 2 ? 1 : 0] = d.u;
+        p[side >= 4 ? 1 : 2] = d.v;
+        yield world(b, p);
+      }
+    }
+
+    final opposite = entries(mate, mateFace).toList();
+    final marks = [
+      for (final p in entries(part, face))
+        if (opposite.any((q) => q.distanceToSquared(p) < 1e-8)) p,
+      for (final h in part.edgeHoles)
+        if (h.kind == EdgeHoleKind.pocket && h.edge.faceIndex == face)
+          world(part, h.drill(part.size).entry),
+      ...savedOrigins(part, face),
+      ...savedOrigins(mate, mateFace),
+    ];
+    return marks.where((p) => contains(p)).toSet().toList();
   }
-}
 
-class ConnectionPlan {
-  ConnectionPlan(
-    this.contact,
-    this.stationRows,
-    this.marks,
-    this.rows,
-    this.datum,
-  );
+  ({Map<int, DrillLayout> layouts, String? issue}) bore(
+    FittingChoice choice,
+    Vector3 point, {
+    bool back = false,
+  }) {
+    final first = (faces: <PanelHole>[], edges: <EdgeHole>[]);
+    final second = (faces: <PanelHole>[], edges: <EdgeHole>[]);
+    final layouts = {part.id: first, mate.id: second};
+    if (choice is FittingTemplate) {
+      if (choice.needsDepth ||
+          !supports(choice) ||
+          !contains(point) ||
+          (point - center).dot(normal).abs() > _contactTolerance) {
+        return (
+          layouts: layouts,
+          issue: choice.needsDepth
+              ? editorStrings.fittingDepthNeeded
+              : editorStrings.connectionDoesNotFit,
+        );
+      }
+      for (final surface in choice.surfaces) {
+        final primary = MountSurface.of(face) == surface;
+        final b = primary ? part : mate, side = primary ? face : mateFace;
+        // Keep X along the seam. The face pattern extends toward the larger
+        // panel interior, while on an edge Y measures across its thickness.
+        var vertical = normal.cross(along).normalized();
+        if (surface == MountSurface.edge) {
+          if (vertical.dot(b.up) < 0) vertical = -vertical;
+        } else if (vertical.dot(b.pointAt(Vector3.all(.5)) - center) < 0) {
+          vertical = -vertical;
+        }
+        final layout = choice.layout(b, side, point, along, vertical);
+        layouts[b.id] = layout;
+        final issue = connectionLayoutIssue(b, layout);
+        if (issue != null) return (layouts: layouts, issue: issue);
+      }
+      return (layouts: layouts, issue: null);
+    }
+    final f = choice as ConnectionFitting;
+    final radius = switch (f.kind) {
+      ConnectionKind.dowel => dowelDiameter / 2,
+      ConnectionKind.minifix => f == ConnectionFitting.maxi35 ? 4.5 : 4.0,
+      _ => f.diameter / 2,
+    };
+    if (!supports(f) ||
+        !contains(point, radius) ||
+        (point - center).dot(normal).abs() > _contactTolerance) {
+      return (layouts: layouts, issue: editorStrings.connectionDoesNotFit);
+    }
 
-  final PartContact contact;
-  final List<List<(ConnectionKind, double)>> stationRows;
-  late final stations = stationRows.expand((row) => row).toList();
-  final List<Vector3> marks;
-  final Map<int, List<DrillLayout>> rows;
-  final Vector3? datum;
-  late final layouts = rows.map(
-    (id, row) => MapEntry(id, (
-      faces: [for (final group in row) ...group.faces],
-      edges: [for (final group in row) ...group.edges],
-    )),
-  );
-}
-
-List<List<(ConnectionKind, double)>> _cabinetStations(
-  List<ConnectionPattern> patterns,
-  double low,
-  double high,
-  ConnectionRuler ruler,
-) {
-  final first = math.max(
-    0,
-    ((low - ruler.first - _contactTolerance) / ruler.pitch).ceil(),
-  );
-  final last = ((high - ruler.first + _contactTolerance) / ruler.pitch).floor();
-  final kinds = patterns.map((p) => p.stations).toList();
-  final required = kinds.fold(0, (sum, row) => sum + row.length);
-  final free = last - first + 1 - required;
-  if (free < 0) return const [];
-  var next = first;
-  return [
-    for (final (group, row) in kinds.indexed)
-      [
-        for (final item in row)
-          (
-            item,
-            ruler.first +
-                (next++ +
-                        (kinds.length == 1
-                            ? 0
-                            : (free * group / (kinds.length - 1)).round())) *
-                    ruler.pitch,
+    final depth = part.size[face ~/ 2], otherDepth = mate.size[mateFace ~/ 2];
+    final p = _stockPoint(part, point);
+    final edge = face < 4 ? PanelEdge.values[face] : null;
+    switch (f.kind) {
+      case ConnectionKind.saved:
+        throw StateError('Expected a built-in fitting');
+      case ConnectionKind.dowel:
+        final total = f.length + 2; // Allow 1 mm of glue space at either end.
+        final firstDepth = (total / 2)
+            .clamp(
+              math.max(dowelDiameter, total - otherDepth + 2),
+              math.min(depth - 2, total - dowelDiameter),
+            )
+            .toDouble();
+        _addBore(
+          first,
+          part,
+          face,
+          point,
+          dowelDiameter,
+          firstDepth,
+          EdgeHoleKind.dowel,
+        );
+        _addBore(
+          second,
+          mate,
+          mateFace,
+          point,
+          dowelDiameter,
+          total - firstDepth,
+          EdgeHoleKind.dowel,
+        );
+      case ConnectionKind.confirmat:
+      case ConnectionKind.woodScrew:
+        final screw = f.kind == ConnectionKind.woodScrew;
+        final bit = screw ? EdgeHoleKind.woodScrew : EdgeHoleKind.confirmat;
+        _addBore(
+          first,
+          part,
+          face,
+          point,
+          f.pilot,
+          screw ? math.min(depth - 2, 30.0) : f.length - otherDepth,
+          bit,
+        );
+        _addBore(second, mate, mateFace ^ 1, point, f.diameter, null, bit);
+      case ConnectionKind.minifix:
+        final maxi = f == ConnectionFitting.maxi35;
+        final height = _camAxis(f);
+        if ((p.z - (back ? part.size.z - height : height)).abs() >
+            _contactTolerance) {
+          return (layouts: layouts, issue: editorStrings.connectionDoesNotFit);
+        }
+        first.faces.add(
+          PanelHole(
+            edge!.alongWidth ? f.length : p.x,
+            edge.alongWidth ? p.y : f.length,
+            f.diameter,
+            fromEnd: edge.alongWidth && edge.atMax,
+            fromFarEdge: !edge.alongWidth && edge.atMax,
+            back: back,
+            depth: maxi ? 15.5 : height + 4.5,
+            boringEdge: edge,
+            boltBore: (faceOffset: height, diameter: maxi ? 9.0 : 8.0),
+            name: f.sizeLabel,
           ),
-      ],
-  ];
-}
-
-List<(ConnectionKind, double)> _woodStations(
-  ConnectionKind kind,
-  double low,
-  double high,
-  double clearance,
-) {
-  final pocket = kind == ConnectionKind.pocket;
-  final length = high - low + 2 * clearance;
-  if (length < (pocket ? 76.2 : 60)) return [(kind, (low + high) / 2)];
-  // Kreg's long-joint layout starts near both ends, with up to 8 in between.
-  final inset = pocket ? math.min(25.4, length / 4) : 3 * clearance;
-  final first = low + math.max(0.0, inset - clearance);
-  final last = high - math.max(0.0, inset - clearance);
-  if (last <= first) return [(kind, (low + high) / 2)];
-  final count = pocket && length <= 254
-      ? (length <= 127 ? 2 : 3)
-      : ((last - first) / (pocket ? 203.2 : 150)).ceil().clamp(1, 255) + 1;
-  return [
-    for (var i = 0; i < count; i++)
-      (kind, first + (last - first) * i / (count - 1)),
-  ];
+        );
+        _addBore(
+          second,
+          mate,
+          mateFace,
+          point,
+          maxi ? 8 : 5,
+          math.min(11.0, otherDepth - 2),
+          EdgeHoleKind.plain,
+          name: f.sizeLabel,
+        );
+      case ConnectionKind.pocket:
+        final direction =
+            normal * math.cos(pocketAngle) +
+            part.up * ((back ? -1 : 1) * math.sin(pocketAngle));
+        final tip = _stockPoint(mate, point + direction * 12);
+        if ([0, 1, 2].any((i) => tip[i] < 2 || tip[i] > mate.size[i] - 2)) {
+          return (layouts: layouts, issue: editorStrings.connectionDoesNotFit);
+        }
+        first.edges.add((
+          datum: null,
+          kind: EdgeHoleKind.pocket,
+          edge: edge!,
+          fromEnd: false,
+          offset: edge.alongWidth ? p.y : p.x,
+          height: p.z,
+          diameter: f.diameter,
+          back: back,
+          depth: part.size.z / (2 * math.sin(pocketAngle)) - 12,
+        ));
+    }
+    return (
+      layouts: layouts,
+      issue:
+          connectionLayoutIssue(part, first) ??
+          connectionLayoutIssue(mate, second),
+    );
+  }
 }
 
 Vector3 _stockPoint(Beam b, Vector3 world) {
@@ -428,37 +383,33 @@ void _addBore(
   double? depth,
   EdgeHoleKind kind, {
   String? name,
-  Vector3? baseDirection,
+  DrillDatum? datum,
 }) {
   final p = _stockPoint(b, world);
-  bool endsAtMax(Vector3 axis) =>
-      (baseDirection?.dot(axis) ?? 0) < -1 + _contactTolerance;
   if (face >= 4) {
-    final fromEnd = endsAtMax(b.along), fromFar = endsAtMax(b.across);
     layout.faces.add(
       PanelHole(
-        fromEnd ? b.size.x - p.x : p.x,
-        fromFar ? b.size.y - p.y : p.y,
+        p.x,
+        p.y,
         diameter,
-        fromEnd: fromEnd,
-        fromFarEdge: fromFar,
         depth: depth,
-        back: face.isOdd && depth != null,
+        back: face.isOdd && (depth != null || datum != null),
+        datum: datum,
+        savedFitting: kind == EdgeHoleKind.savedFitting,
         name: name ?? kind.label,
       ),
     );
     return;
   }
   final edge = PanelEdge.values[face];
-  final fromEnd = endsAtMax(edge.alongWidth ? b.across : b.along);
   final position = p[edge.alongWidth ? 1 : 0];
   layout.edges.add((
     edge: edge,
     kind: kind,
-    datum: null,
-    fromEnd: fromEnd,
+    datum: datum,
+    fromEnd: false,
     back: false,
-    offset: fromEnd ? edge.length(b.size) - position : position,
+    offset: position,
     height: p.z,
     diameter: diameter,
     depth: depth,

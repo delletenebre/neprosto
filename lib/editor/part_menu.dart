@@ -68,7 +68,7 @@ Future<void> showDrawingMenu(
     heading = context.strings.drawing;
     if (editor.canAddConnection) {
       add(
-        context.strings.addConnection,
+        context.strings.connectionsTool,
         CupertinoIcons.link,
         'link',
         () => chooseConnection(context, editor),
@@ -192,12 +192,14 @@ Future<void> showDrawingMenu(
         'crop',
         () => showRabbets(context, editor, part),
       );
-      add(
-        context.strings.addConnection,
-        CupertinoIcons.link,
-        'link',
-        () => chooseConnection(context, editor),
-      );
+      if (editor.canAddConnection) {
+        add(
+          context.strings.connectionsTool,
+          CupertinoIcons.link,
+          'link',
+          () => chooseConnection(context, editor),
+        );
+      }
       add(
         context.strings.panelHoles,
         CupertinoIcons.circle,
@@ -223,7 +225,7 @@ Future<void> showDrawingMenu(
     }
     if (ids.length == 2 && editor.canAddConnection) {
       add(
-        context.strings.addConnection,
+        context.strings.connectionsTool,
         CupertinoIcons.link,
         'link',
         () => chooseConnection(context, editor),

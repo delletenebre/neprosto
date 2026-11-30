@@ -83,7 +83,9 @@ class _PartsPanelState extends State<PartsPanel> {
       }
       FocusManager.instance.primaryFocus?.unfocus();
       FocusManager.instance.applyFocusChangesIfNeeded();
-      if (e.pickingAlignmentSupport) {
+      if (e.tool == Tool.connection && !e.placingConnections) {
+        pickConnectionPart(context, e, b.id);
+      } else if (e.pickingAlignmentSupport) {
         e.chooseSupport(b.id);
       } else if (doubleClick) {
         if (e.tool != Tool.select) e.setTool(Tool.select);
@@ -469,7 +471,7 @@ class _PartsPanelState extends State<PartsPanel> {
                 child: DeskButton(
                   active: e.tool == Tool.connection,
                   icon: const Icon(cu.CupertinoIcons.link, size: 16),
-                  label: Text(context.strings.addConnection),
+                  label: Text(context.strings.connectionsTool),
                   onPressed: canConnect
                       ? () => chooseConnection(context, e)
                       : null,

@@ -99,22 +99,79 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enter a non-negative offset and a positive spacing.';
 
   @override
-  String get addConnection => 'Add connection';
+  String get fittingLibrary => 'Fitting library';
+
+  @override
+  String get fittingEditor => 'Edit fitting';
+
+  @override
+  String get newFitting => 'New fitting';
+
+  @override
+  String get fittingName => 'Fitting name';
+
+  @override
+  String get fittingSearch => 'Find fitting';
+
+  @override
+  String get fittingHeight => 'Height';
+
+  @override
+  String get fittingCommonDepth => 'Common depth';
+
+  @override
+  String get fittingFace => 'Panel face';
+
+  @override
+  String get fittingEdge => 'Panel edge';
+
+  @override
+  String get fittingInvalid => 'Check the name, dimensions and hole sizes.';
+
+  @override
+  String get fittingDepthNeeded =>
+      'This pattern needs a drilling depth. Set Common depth in the fitting editor.';
+
+  @override
+  String fittingSurfaceNeeded(String surface) {
+    return 'This fitting needs a $surface.';
+  }
+
+  @override
+  String get fittingLoadError => 'Could not read the fitting library.';
+
+  @override
+  String get fittingAddPoint => 'Click the diagram to add a hole centre.';
+
+  @override
+  String get fittingOriginHint =>
+      '0 marks the placement point. X runs right and Y down. Click a hole to edit it.';
+
+  @override
+  String get connectionsTool => 'Connections';
+
+  @override
+  String get connectionClick => 'Click';
+
+  @override
+  String get connectionAltClick => 'Alt-click';
+
+  @override
+  String get connectionShiftClick => 'Shift-click';
+
+  @override
+  String get connectionEdges => 'From joint edges';
+
+  @override
+  String get connectionNearest => 'To nearest connection';
+
+  @override
+  String connectionPlacementHint(String modifier) {
+    return 'Click joint to place · $modifier for free placement · $modifier + right-click for datum · Esc to finish';
+  }
 
   @override
   String get connectionWoodScrew => 'Wood screw';
-
-  @override
-  String get connectionDatumEdge => 'Reference edge';
-
-  @override
-  String get connectionKitCount => 'Number of sets';
-
-  @override
-  String get connectionEditKit => 'Edit set';
-
-  @override
-  String get connectionAllKits => 'All';
 
   @override
   String get connectionTouchRequired =>
@@ -129,9 +186,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dowel => 'Dowel';
-
-  @override
-  String get dowels => 'Dowels';
 
   @override
   String get connectionRuler => 'Connection ruler';
@@ -150,22 +204,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get panelEdges => 'Edges';
-
-  @override
-  String get beforeHardware => 'Before';
-
-  @override
-  String get afterHardware => 'After';
-
-  @override
-  String get bothHardware => 'Both sides';
-
-  @override
-  String get chooseConnectionBase =>
-      'Click the edge near the end to use as zero.';
-
-  @override
-  String get placeConnection => 'Move along the ruler and click to drill.';
 
   @override
   String get placeOnDrawing => 'Place on drawing';
@@ -2717,4 +2755,38 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get assemblePorch =>
       'Assemble the step and landing frames and screw the decking to the crosspieces. Bolt the guard posts to the frame. Cut the handrail to the slope and fix it to the posts. Select anchorage for the installation site.';
+
+  @override
+  String get exportBazisModel => 'Export to BAZIS Furniture Maker…';
+
+  @override
+  String get bazisModel => 'BAZIS Furniture Maker model';
+
+  @override
+  String get bazisModelSaved => 'BAZIS model saved';
+
+  @override
+  String bazisOmitted(int count) {
+    return 'Unsupported objects or operations skipped: $count.';
+  }
+
+  @override
+  String get bazisNoPanels => 'The model contains no supported panel contours.';
+
+  @override
+  String get cleanBazis => 'Remove B3D tags…';
+
+  @override
+  String get cleanBazisCopy => 'Copy without tags';
+
+  @override
+  String bazisTagsMasked(int count) {
+    return 'Tag names masked in the copy: $count.';
+  }
+
+  @override
+  String get bazisChooseCopy => 'Choose a different filename for the copy.';
+
+  @override
+  String get bazisNoTags => 'The file contains none of the selected tags.';
 }

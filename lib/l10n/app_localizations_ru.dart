@@ -98,22 +98,80 @@ class AppLocalizationsRu extends AppLocalizations {
   String get drillGridInvalid => 'Введите отступ от нуля и положительный шаг.';
 
   @override
-  String get addConnection => 'Добавить соединение';
+  String get fittingLibrary => 'Библиотека крепежей';
+
+  @override
+  String get fittingEditor => 'Редактор крепежа';
+
+  @override
+  String get newFitting => 'Новый крепёж';
+
+  @override
+  String get fittingName => 'Название крепежа';
+
+  @override
+  String get fittingSearch => 'Найти крепёж';
+
+  @override
+  String get fittingHeight => 'Высота';
+
+  @override
+  String get fittingCommonDepth => 'Общая глубина';
+
+  @override
+  String get fittingFace => 'Пласть';
+
+  @override
+  String get fittingEdge => 'Торец';
+
+  @override
+  String get fittingInvalid => 'Проверьте название, размеры и отверстия.';
+
+  @override
+  String get fittingDepthNeeded =>
+      'Для этой схемы нужна глубина сверления. Укажите её в поле «Общая глубина».';
+
+  @override
+  String fittingSurfaceNeeded(String surface) {
+    return 'Поверхность для этого крепежа — $surface.';
+  }
+
+  @override
+  String get fittingLoadError => 'Не удалось прочитать библиотеку крепежей.';
+
+  @override
+  String get fittingAddPoint =>
+      'Щёлкните на схеме, чтобы добавить центр отверстия.';
+
+  @override
+  String get fittingOriginHint =>
+      '0 — точка установки. X направлен вправо, Y вниз. Щёлкните отверстие для правки.';
+
+  @override
+  String get connectionsTool => 'Соединения';
+
+  @override
+  String get connectionClick => 'Клик';
+
+  @override
+  String get connectionAltClick => 'Alt-клик';
+
+  @override
+  String get connectionShiftClick => 'Shift-клик';
+
+  @override
+  String get connectionEdges => 'От краёв стыка';
+
+  @override
+  String get connectionNearest => 'До ближайшего соединения';
+
+  @override
+  String connectionPlacementHint(String modifier) {
+    return 'Клик по стыку — поставить крепёж · $modifier — без шага · $modifier + ПКМ — выбрать базу · Esc — выйти';
+  }
 
   @override
   String get connectionWoodScrew => 'Саморез по дереву';
-
-  @override
-  String get connectionDatumEdge => 'Кромка отсчёта';
-
-  @override
-  String get connectionKitCount => 'Количество комплектов';
-
-  @override
-  String get connectionEditKit => 'Настроить комплект';
-
-  @override
-  String get connectionAllKits => 'Все';
 
   @override
   String get connectionTouchRequired =>
@@ -128,9 +186,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dowel => 'Шкант';
-
-  @override
-  String get dowels => 'Шканты';
 
   @override
   String get connectionRuler => 'Шкала соединений';
@@ -149,23 +204,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get panelEdges => 'Торцы';
-
-  @override
-  String get beforeHardware => 'До крепежа';
-
-  @override
-  String get afterHardware => 'После крепежа';
-
-  @override
-  String get bothHardware => 'С двух сторон';
-
-  @override
-  String get chooseConnectionBase =>
-      'Нажмите на торец ближе к тому углу, от которого вести отсчёт.';
-
-  @override
-  String get placeConnection =>
-      'Переместите шаблон вдоль шкалы и нажмите, чтобы добавить отверстия.';
 
   @override
   String get placeOnDrawing => 'Разместить на схеме';
@@ -2720,4 +2758,38 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get assemblePorch =>
       'Соберите рамы ступеней и площадки, закрепите настил к поперечинам. Стойки ограждения стяните с рамой болтами. Поручень подрежьте под уклон и закрепите на стойках. Крепление к основанию выбирают по месту установки.';
+
+  @override
+  String get exportBazisModel => 'Экспорт в БАЗИС-Мебельщик…';
+
+  @override
+  String get bazisModel => 'Модель БАЗИС-Мебельщик';
+
+  @override
+  String get bazisModelSaved => 'Модель БАЗИС сохранена';
+
+  @override
+  String bazisOmitted(int count) {
+    return 'При переносе пропущено объектов или операций: $count.';
+  }
+
+  @override
+  String get bazisNoPanels => 'В модели нет панелей с поддерживаемым контуром.';
+
+  @override
+  String get cleanBazis => 'Убрать метки из B3D…';
+
+  @override
+  String get cleanBazisCopy => 'Копия без меток';
+
+  @override
+  String bazisTagsMasked(int count) {
+    return 'Имена меток в копии заменены: $count.';
+  }
+
+  @override
+  String get bazisChooseCopy => 'Укажите для копии другое имя файла.';
+
+  @override
+  String get bazisNoTags => 'В файле нет указанных меток.';
 }

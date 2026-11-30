@@ -23,6 +23,52 @@ Beam shelf() => Beam(
 );
 
 void main() {
+  testWidgets('PRO100 asks once for tape thickness on banded parts', (t) async {
+    await t.binding.setSurfaceSize(const Size(1280, 820));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final plain = shelf();
+    final marked = plain.copy(
+      id: 2,
+      banding: EdgeBanding(
+        edges: {PanelEdge.near, PanelEdge.end},
+        rgb: 0x224466,
+        thickness: 1,
+      ),
+    );
+    final project = Project('PRO100', [plain, marked]);
+    await t.pumpWidget(NeprostoApp(editor: Editor(project)..select(2)));
+    await t.pumpAndSettle();
+    final ctx = t.element(find.byType(EdgeBandingButton).first);
+    final plainProject = Project('PRO100', [plain]);
+    expect(await choosePro100BandThickness(ctx, plainProject), same(plainProject));
+    final cancelled = choosePro100BandThickness(ctx, project);
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(DeskButton, 'Отмена'));
+    await t.pumpAndSettle();
+    expect(await cancelled, isNull);
+
+    final imported = choosePro100BandThickness(ctx, project);
+    await t.pumpAndSettle();
+    final field = find.descendant(
+      of: find.byType(DeskDialog),
+      matching: find.byType(EditableText),
+    );
+    final open = find.widgetWithText(DeskButton, 'Открыть');
+    expect(t.widget<EditableText>(field).controller.text, '1');
+    await t.enterText(field, '0');
+    await t.pump();
+    expect(t.widget<DeskButton>(open).onPressed, isNull);
+    await t.enterText(field, '0,4');
+    await t.pump();
+    await t.tap(open);
+    await t.pumpAndSettle();
+    final result = (await imported)!;
+    expect(result.beams.first, same(plain));
+    expect(result.beams.last.banding.thickness, .4);
+    expect(result.beams.last.banding.edges, marked.banding.edges);
+    expect(result.beams.last.size, marked.size);
+  });
+
   test(
     'Selected stock edges and exact tape sizes survive copying and saving',
     () {

@@ -23,10 +23,13 @@ String _drillSideLabel(Beam part, int face) {
 }
 
 class _DrillSettings {
-  _DrillSettings(LengthUnit unit, this.ruler, this.datums)
+  _DrillSettings(LengthUnit unit, this.ruler, this.datums, this.library)
     : input = (unit: unit, increment: null);
   final LengthInput input;
   final ConnectionRuler ruler;
+  final FittingLibrary library;
+  FittingTemplate? template;
+  int quarterTurns = 0;
   EdgeHoleKind kind = EdgeHoleKind.openingSensor;
   bool magnet = true;
   bool editRuler = false;
@@ -107,25 +110,62 @@ class _DrillControls extends StatelessWidget {
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.end,
       children: [
-        MenuChoice<EdgeHoleKind>(
-          label: presets.firstWhere((entry) => entry.$1 == jig.kind).$2,
-          selected: jig.kind,
-          items: presets,
-          change: (k) {
-            jig.select(k);
+        MenuChoice<Object>(
+          key: const ValueKey('drill-fitting'),
+          label:
+              jig.template?.label ??
+              presets.firstWhere((entry) => entry.$1 == jig.kind).$2,
+          selected: jig.template ?? jig.kind,
+          items: [
+            ...presets,
+            for (final t in jig.library.templates)
+              if (t.surfaces.length == 1) (t, t.label),
+          ],
+          change: (value) {
+            jig.template = value is FittingTemplate ? value : null;
+            if (value is EdgeHoleKind) jig.select(value);
+            jig.quarterTurns = 0;
             changed();
           },
         ),
-        field(s.holeDiameter, jig.diameter, 'drill-diameter'),
-        field(
-          s.rabbetDepth,
-          jig.depth,
-          'drill-depth',
-          placeholder: s.throughHole,
-          onBlur: () {
-            if (_finishHoleDepth(jig.depth, span)) changed();
-          },
-        ),
+        DeskIcon(Icons.library_books_outlined, s.fittingLibrary, () async {
+          if (await showFittingLibrary(context, jig.library) &&
+              context.mounted) {
+            jig.template = jig.library.templates
+                .where(
+                  (v) => v.id == jig.template?.id && v.surfaces.length == 1,
+                )
+                .firstOrNull;
+            changed();
+          }
+        }),
+        if (jig.template case final template?) ...[
+          Text(template.surfaces.single.label),
+          DeskButton(
+            icon: const Icon(Icons.rotate_right, size: 16),
+            label: Text('${jig.quarterTurns * 90}°'),
+            onPressed: () {
+              jig.quarterTurns = (jig.quarterTurns + 1) % 4;
+              changed();
+            },
+          ),
+          if (template.needsDepth)
+            Text(
+              s.fittingDepthNeeded,
+              style: TextStyle(color: context.colors.muted),
+            ),
+        ] else ...[
+          field(s.holeDiameter, jig.diameter, 'drill-diameter'),
+          field(
+            s.rabbetDepth,
+            jig.depth,
+            'drill-depth',
+            placeholder: s.throughHole,
+            onBlur: () {
+              if (_finishHoleDepth(jig.depth, span)) changed();
+            },
+          ),
+        ],
         DeskButton(
           key: const ValueKey('drill-magnet'),
           active: jig.magnet,

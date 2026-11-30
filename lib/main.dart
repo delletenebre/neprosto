@@ -24,12 +24,14 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart'
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'editor/controller.dart';
+import 'editor/connection_picker.dart';
 import 'editor/hotkeys.dart';
 import 'editor/grid_controls.dart';
 import 'editor/grid_visibility.dart';
 import 'editor/settings.dart';
 import 'editor/controls.dart';
 import 'editor/drawing.dart';
+import 'editor/edge_banding_dialog.dart';
 import 'editor/inspector.dart';
 import 'editor/model.dart';
 import 'editor/parts_panel.dart';
@@ -91,6 +93,21 @@ Future<void> main() async {
     tabs.restoreRecent(null);
   }
   final editor = tabs.editor;
+  editor.persistConnectionPitch = (pitch) =>
+      prefs.setDouble('connection-ruler-pitch', pitch);
+  Future<void> saveFittings(String value) =>
+      prefs.setString(FittingLibrary.storageKey, value);
+  try {
+    editor.fittingLibrary = FittingLibrary(
+      persist: saveFittings,
+      templates: FittingLibrary.decode(
+        await prefs.getString(FittingLibrary.storageKey),
+      ),
+    );
+  } catch (_) {
+    editor.fittingLibrary = FittingLibrary(persist: saveFittings);
+    issue ??= editorStrings.fittingLoadError;
+  }
   try {
     editor.displayUnit = displayUnit ?? editor.project.unit;
     autosave = await prefs.getBool('autosave-enabled') ?? true;
@@ -331,6 +348,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         if (active == null &&
             call.method != 'new' &&
             call.method != 'open' &&
+            call.method != 'cleanBazis' &&
             call.method != 'settings') {
           return;
         }
@@ -339,6 +357,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               'open' ||
               'save' ||
               'saveAs' ||
+              'exportBazis' ||
+              'cleanBazis' ||
               'rename' ||
               'close' ||
               'projectSettings':
@@ -1049,6 +1069,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     cache();
   }
 
+  Future<Project?> _importBands(Project project) async =>
+      mounted ? choosePro100BandThickness(context, project) : null;
+
   Future<void> file(
     String action, {
     ProjectTab? tab,
@@ -1092,6 +1115,21 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             await save(document, saveAs: action == 'saveAs');
           }
           return;
+        case 'cleanBazis':
+          final message = await cleanBazisCopy();
+          if (!mounted || message == null) return;
+          e.message = message;
+          e.refresh();
+          return;
+        case 'exportBazis':
+          if (document == null) return;
+          final count = await saveBazisModel(document.committed);
+          if (!mounted || count == null) return;
+          document.editor.message = count == 0
+              ? context.strings.bazisModelSaved
+              : '${context.strings.bazisModelSaved}. ${context.strings.bazisOmitted(count)}';
+          document.editor.refresh();
+          return;
         case 'rename':
           if (document == null) return;
           final value = await showNameDialog(
@@ -1113,9 +1151,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           }
           tabs.close(document);
         case 'open':
-          final input = await openProject();
+          final input = await openProject(confirmPro100Bands: _importBands);
           if (!mounted || input == null) return;
           tabs.openDocument(input.project, source: input.file);
+          if (input.omitted > 0) {
+            e.message = context.strings.bazisOmitted(input.omitted);
+            e.refresh();
+          }
         case 'recent':
           final entry = recent!;
           final existing = tabs.forDocument(entry.id);
@@ -1123,13 +1165,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             tabs.select(existing);
             tabs.remember(entry);
           } else if (entry.file case final file?) {
-            final input = await readProjectFile(file);
-            if (!mounted) return;
+            final input = await readProjectFile(file, confirmPro100Bands: _importBands);
+            if (!mounted || input == null) return;
             tabs.openDocument(
               input.project,
               source: input.file,
               recentId: entry.id,
             );
+            if (input.omitted > 0) {
+              e.message = context.strings.bazisOmitted(input.omitted);
+              e.refresh();
+            }
           } else {
             tabs.openDocument(entry.snapshot!, recentId: entry.id);
           }
@@ -1148,7 +1194,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     } catch (error) {
       if (!mounted) return;
       e.message = action == 'open' || action == 'recent'
-          ? context.strings.openProjectError
+          ? (error is FormatException &&
+                    error.message == context.strings.bazisNoPanels
+                ? error.message
+                : context.strings.openProjectError)
           : context.strings.saveProjectError;
       e.refresh();
     } finally {
@@ -1212,9 +1261,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             ? context.strings.selectTheFirstShelf
             : context.strings.selectTheSecondShelf,
       Tool.connection =>
-        e.connectionBase == null
-            ? context.strings.chooseConnectionBase
-            : context.strings.placeConnection,
+        e.placingConnections
+            ? context.strings.connectionPlacementHint(primaryModifierLabel)
+            : context.strings.connectionTouchRequired,
       Tool.face => context.strings.selectWorkPlaneFace,
       Tool.rotate => context.strings.rotationInputHint,
     };
@@ -1378,6 +1427,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               ],
               ('save', context.strings.saveProject),
               ('saveAs', context.strings.saveAs),
+              ('exportBazis', context.strings.exportBazisModel),
+              ('cleanBazis', context.strings.cleanBazis),
               ('rename', context.strings.rename),
               ('projectSettings', context.strings.projectSettingsMenu),
               if ((!macControls || kIsWeb) &&
@@ -1437,6 +1488,15 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             ? openRuler
             : () => e.setTool(tool),
         active: tool == Tool.ruler ? e.rulerActive : e.tool == tool,
+      ),
+    if (!partsVisible ||
+        MediaQuery.sizeOf(context).width < 780 ||
+        e.rulerActive)
+      iconAction(
+        cu.CupertinoIcons.link,
+        context.strings.connectionsTool,
+        e.canAddConnection ? () => chooseConnection(context, e) : null,
+        active: e.tool == Tool.connection,
       ),
     if (e.project.hasHiddenParts)
       iconAction(

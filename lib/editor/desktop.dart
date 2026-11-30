@@ -310,11 +310,35 @@ class _DialogDragHandle extends StatelessWidget {
   }
 }
 
-class _DialogTitleBar extends StatelessWidget {
+class _DialogTitleBar extends StatefulWidget {
   const _DialogTitleBar(this.title, {required this.requiresInput});
 
   final Widget title;
   final bool requiresInput;
+
+  @override
+  State<_DialogTitleBar> createState() => _DialogTitleBarState();
+}
+
+class _DialogTitleBarState extends State<_DialogTitleBar> {
+  bool closeOnLeft = appleControls;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux) {
+      _readWindowLayout();
+    }
+  }
+
+  Future<void> _readWindowLayout() async {
+    final layout = await const OptionalMethodChannel('neprosto/window-settings')
+        .invokeMethod<String>('decorationLayout');
+    final left = layout?.split(':').first.split(',') ?? const <String>[];
+    if (mounted && left.any((button) => button.trim() == 'close')) {
+      setState(() => closeOnLeft = true);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -322,7 +346,7 @@ class _DialogTitleBar extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 32),
       child: Padding(
         padding: EdgeInsets.symmetric(
-          horizontal: requiresInput ? 16 : 36,
+          horizontal: widget.requiresInput ? 16 : 36,
           vertical: 5,
         ),
         child: Center(
@@ -333,14 +357,14 @@ class _DialogTitleBar extends StatelessWidget {
               fontWeight: FontWeight.w600,
               color: context.colors.ink.withValues(alpha: .76),
             ),
-            child: title,
+            child: widget.title,
           ),
         ),
       ),
     );
-    if (requiresInput) return heading;
+    if (widget.requiresInput) return heading;
     return Stack(
-      alignment: appleControls ? Alignment.centerLeft : Alignment.centerRight,
+      alignment: closeOnLeft ? Alignment.centerLeft : Alignment.centerRight,
       children: [
         _DialogDragHandle(heading),
         const Padding(

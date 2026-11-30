@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neprosto/editor/controller.dart';
+import 'package:neprosto/editor/controls.dart';
 import 'package:neprosto/editor/drawing.dart';
 import 'package:neprosto/editor/scene.dart';
 import 'package:neprosto/editor/hole_dialog.dart';
@@ -88,6 +89,44 @@ void main() {
     axis(1),
     finish: FinishPreset.whiteBoard.finish,
   );
+  testWidgets(
+    'A saved face fitting places four bores on one part in a single undo step',
+    (t) async {
+      final e = await t.openPart(panel);
+      final fitting = FittingTemplate.fromJson({
+        ...FittingTemplate.camar.toJson(),
+        'depth': 11.5,
+      });
+      await e.fittingLibrary.replace([fitting]);
+      await t.tapSettled(find.text('3D'));
+      t
+          .widget<MenuChoice<Object>>(
+            find.byKey(const ValueKey('drill-fitting')),
+          )
+          .change(fitting);
+      await t.pumpAndSettle();
+      await t.tapSettled(find.byKey(const ValueKey('drill-magnet')));
+      await t.ensureVisible(canvas);
+      await t.tapAt(t.screen(100, 65, 18));
+      await t.pumpAndSettle();
+      final live = t.drawing.scene.project.beams.single;
+      expect(live.holes, hasLength(4));
+      for (final h in live.holes) {
+        expect(h.depth, 11.5);
+        expect(h.name, fitting.label);
+      }
+      await t.history();
+      expect(t.drawing.scene.project.beams.single.holes, isEmpty);
+      await t.history(redo: true);
+      await t.tapSettled(find.text('Применить'));
+      expect(e.project.beams.single.holes, hasLength(4));
+      expect(
+        e.project.beams.single.drillGroups.members.values.toSet(),
+        hasLength(1),
+      );
+    },
+  );
+
   testWidgets(
     'Native Mac undo targets the hole dialog, then the project after Apply',
     (t) async {

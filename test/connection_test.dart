@@ -7,7 +7,7 @@ import 'package:neprosto/editor/desktop.dart';
 import 'package:neprosto/editor/hole_dialog.dart';
 import 'package:neprosto/editor/model.dart';
 import 'package:neprosto/editor/part_finish.dart';
-import 'package:neprosto/editor/parts_workbook.dart';
+import 'package:neprosto/editor/controls.dart';
 import 'package:neprosto/editor/scene.dart';
 import 'package:neprosto/main.dart';
 
@@ -20,480 +20,296 @@ void main() {
     axis(0),
     axis(1),
   );
-  const ruler = ConnectionRuler();
-
-  test('Wood rows follow the overlap and Pocket Hole has its own spacing', () {
-    final a = board.copy(size: Vector3(720, 140, 19));
-    final b = board.copy(
-      id: 2,
-      origin: Vector3(80, 140, 0),
-      size: Vector3(450, 140, 19),
-    );
-    final contact = connectionContacts([a, b]).first;
-    const dowel = ConnectionPattern(ConnectionKind.dowel);
-    final layout = contact.plan(dowel, ruler)!;
-    final first = layout.layouts[1]!.edges;
-    final second = layout.layouts[2]!.edges;
-    expect(first, hasLength(greaterThan(2)));
-    expect(first.every((h) => h.diameter == 10), isTrue);
-    for (final (i, hole) in first.indexed) {
-      expect(hole.offset, inExclusiveRange(80, 530));
-      expect(hole.offset, closeTo(second[i].offset + 80, 1e-6));
-    }
-    const pocket = ConnectionPattern(ConnectionKind.pocket);
-    final pockets = contact.plan(pocket, ruler)!;
-    expect(pockets.layouts[2]!.edges, isEmpty);
-    expect(pockets.stations.first.$2, closeTo(105.4, 1e-6));
-    expect(pockets.stations.last.$2, closeTo(504.6, 1e-6));
-    expect(
-      contact
-          .plan(pocket, const ConnectionRuler(first: 10, pitch: 80))!
-          .stations,
-      pockets.stations,
-    );
-    expect(
-      contact.plan(const ConnectionPattern(ConnectionKind.woodScrew), ruler),
-      isNull,
-    );
-    expect(
-      connectionContacts([a, b.copy(origin: Vector3(80, 140.1, 0))]),
-      isEmpty,
-    );
-    expect(
-      connectionContacts([a, b.copy(origin: Vector3(720, 140, 0))]),
-      isEmpty,
-    );
-  });
-
-  test(
-    'Cabinet and wood options follow the stock at a rotated edge-to-face joint',
-    () {
-      final side = board.copy(
-        id: 2,
-        origin: Vector3(0, 229, 0),
-        size: Vector3(360, 90, 19),
-        along: axis(0),
-        across: axis(2),
-      );
-      final parts = Project('', [
-        board.copy(finish: FinishPreset.whiteBoard.finish),
-        side.copy(finish: FinishPreset.oakBoard.finish),
-      ]).rotate({1, 2}, axis(0), 31).beams;
-      final contact = connectionContacts(parts)
-          .firstWhere((c) => c.part.id == 1);
-      const confirmat = ConnectionPattern(
-        ConnectionKind.confirmat,
-        dowels: 2,
-        side: DowelSide.both,
-      );
-      final fasteners = contact.plan(confirmat, ruler)!;
-      expect(fasteners.stations.map((s) => s.$2), [37, 69, 101]);
-      final pilot = fasteners.layouts[1]!.edges[1];
-      final clearance = fasteners.layouts[2]!.faces[1];
-      expect(pilot.kind, EdgeHoleKind.confirmat);
-      expect(clearance.x, closeTo(pilot.offset, 1e-6));
-      expect(clearance.diameter, 7);
-      expect(clearance.depth, isNull);
-      expect(
-        contact.plan(const ConnectionPattern(ConnectionKind.pocket), ruler),
-        isNull,
-      );
-      expect(
-        contact.plan(const ConnectionPattern(ConnectionKind.woodScrew), ruler),
-        isNull,
-      );
-
-      final wood = connectionContacts([board, side]).first;
-      final screws = wood.plan(
-        const ConnectionPattern(ConnectionKind.woodScrew),
-        ruler,
-      )!;
-      final woodPilot = screws.layouts[1]!.edges.first;
-      expect(woodPilot.kind, EdgeHoleKind.woodScrew);
-      expect(screws.layouts[2]!.faces.first.diameter, 4.5);
-      final drilled = withDrillLayout(board, screws.layouts[1]!);
-      expect(Beam.fromJson(drilled.toJson()).edgeHoles, drilled.edgeHoles);
-    },
+  final shelf = board.copy(finish: FinishPreset.whiteBoard.finish);
+  final side = board.copy(
+    id: 2,
+    name: 'Боковина',
+    origin: Vector3(0, 229, 0),
+    size: Vector3(360, 90, 19),
+    along: axis(0),
+    across: axis(2),
+    finish: FinishPreset.whiteBoard.finish,
   );
+  final cabinet = Project('Шкаф', [shelf, side]);
 
-  testWidgets(
-    'A touching pair previews and applies both sets of holes in one edit',
-    (t) async {
-      await t.binding.setSurfaceSize(const Size(790, 740));
-      addTearDown(() => t.binding.setSurfaceSize(null));
-      final mate = board.copy(id: 2, origin: Vector3(0, 211, 0));
-      final editor = Editor(Project('Стол', [board, mate]))
-        ..select(1)
-        ..select(2, multi: true);
-      await t.pumpWidget(NeprostoApp(editor: editor));
-      await t.pumpAndSettle();
-      final button = find.widgetWithText(DeskButton, 'Добавить соединение');
-      expect(t.widget<DeskButton>(button).onPressed, isNull);
-      expect(
-        find.byTooltip('Выберите две детали, которые соприкасаются гранями'),
-        findsOneWidget,
-      );
-
-      editor.commit(editor.project.move({2}, Vector3(0, -1, 0)));
-      final touching = editor.project;
-      await t.pumpAndSettle();
-      expect(t.widget<DeskButton>(button).onPressed, isNotNull);
-      await t.tap(button);
-      await t.pumpAndSettle();
-      final preview = find.byKey(const ValueKey('paired-connection-preview'));
-      expect(preview, findsOneWidget);
-      expect(find.byKey(const ValueKey('connection-confirmat')), findsNothing);
-      await t.tap(find.byKey(const ValueKey('connection-pocket')));
-      await t.pumpAndSettle();
-      expect(preview, findsOneWidget);
-      expect(editor.project, same(touching));
-      await t.tap(find.byKey(const ValueKey('connection-dowel')));
-      await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(DeskButton, 'Применить'));
-      await t.pumpAndSettle();
-      for (final old in touching.beams) {
-        final next = editor.project.byId[old.id]!;
-        expect(next.origin, old.origin);
-        expect(next.edgeHoles, isNotEmpty);
-      }
-      editor.undo();
-      expect(editor.project, same(touching));
-    },
-  );
-
-  test('Cabinet sets share the chosen datum and keep the opposite setback', () {
-    final shelf = board.copy(
-      size: Vector3(600, 210, 19),
-      finish: FinishPreset.whiteBoard.finish,
-    );
-    final side = board.copy(
-      id: 2,
-      origin: Vector3(0, 229, 0),
-      size: Vector3(600, 90, 19),
-      along: axis(0),
-      across: axis(2),
-      finish: FinishPreset.whiteBoard.finish,
-    );
-    final contact = connectionContacts([shelf, side]).first;
-    const front = ConnectionPattern(ConnectionKind.minifix, dowels: 1);
-    const middle = ConnectionPattern(
-      ConnectionKind.confirmat,
-      dowels: 2,
-      side: DowelSide.both,
-    );
-    const rear = ConnectionPattern(ConnectionKind.confirmat);
-    final uniform = contact.plan(front, ruler, groups: [front, front])!;
-    expect(uniform.stationRows.map((row) => row.map((s) => s.$2)), [
-      [37, 69],
-      [517, 549],
-    ]);
-    for (final reversed in [false, true]) {
-      final mixed = contact.plan(
-        front,
-        ruler,
-        fromEnd: reversed,
-        groups: [front, middle, rear],
-      )!;
-      expect(mixed.stationRows, [
-        [(ConnectionKind.minifix, 37.0), (ConnectionKind.dowel, 69.0)],
-        [
-          (ConnectionKind.dowel, 293.0),
-          (ConnectionKind.confirmat, 325.0),
-          (ConnectionKind.dowel, 357.0),
-        ],
-        [(ConnectionKind.confirmat, 549.0)],
-      ]);
-      expect(
-        contact.length - mixed.stationRows.last.last.$2,
-        greaterThanOrEqualTo(37),
-      );
-      expect(mixed.layouts[1]!.faces.single.fromEnd, reversed);
-      expect(
-        mixed.layouts[1]!.edges.every((hole) => hole.fromEnd == reversed),
-        isTrue,
-      );
-      expect(mixed.marks.first.x, reversed ? 563 : 37);
-      expect(mixed.marks.last.x, reversed ? 51 : 549);
-      final drilled = mixed.rows[1]!.fold(shelf, withDrillLayout);
-      expect(drilled.drillGroups.members.values.toSet(), hasLength(2));
-      expect(
-        Beam.fromJson(drilled.toJson()).drillGroups.members,
-        drilled.drillGroups.members,
-      );
-    }
-  });
-
-  testWidgets('Each cabinet set can override the common fastening choice', (
-    t,
-  ) async {
-    await t.binding.setSurfaceSize(const Size(820, 740));
-    addTearDown(() => t.binding.setSurfaceSize(null));
-    final shelf = board.copy(finish: FinishPreset.whiteBoard.finish);
-    final side = board.copy(
-      id: 2,
-      origin: Vector3(0, 229, 0),
-      size: Vector3(360, 90, 19),
-      along: axis(0),
-      across: axis(2),
-      finish: FinishPreset.whiteBoard.finish,
-    );
-    final original = Project('Шкаф', [shelf, side]);
-    final editor = Editor(original)
-      ..select(1)
-      ..select(2, multi: true);
-    await t.pumpWidget(NeprostoApp(editor: editor));
-    await t.pumpAndSettle();
-    Future<void> tap(Finder finder) async {
-      await t.ensureVisible(finder);
-      await t.tap(finder);
-      await t.pumpAndSettle();
-    }
-
-    Finder control(String key, String label) => find.descendant(
-      of: find.byKey(ValueKey(key)),
-      matching: find.text(label),
-    );
-
-    await tap(find.widgetWithText(DeskButton, 'Добавить соединение'));
-    expect(
-      t
-          .widget<DeskSegments<int>>(
-            find.byKey(const ValueKey('connection-kit-count')),
-          )
-          .value,
-      2,
-    );
-    await t.binding.setSurfaceSize(const Size(570, 740));
-    await t.pumpAndSettle();
-    await tap(control('connection-datum-edge', 'Правый'));
-    await tap(control('connection-kit-count', '3'));
-    await tap(find.byKey(const ValueKey('connection-confirmat')));
-    await tap(control('connection-dowel-count', '1'));
-    await tap(control('connection-edit-kit', '1'));
-    await tap(find.byKey(const ValueKey('connection-minifix')));
-    await tap(control('connection-dowel-count', '1'));
-    await tap(control('connection-edit-kit', '2'));
-    await tap(control('connection-dowel-count', '2'));
-    await tap(control('connection-edit-kit', '3'));
-    await tap(control('connection-dowel-count', '0'));
-    expect(find.text('1 · Minifix + Шкант'), findsOneWidget);
-    expect(find.text('2 · Шкант + Конфирмат + Шкант'), findsOneWidget);
-    expect(find.text('3 · Конфирмат'), findsOneWidget);
-    expect(find.text('293 мм'), findsOneWidget);
-    expect(editor.project, same(original));
-    await tap(find.widgetWithText(DeskButton, 'Применить'));
-    expect(editor.project.byId[1]!.holes.single.fromEnd, isTrue);
-    expect(editor.project.byId[1]!.edgeHoles.last.offset, closeTo(293, 1e-6));
-    expect(editor.project.byId[2]!.holes.last.fromEnd, isTrue);
-    editor.undo();
-    expect(editor.project, same(original));
-  });
-
-  test('All templates use a single datum, survive storage and reject overlapping placements', () {
-    for (final kind in ConnectionKind.values) {
-      for (final count
-          in (kind == ConnectionKind.dowel
-              ? [1, 2, 3]
-              : kind == ConnectionKind.pocket
-              ? [0]
-              : [0, 1, 2])) {
-        for (final side in DowelSide.values) {
-          for (final edge in PanelEdge.values) {
-            for (final far in [false, true]) {
-              final pattern = ConnectionPattern(
-                kind,
-                dowels: count,
-                side: side,
-                back: far,
-              );
-              final layout = pattern.layout(board, edge, far, 37, 32);
-              expect(
-                pattern.issue(board, layout),
-                isNull,
-                reason: '$kind/$count/$side/$edge/$far',
-              );
-              final parts = board.copy(
-                holes: layout.faces,
-                edgeHoles: layout.edges,
-              );
-              final stored = Beam.fromJson(parts.toJson());
-              expect(stored.edgeHoles, layout.edges);
-              expect(stored.holes, layout.faces);
-              expect(pattern.issue(stored, layout), isNotNull);
-              final centers =
-                  [
-                      for (final h in layout.edges) h.position(board.size),
-                      for (final h in layout.faces)
-                        h.drills(board.size).last.entry[edge.alongWidth
-                            ? 1
-                            : 0],
-                    ].map((d) => far ? edge.length(board.size) - d : d).toList()
-                    ..sort();
-              expect(centers, [
-                for (final (i, _) in pattern.stations.indexed) 37 + i * 32,
-              ]);
-              final stock = stockHoles(stored, LengthUnit.millimeter);
-              if (kind == ConnectionKind.pocket) {
-                final bores = stored.edgeHoles.single
-                    .drills(board.size)
-                    .toList();
-                expect(bores.first.entry.z, far ? 19 : 0);
-                expect(bores.first.stop, bores.last.entry);
-                expect(bores.last.diameter, lessThan(bores.first.diameter));
-                expect(stock, contains('15°'));
-              }
-            }
-          }
+  test('A single fitting drills matching stock coordinates on a rotated partial contact', () {
+    final rotated = cabinet
+        .move({2}, Vector3(40, 0, 0))
+        .rotate({1, 2}, axis(0), 31);
+    final contact = connectionContacts(rotated.beams).first;
+    for (final f in ConnectionFitting.values.where(contact.supports)) {
+      for (final back in [false, true]) {
+        final point = contact.rowCenter(f, back) + contact.along * 15;
+        final drill = contact.bore(f, point, back: back);
+        expect(drill.issue, isNull, reason: f.name);
+        final project = rotated.edit({
+          1,
+          2,
+        }, (b) => withDrillLayout(b, drill.layouts[b.id]!));
+        final saved = Project.decode(project.encode());
+        final loaded = connectionContacts(saved.beams).first;
+        expect(
+          loaded.marks.single.distanceTo(point),
+          lessThan(1e-6),
+          reason: f.name,
+        );
+        expect(loaded.bore(f, point, back: back).issue, isNotNull);
+        final first = drill.layouts[1]!, second = drill.layouts[2]!;
+        if (f.kind == ConnectionKind.confirmat) {
+          expect(first.edges.single.depth, closeTo(f.length - 19, 1e-6));
+          expect(first.edges.single.diameter, f.pilot);
+          expect(second.faces.single.diameter, f.diameter);
+          expect(second.faces.single.depth, isNull);
+        } else if (f.kind == ConnectionKind.dowel) {
+          expect(
+            first.edges.single.depth! + second.faces.single.depth!,
+            closeTo(f.length + 2, 1e-6),
+          );
+        } else if (f.kind == ConnectionKind.minifix) {
+          expect(first.faces.single.diameter, f.diameter);
+          expect(
+            first.faces.single.boringEdge!.centerInset(
+              first.faces.single,
+              shelf.size,
+            ),
+            closeTo(f.length, 1e-6),
+          );
         }
       }
     }
-    const p = ConnectionPattern(
-      ConnectionKind.confirmat,
-      dowels: 2,
-      side: DowelSide.both,
-    );
-    expect(p.stations, [
-      ConnectionKind.dowel,
-      ConnectionKind.confirmat,
-      ConnectionKind.dowel,
-    ]);
     expect(
-      p.issue(board, p.layout(board, PanelEdge.near, false, 330, 32)),
+      contact
+          .bore(
+            ConnectionFitting.screw5x50,
+            contact.center + contact.along * 178,
+          )
+          .issue,
       isNotNull,
     );
-    const maxi = ConnectionPattern(ConnectionKind.maxifix);
-    final thin = board.copy(size: Vector3(360, 210, 18));
     expect(
-      maxi.issue(thin, maxi.layout(thin, PanelEdge.near, false, 37, 32)),
-      isNotNull,
+      connectionContacts([shelf, side.copy(origin: Vector3(0, 230, 0))]),
+      isEmpty,
     );
-    expect(ruler.snap(52), 37);
-    expect(ruler.snap(54), 69);
-    expect(ConnectionRuler.restore(40, 25).snap(66), 65);
+    expect(
+      connectionContacts([shelf, side.copy(origin: Vector3(360, 229, 0))]),
+      isEmpty,
+    );
+  });
+
+  test('A cut away from the contact allows drilling, and a bore entering a rabbet is rejected', () {
+    final profiled = shelf.copy(startCut: (y: 8, z: 0));
+    final c = connectionContacts([profiled, side]).first;
+    expect(c.bore(ConnectionFitting.screw5x50, c.center).issue, isNull);
+    final cut = shelf.copy(
+      rabbets: {RabbetEdge.topRight: (width: 20, depth: 8)},
+    );
+    final throughCut = connectionLayoutIssue(cut, (
+      faces: [const PanelHole(100, 195, 6, back: true, depth: 12)],
+      edges: [],
+    ));
+    expect(throughCut, isNotNull);
+    expect(
+      connectionLayoutIssue(cut, (
+        faces: [const PanelHole(100, 100, 6, back: true, depth: 12)],
+        edges: [],
+      )),
+      isNull,
+    );
+  });
+
+  test('Face pairs and wooden edge pairs use the exact clicked position', () {
+    final stacked = connectionContacts([
+      board,
+      board.copy(id: 2, origin: Vector3(0, 0, 19)),
+    ]).first;
+    expect(stacked.isSurface, isTrue);
+    expect(stacked.supports(ConnectionFitting.dowel40), isFalse);
+    final point = Vector3(44, 131, 19);
+    final bore = stacked.bore(ConnectionFitting.dowel30, point);
+    expect(bore.issue, isNull);
+    for (final h in bore.layouts.values.map((layout) => layout.faces.single)) {
+      expect([h.x, h.y, h.depth], [44, 131, 16]);
+    }
+    final joint = connectionContacts([
+      board,
+      board.copy(id: 2, origin: Vector3(80, 210, 0)),
+    ]).first;
+    for (final f in [ConnectionFitting.dowel40, ConnectionFitting.pocket]) {
+      final p = joint.rowCenter(f, false) + joint.along * 15;
+      final bore = joint.bore(f, p);
+      expect(bore.issue, isNull);
+      expect(bore.layouts[1]!.edges.single.offset, closeTo(p.x, 1e-6));
+      expect(
+        bore.layouts[2]!.edges.length,
+        f == ConnectionFitting.pocket ? 0 : 1,
+      );
+    }
   });
 
   testWidgets(
-    'Pick a template, a physical edge and a datum, cancel or commit a snapped group',
+    'Pick a touching pair, assign click sizes, place repeatedly and measure from a new datum',
     (t) async {
-      await t.binding.setSurfaceSize(const Size(1340, 840));
+      await t.binding.setSurfaceSize(const Size(1440, 900));
       addTearDown(() => t.binding.setSurfaceSize(null));
-      final project = Project('Шкаф', [board]);
-      final editor = Editor(project)
-        ..setView(ViewAngle.top)
-        ..fitRequested = false;
-      editor.camera
-        ..target = board.size * .5
-        ..scale = 1.4;
+      final editor = Editor(cabinet)..setView(ViewAngle.top);
       await t.pumpWidget(NeprostoApp(editor: editor));
       await t.pumpAndSettle();
-      final drawing = find.byKey(const Key('drawing'));
-      Offset at(double x) =>
-          t.getTopLeft(drawing) +
-          editor.camera.project(
-            Vector3(x, 1.0, board.size.z),
-            t.getSize(drawing),
-          );
+      final oldCamera = editor.camera.copy();
       Future<void> tap(Finder f) async {
         await t.ensureVisible(f);
         await t.tap(f);
         await t.pumpAndSettle();
       }
 
-      await tap(find.text('Добавить соединение'));
-      await tap(find.byKey(const Key('connection-confirmat')));
-      await tap(find.text('2').last);
-      await tap(find.text('Разместить на схеме'));
+      final button = find.widgetWithText(DeskButton, 'Соединения');
+      await tap(button);
       expect(editor.tool, Tool.connection);
-      await t.tapAt(at(347));
-      await t.pump();
-      expect(editor.connectionBase, (
-        partId: 1,
-        edge: PanelEdge.near,
-        fromEnd: true,
-      ));
-      expect(editor.project, same(project));
-      await t.sendKeyEvent(LogicalKeyboardKey.escape);
-      await t.pump();
-      expect(editor.connectionBase, isNull);
-      expect(editor.project, same(project));
-      await tap(find.text('Добавить соединение'));
-      await tap(find.text('Разместить на схеме'));
-      await t.tapAt(at(347));
-      await t.pump();
-      await t.tapAt(at(360 - 70));
+      await tap(find.byKey(const ValueKey(1)));
+      await tap(find.byKey(const ValueKey(2)));
+      expect(find.text('Alt-клик'), findsOneWidget);
+      final sizeMenu = t.widget<MenuChoice<FittingChoice>>(
+        find.byKey(const ValueKey('connection-size-plain')),
+      );
+      expect(
+        sizeMenu.items.map((item) => item.$1),
+        containsAll([
+          ConnectionFitting.screw47x50,
+          ConnectionFitting.screw4x50,
+          ConnectionFitting.screw5x70,
+        ]),
+      );
+      sizeMenu.change(ConnectionFitting.screw5x70);
+      await t.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('connection-tool-pitch')),
+          matching: find.byType(EditableText),
+        ),
+        '25',
+      );
       await t.pumpAndSettle();
-      final holes = editor.project.byId[1]!.edgeHoles;
-      expect(holes.map((h) => h.offset), [69, 101, 133]);
-      expect(holes.map((h) => h.kind), [
-        EdgeHoleKind.dowel,
-        EdgeHoleKind.confirmat,
-        EdgeHoleKind.dowel,
-      ]);
-      expect(holes.every((h) => h.fromEnd), isTrue);
-      expect(editor.project.byId[1]!.holes, isEmpty);
-      editor.undo();
-      expect(editor.project, same(project));
-      editor.redo();
-      expect(editor.project.byId[1]!.edgeHoles, holes);
+      await tap(find.text('Разместить на схеме'));
+      expect(editor.project, same(cabinet));
+      expect(editor.placingConnections, isTrue);
+      final contact = editor.selectedContact!;
+      expect(editor.camera.target.distanceTo(contact.center), lessThan(1e-6));
+      expect(editor.canOrbit, isTrue);
+      final drawing = find.byKey(const Key('drawing'));
+      Offset at(double x, [double height = 9.5]) =>
+          t.getTopLeft(drawing) +
+          editor.camera.project(Vector3(x, 210, height), t.getSize(drawing));
+      Future<void> place(double x, [double z = 9.5]) async {
+        await t.tapAt(at(x, z));
+        await t.pumpAndSettle();
+      }
 
+      await place(68); // 37 + 25
+      expect(
+        editor.project.byId[1]!.edgeHoles.single.offset,
+        closeTo(62, 1e-6),
+      );
+      expect(editor.project.byId[1]!.edgeHoles.single.depth, 51);
+      final first = editor.project;
+      await place(68);
+      expect(editor.project, same(first));
+      await t.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await place(143);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      expect(editor.project.byId[1]!.edgeHoles.last.kind, EdgeHoleKind.dowel);
+      expect(editor.project.byId[1]!.edgeHoles.last.offset, closeTo(137, 1e-6));
+
+      await t.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      final right = await t.startGesture(at(150), buttons: 2);
+      await right.up();
+      await t.pumpAndSettle();
+      expect(editor.connectionDatum!.x, closeTo(150, 1e-6));
+      await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await place(203.3, 9);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      expect(editor.project.byId[1]!.holes.single.x, closeTo(203.3, 1e-6));
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      await mouse.moveTo(at(229));
+      await t.pumpAndSettle();
+      expect(find.text('Расстояние от базы · 75 мм'), findsOneWidget);
+      expect(find.text('До ближайшего соединения · 21.7 мм'), findsOneWidget);
+      expect(find.text('От краёв стыка · 225 мм / 135 мм'), findsOneWidget);
+      await place(229);
+      expect(editor.project.byId[1]!.edgeHoles.last.offset, closeTo(225, 1e-6));
       editor.undo();
       await t.pumpAndSettle();
-      await tap(find.text('Добавить соединение'));
-      await tap(find.byKey(const Key('connection-pocket')));
-      await tap(find.text('Разместить на схеме'));
-      await t.tapAt(at(347));
-      await t.pump();
-      await t.tapAt(at(360 - 70));
+      expect(editor.placingConnections, isTrue);
+      expect(editor.selectedContact!.marks, hasLength(3));
+      editor.redo();
       await t.pumpAndSettle();
-      final pocket = editor.project.byId[1]!.edgeHoles.single;
-      expect(pocket.kind, EdgeHoleKind.pocket);
-      expect(pocket.offset, closeTo(70, 1e-6));
+      expect(editor.selectedContact!.marks, hasLength(4));
+      final orbit = await t.startGesture(at(15), buttons: 2);
+      await orbit.moveBy(const Offset(40, 20));
+      await orbit.up();
+      await t.pumpAndSettle();
+      expect(editor.camera.yaw, isNot(oldCamera.yaw));
+      expect(editor.camera.target.distanceTo(contact.center), lessThan(1e-6));
+      await mouse.removePointer();
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(editor.tool, Tool.select);
+      expect(editor.camera.target, oldCamera.target);
+      expect(editor.camera.scale, oldCamera.scale);
+      expect(editor.activeView, ViewAngle.top);
     },
   );
 
   testWidgets(
-    'Drawing settings change the first mark and pitch used by the tool',
+    'Non-touching parts cannot drill and cancelling setup leaves the document intact',
     (t) async {
-      await t.binding.setSurfaceSize(const Size(1280, 820));
+      await t.binding.setSurfaceSize(const Size(1100, 800));
       addTearDown(() => t.binding.setSurfaceSize(null));
-      final editor = Editor(Project('', [board]));
+      final editor = Editor(cabinet.move({2}, Vector3(0, 1, 0)))
+        ..select(1)
+        ..select(2, multi: true);
       await t.pumpWidget(NeprostoApp(editor: editor));
       await t.pumpAndSettle();
-      await t.tap(find.byTooltip('Настройки'));
+      final button = find.widgetWithText(DeskButton, 'Соединения');
+      expect(t.widget<DeskButton>(button).onPressed, isNull);
+      editor.commit(cabinet);
       await t.pumpAndSettle();
-      await t.tap(find.text('Чертёж').last);
+      await t.tap(button);
       await t.pumpAndSettle();
-      for (final (key, value) in [
-        ('connection-first', '42'),
-        ('connection-pitch', '24'),
-      ]) {
-        await t.enterText(
-          find.descendant(
-            of: find.byKey(ValueKey(key)),
-            matching: find.byType(EditableText),
-          ),
-          value,
-        );
-        await t.pump();
-      }
-      await t.tap(find.text('Готово'));
+      await t.tap(find.text('Отмена'));
       await t.pumpAndSettle();
-      expect(editor.connectionRuler.snap(64), 66);
-      await t.tap(find.text('Добавить соединение'));
-      await t.pumpAndSettle();
-      await t.tap(find.text('3').last);
-      await t.pumpAndSettle();
-      for (final v in ['42 мм', '66 мм', '90 мм']) {
-        expect(find.text(v), findsWidgets);
-      }
+      expect(editor.project, same(cabinet));
+      expect(editor.placingConnections, isFalse);
     },
   );
 
   testWidgets(
     'Edge inspection edits a standalone bore and follows the linked cam back to its face',
     (t) async {
-      const pattern = ConnectionPattern(ConnectionKind.minifix, dowels: 1);
-      final layout = pattern.layout(board, PanelEdge.near, false, 37, 32);
+      final layout = (
+        faces: [
+          const PanelHole(
+            37,
+            34,
+            15,
+            depth: 13.5,
+            boringEdge: PanelEdge.near,
+            boltBore: (diameter: 8, faceOffset: 9),
+          ),
+        ],
+        edges: <EdgeHole>[
+          (
+            datum: null,
+            edge: PanelEdge.near,
+            kind: EdgeHoleKind.dowel,
+            fromEnd: false,
+            back: false,
+            offset: 69,
+            height: 9.5,
+            diameter: 8,
+            depth: 20,
+          ),
+        ],
+      );
       final part = board.copy(holes: layout.faces, edgeHoles: layout.edges);
       final editor = Editor(Project('', [part]));
       await t.binding.setSurfaceSize(const Size(1080, 800));

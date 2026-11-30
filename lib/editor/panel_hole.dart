@@ -99,6 +99,7 @@ class PanelHole {
     this.y,
     this.diameter, {
     this.name = '',
+    this.savedFitting = false,
     this.datum,
     this.anchorFace,
     this.fromEnd = false,
@@ -110,6 +111,7 @@ class PanelHole {
   });
   final double x, y, diameter;
   final String name;
+  final bool savedFitting;
   final DrillDatum? datum;
   final int? anchorFace;
   final bool fromEnd, fromFarEdge, back;
@@ -129,6 +131,7 @@ class PanelHole {
     boltBore,
     datum,
     anchorFace,
+    savedFitting,
   );
   @override
   bool operator ==(Object other) =>
@@ -200,6 +203,7 @@ class PanelHole {
   Map<String, Object> toJson() => {
     if (datum case final p?) 'datum': [p.u, p.v],
     'anchorFace': ?anchorFace,
+    if (savedFitting) 'savedFitting': true,
     'x': x,
     'y': y,
     'diameter': diameter,
@@ -245,6 +249,7 @@ class PanelHole {
           anchorFace: data['anchorFace'] is int
               ? data['anchorFace'] as int
               : null,
+          savedFitting: data['savedFitting'] == true,
           name: data['name'] as String? ?? '',
           fromEnd: data['fromEnd'] as bool? ?? false,
           fromFarEdge: data['fromFarEdge'] as bool? ?? false,
@@ -266,7 +271,8 @@ enum EdgeHoleKind {
   pocket,
   openingSensor,
   pushToOpen,
-  woodScrew;
+  woodScrew,
+  savedFitting;
 
   String get label => switch (this) {
     plain => editorStrings.boltBoreOption,
@@ -275,6 +281,7 @@ enum EdgeHoleKind {
     pocket => 'Pocket Hole',
     openingSensor => editorStrings.openingSensor,
     pushToOpen => 'Push-to-open',
+    savedFitting => editorStrings.fittingLibrary,
     woodScrew => editorStrings.connectionWoodScrew,
   };
 }

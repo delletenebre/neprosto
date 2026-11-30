@@ -31,28 +31,53 @@
   "edgeOrbitHint": "Click an edge face to select it",
   "resetDatum": "Reset datum",
   "drillGridInvalid": "Enter a non-negative offset and a positive spacing.",
-  "addConnection": "Add connection",
+  "fittingLibrary": "Fitting library",
+  "fittingEditor": "Edit fitting",
+  "newFitting": "New fitting",
+  "fittingName": "Fitting name",
+  "fittingSearch": "Find fitting",
+  "fittingHeight": "Height",
+  "fittingCommonDepth": "Common depth",
+  "fittingFace": "Panel face",
+  "fittingEdge": "Panel edge",
+  "fittingInvalid": "Check the name, dimensions and hole sizes.",
+  "fittingDepthNeeded": "This pattern needs a drilling depth. Set Common depth in the fitting editor.",
+  "fittingSurfaceNeeded": "This fitting needs a {surface}.",
+  "fittingLoadError": "Could not read the fitting library.",
+  "fittingAddPoint": "Click the diagram to add a hole centre.",
+  "fittingOriginHint": "0 marks the placement point. X runs right and Y down. Click a hole to edit it.",
+  "@fittingSurfaceNeeded": {
+    "placeholders": {
+      "surface": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionsTool": "Connections",
+  "connectionClick": "Click",
+  "connectionAltClick": "Alt-click",
+  "connectionShiftClick": "Shift-click",
+  "connectionEdges": "From joint edges",
+  "connectionNearest": "To nearest connection",
+  "connectionPlacementHint": "Click joint to place · {modifier} for free placement · {modifier} + right-click for datum · Esc to finish",
+  "@connectionPlacementHint": {
+    "placeholders": {
+      "modifier": {
+        "type": "String"
+      }
+    }
+  },
   "connectionWoodScrew": "Wood screw",
-  "connectionDatumEdge": "Reference edge",
-  "connectionKitCount": "Number of sets",
-  "connectionEditKit": "Edit set",
-  "connectionAllKits": "All",
   "connectionTouchRequired": "Select two parts with faces in contact",
   "connectionLayoutUnavailable": "The selected fastening does not fit these parts. Check their position or the drilling settings.",
   "confirmat": "Confirmat",
   "dowel": "Dowel",
-  "dowels": "Dowels",
   "connectionRuler": "Connection ruler",
   "datumOffset": "First mark from datum",
   "markPitch": "Mark spacing",
   "baseDistance": "Distance from datum",
   "panelFaces": "Faces",
   "panelEdges": "Edges",
-  "beforeHardware": "Before",
-  "afterHardware": "After",
-  "bothHardware": "Both sides",
-  "chooseConnectionBase": "Click the edge near the end to use as zero.",
-  "placeConnection": "Move along the ruler and click to drill.",
   "placeOnDrawing": "Place on drawing",
   "connectionDoesNotFit": "The drilling pattern does not fit this part.",
   "camThickness": "Panel too thin for this housing",
@@ -823,5 +848,15 @@
   "assembleLogStore": "Tie the posts together with the long rails and fix the floor slats to the crosspieces. Cut the post tops to the roof slope. Space the wall slats to ventilate the firewood.",
   "assembleGardenGate": "Fasten the pickets to the two rails. Cut the diagonal brace to bear at both ends, from the upper latch corner down to the lower hinge. Fix the hinges into the rails.",
   "assembleBirdhouse": "Bring the mitred roof edges together at the ridge. Drill pilot holes and fasten the end panels and base to the roof boards. Make one end removable for cleaning.",
-  "assemblePorch": "Assemble the step and landing frames and screw the decking to the crosspieces. Bolt the guard posts to the frame. Cut the handrail to the slope and fix it to the posts. Select anchorage for the installation site."
+  "assemblePorch": "Assemble the step and landing frames and screw the decking to the crosspieces. Bolt the guard posts to the frame. Cut the handrail to the slope and fix it to the posts. Select anchorage for the installation site.",
+  "exportBazisModel": "Export to BAZIS Furniture Maker…",
+  "bazisModel": "BAZIS Furniture Maker model",
+  "bazisModelSaved": "BAZIS model saved",
+  "bazisOmitted": "Unsupported objects or operations skipped: {count}.",
+  "bazisNoPanels": "The model contains no supported panel contours.",
+  "cleanBazis": "Remove B3D tags…",
+  "cleanBazisCopy": "Copy without tags",
+  "bazisTagsMasked": "Tag names masked in the copy: {count}.",
+  "bazisChooseCopy": "Choose a different filename for the copy.",
+  "bazisNoTags": "The file contains none of the selected tags."
 }

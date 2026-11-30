@@ -115,7 +115,7 @@ Uint8List encodeBazisCutList(List<StockRow> rows) {
           .where((p) => p.finish == b.finish)
           .firstOrNull;
       final material =
-          preset?.label ?? '${b.finish.texture.name} ${hexColor(b.finish.rgb)}';
+          b.materialName ?? preset?.label ?? '${b.finish.texture.name} ${hexColor(b.finish.rgb)}';
       sheet.appendRow([
         IntCellValue(b.id),
         TextCellValue(b.name),

@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
 
 import 'controller.dart';
+import 'fitting_library_dialog.dart';
 import 'arithmetic.dart';
 import 'controls.dart';
 import 'desktop.dart';
@@ -304,6 +305,16 @@ class _EditorSettingsState extends State<EditorSettings> {
   List<Widget> drawing() {
     final held = keys[Command.dimensions].label;
     return [
+      Align(
+        alignment: Alignment.centerLeft,
+        child: DeskButton(
+          icon: const Icon(m.Icons.library_books_outlined, size: 16),
+          label: Text(context.strings.fittingLibrary),
+          onPressed: () =>
+              showFittingLibrary(context, widget.editor.fittingLibrary),
+        ),
+      ),
+      const SizedBox(height: 12),
       heading(context.strings.connectionRuler),
       card([
         for (final first in [true, false])

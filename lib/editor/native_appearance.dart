@@ -28,6 +28,8 @@ Future<void> updateNativeAppearance(
         'np.close': strings.closeTab,
         'np.save': strings.save,
         'np.saveAs': strings.saveAs,
+        'np.exportBazis': strings.exportBazisModel,
+        'np.cleanBazis': strings.cleanBazis,
         'np.rename': strings.rename,
         'np.projectSettings': strings.projectSettingsMenu,
         'np.zoomIn': strings.zoomIn,

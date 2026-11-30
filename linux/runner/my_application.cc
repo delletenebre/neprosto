@@ -16,6 +16,19 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
+static void window_settings_cb(FlMethodChannel*, FlMethodCall* call,
+                               gpointer user_data) {
+  if (g_strcmp0(fl_method_call_get_name(call), "decorationLayout") != 0) {
+    fl_method_call_respond_not_implemented(call, nullptr);
+    return;
+  }
+  g_autofree gchar* layout = nullptr;
+  g_object_get(GTK_SETTINGS(user_data), "gtk-decoration-layout", &layout,
+               nullptr);
+  g_autoptr(FlValue) result = fl_value_new_string(layout ? layout : "");
+  fl_method_call_respond_success(call, result, nullptr);
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
@@ -58,6 +71,14 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  g_autoptr(FlMethodChannel) settings_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "neprosto/window-settings", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      settings_channel, window_settings_cb,
+      g_object_ref(gtk_widget_get_settings(GTK_WIDGET(view))), g_object_unref);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }

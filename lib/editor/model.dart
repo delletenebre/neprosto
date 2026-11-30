@@ -12,6 +12,7 @@ part 'rabbet.dart';
 part 'panel_hole.dart';
 part 'drill_groups.dart';
 part 'connection.dart';
+part 'fitting_template.dart';
 part 'part_connection.dart';
 part 'edge_banding.dart';
 part 'door.dart';
@@ -150,6 +151,7 @@ class Beam {
   final int locks;
   final bool hidden;
   final PartFinish finish;
+  final String? materialName;
   PartMaterial get material => finish.texture.material;
   bool get supportsEdgeBanding => material == PartMaterial.panel;
   // Keep the tape specification when temporarily switching away from panel stock.
@@ -232,6 +234,7 @@ class Beam {
     this.locks = 0,
     this.hidden = false,
     this.finish = woodFinish,
+    this.materialName,
     this._banding,
     FaceBore? bore,
     List<PanelHole> holes = const [],
@@ -297,6 +300,7 @@ class Beam {
     locks: locks ?? this.locks,
     hidden: hidden ?? this.hidden,
     finish: finish ?? this.finish,
+    materialName: finish == null || finish == this.finish ? materialName : null,
     banding: banding ?? _banding,
     bore: bore,
     holes: holes ?? this.holes,
@@ -367,6 +371,7 @@ class Beam {
     if (hidden) 'hidden': true,
     if (_banding case final tape? when tape.edges.isNotEmpty)
       'edgeBanding': tape.toJson(),
+    'materialName': ?materialName,
     if (finish != woodFinish)
       'finish': {'texture': finish.texture.name, 'rgb': finish.rgb},
     if (bevelled) 'cuts': [startCut.y, startCut.z, endCut.y, endCut.z],
@@ -388,6 +393,7 @@ class Beam {
       locks: json['locks'] as int? ?? 0,
       hidden: json['hidden'] as bool? ?? false,
       finish: readPartFinish(json['finish']),
+      materialName: json['materialName'] as String?,
       banding: EdgeBanding.fromJson(json['edgeBanding']),
       bore: json.containsKey('holes') ? null : _readBore(json['bore']),
       drillGroups: json['holeGroups'] is List
