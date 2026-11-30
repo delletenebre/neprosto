@@ -54,11 +54,17 @@ class EdgeBandingButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final band = part.banding;
+    final grouped = DeskPropertyGroup.contains(context);
+    final label = Expanded(
+      child: Text(context.strings.edgeBanding, overflow: TextOverflow.ellipsis),
+    );
     return DeskButton(
+      plain: grouped,
       onPressed: onPressed,
       child: Row(
         spacing: controlGap,
         children: [
+          if (grouped) label,
           if (band.edges.isEmpty)
             const Icon(PhosphorIconsRegular.boundingBox, size: 15)
           else
@@ -71,18 +77,13 @@ class EdgeBandingButton extends StatelessWidget {
                 border: Border.all(color: context.colors.line),
               ),
             ),
-          Expanded(
-            child: Text(
-              context.strings.edgeBanding,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
+          if (!grouped) label,
           if (band.edges.isNotEmpty)
             Text(
               '${unit.format(band.thickness)} ${unit.symbol} · ${band.edges.length}/4',
               style: TextStyle(fontSize: 12, color: context.colors.muted),
             ),
-          const Icon(PhosphorIconsRegular.caretDown, size: 13),
+          Icon(grouped ? PhosphorIconsRegular.caretRight : PhosphorIconsRegular.caretDown, size: 13),
         ],
       ),
     );

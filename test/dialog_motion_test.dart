@@ -11,6 +11,7 @@ import 'package:neprosto/editor/finish_picker.dart';
 import 'package:neprosto/editor/drawing.dart';
 import 'package:neprosto/editor/scene.dart';
 import 'package:neprosto/editor/model.dart';
+import 'package:neprosto/editor/name_dialog.dart';
 import 'package:neprosto/editor/parts_panel.dart';
 import 'package:neprosto/main.dart';
 
@@ -61,12 +62,18 @@ void main() {
         of: surface,
         matching: find.text('Настройки'),
       );
+      expect(tester.getCenter(title).dx, closeTo(target.center.dx, .01));
+      final close = find.descendant(
+        of: surface,
+        matching: find.byTooltip('Закрыть'),
+      );
+      expect(tester.getCenter(close).dx, lessThan(tester.getRect(title).left));
       const delta = Offset(77, -42);
       await tester.drag(title, delta, kind: PointerDeviceKind.mouse);
       await tester.pumpAndSettle();
       target = target.shift(delta);
       expect(tester.getRect(surface), rectMoreOrLessEquals(target));
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.tap(close);
       await tester.pump();
       await tester.pump(half);
       expectFrame();
@@ -77,6 +84,44 @@ void main() {
       TargetPlatform.macOS,
       TargetPlatform.windows,
     }),
+  );
+
+  testWidgets(
+    'A required name prompt stays fixed until cancelled or completed',
+    (tester) async {
+      await mount(tester);
+      final result = showNameDialog(
+        tester.element(find.byKey(const Key('drawing'))),
+        'Название проекта',
+        '',
+      );
+      await tester.pumpAndSettle();
+      final dialog = find.byType(DeskDialog);
+      final surface = find.byKey(
+        DeskDialogRoute.surfaceKey(tester.element(dialog))!,
+      );
+      final bounds = tester.getRect(surface);
+      expect(
+        find.descendant(of: dialog, matching: find.byTooltip('Закрыть')),
+        findsNothing,
+      );
+      await tester.drag(
+        find.descendant(of: dialog, matching: find.text('Название проекта')),
+        const Offset(120, 60),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getRect(surface), bounds);
+      final done = find.widgetWithText(DeskButton, 'Готово');
+      expect(tester.widget<DeskButton>(done).onPressed, isNull);
+      await tester.enterText(
+        find.byKey(const ValueKey('rename-field')),
+        'Шкаф',
+      );
+      await tester.pump();
+      await tester.tap(done);
+      await tester.pumpAndSettle();
+      expect(await result, 'Шкаф');
+    },
   );
 
   testWidgets(
@@ -159,7 +204,8 @@ void main() {
         addTearDown(() => messenger.setMockMethodCallHandler(popup, null));
       }
       final project = Project.bench();
-      await mount(tester, Editor(project));
+      final editor = Editor(project);
+      await mount(tester, editor);
       final label = find.descendant(
         of: find.byType(PartsPanel),
         matching: find.text(project.byId[1]!.name),
@@ -232,7 +278,9 @@ void main() {
         rectMoreOrLessEquals(nestedRect.shift(delta)),
       );
       expect(tester.getRect(parentSurface), parentRect);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.tap(
+        find.descendant(of: nestedSurface, matching: find.byTooltip('Закрыть')),
+      );
       await tester.pumpAndSettle();
       expect(ModalRoute.of(tester.element(parent)), same(partRoute));
       expect(tester.getRect(parentSurface), parentRect);
@@ -240,6 +288,12 @@ void main() {
         find.descendant(of: name, matching: find.text('Сиденье')),
         findsOneWidget,
       );
+      await tester.tap(
+        find.descendant(of: parentSurface, matching: find.byTooltip('Закрыть')),
+      );
+      await tester.pumpAndSettle();
+      expect(parent, findsNothing);
+      expect(editor.project, same(project));
     },
     variant: TargetPlatformVariant({
       TargetPlatform.macOS,

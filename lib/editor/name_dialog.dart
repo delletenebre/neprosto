@@ -15,6 +15,7 @@ Future<String?> showNameDialog(
   String value, {
   DoorSettingsDraft? door,
   bool group = false,
+  bool requiresInput = true,
   Widget? extra,
   DialogSource? source,
 }) {
@@ -32,6 +33,7 @@ Future<String?> showNameDialog(
         }
 
         return DeskDialog(
+          requiresInput: requiresInput,
           title: Text(title),
           content: SizedBox(
             width: 320,
@@ -86,22 +88,14 @@ Future<void> _editPartProperties(
     context,
     context.strings.partName,
     part.name,
+    requiresInput: false,
     door: door,
     extra: StatefulBuilder(
-      builder: (ctx, update) => Column(
-        spacing: controlGap,
-        children: [
-          Row(
-            spacing: controlGap,
-            children: [
-              Text(ctx.strings.partFinish),
-              Expanded(
-                child: PartFinishButton(
-                  draft.finish,
-                  (finish) => update(() => draft = draft.copy(finish: finish)),
-                ),
-              ),
-            ],
+      builder: (ctx, update) => DeskPropertyGroup(
+        rows: [
+          PartFinishButton(
+            draft.finish,
+            (finish) => update(() => draft = draft.copy(finish: finish)),
           ),
           if (draft.supportsEdgeBanding)
             EdgeBandingButton(draft, editor.displayUnit, () async {
@@ -151,6 +145,7 @@ Future<void> showSelectionProperties(
     context,
     context.strings.groupName,
     project.groupName(group),
+    requiresInput: false,
     door: door,
     group: true,
   );

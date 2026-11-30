@@ -81,21 +81,18 @@ Future<Project?> _editGroupSize(
 
     return DeskDialog(
       compact: true,
-      title: DeskTextField(
-        key: const ValueKey('group-dialog-name'),
-        initialValue: initialName,
-        placeholder: s.groupName,
-        style: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-          color: ctx.colors.ink,
-        ),
-        onChanged: (v) => update(() => name = v),
-        onSubmitted: (_) => apply(),
-      ),
+      title: Text(s.groupProperties),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          DeskTextField(
+            key: const ValueKey('group-dialog-name'),
+            initialValue: initialName,
+            placeholder: s.groupName,
+            onChanged: (v) => update(() => name = v),
+            onSubmitted: (_) => apply(),
+          ),
+          const SizedBox(height: 8),
           sectionTitle(s.assemblyDimensions),
           for (final (i, label) in [s.xWidth, s.yDepth, s.zHeight].indexed)
             Padding(
@@ -142,15 +139,11 @@ Future<Project?> _editGroupSize(
               fieldWidth: 104,
             ),
           const SizedBox(height: 8),
-          Row(
-            spacing: controlGap,
-            children: [
-              Text(s.partFinish),
-              Expanded(
-                child: PartFinishButton(
+          DeskPropertyGroup(
+            rows: [
+              PartFinishButton(
                   finish,
                   (v) => update(() => finish = v),
-                ),
               ),
             ],
           ),

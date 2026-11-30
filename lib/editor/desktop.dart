@@ -1,3 +1,4 @@
+import '../l10n/strings.dart';
 import 'palette.dart';
 
 import 'dart:math' as math;
@@ -158,8 +159,10 @@ class DeskButton extends StatelessWidget {
           ? context.selectionFill
           : flat
           ? null
+          : dialogAction && !context.colors.isDark
+          ? context.colors.chrome
           : context.colors.field,
-      outlined: !flat && !primary,
+      outlined: !flat && !primary && !dialogAction,
       minimumSize: dialogAction
           ? const Size(70, 24)
           : Size(24, macControls ? 24 : 26),
@@ -307,11 +310,97 @@ class _DialogDragHandle extends StatelessWidget {
   }
 }
 
+class _DialogTitleBar extends StatelessWidget {
+  const _DialogTitleBar(this.title, {required this.requiresInput});
+
+  final Widget title;
+  final bool requiresInput;
+
+  @override
+  Widget build(BuildContext context) {
+    final heading = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 32),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: requiresInput ? 16 : 36,
+          vertical: 5,
+        ),
+        child: Center(
+          child: DefaultTextStyle.merge(
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: context.colors.ink.withValues(alpha: .76),
+            ),
+            child: title,
+          ),
+        ),
+      ),
+    );
+    if (requiresInput) return heading;
+    return Stack(
+      alignment: Alignment.centerLeft,
+      children: [
+        _DialogDragHandle(heading),
+        const Positioned(left: 3, child: _DialogCloseButton()),
+      ],
+    );
+  }
+}
+
+class _DialogCloseButton extends StatelessWidget {
+  const _DialogCloseButton();
+
+  @override
+  Widget build(BuildContext context) => m.IconButton(
+    tooltip: context.strings.close,
+    onPressed: () => Navigator.maybePop(context),
+    constraints: BoxConstraints.tight(const Size.square(28)),
+    padding: EdgeInsets.zero,
+    style: m.ButtonStyle(
+      tapTargetSize: m.MaterialTapTargetSize.shrinkWrap,
+      visualDensity: m.VisualDensity.standard,
+      animationDuration: Duration.zero,
+      splashFactory: m.NoSplash.splashFactory,
+      overlayColor: const WidgetStatePropertyAll(m.Colors.transparent),
+      iconColor: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.hovered) ||
+                states.contains(WidgetState.focused) ||
+                states.contains(WidgetState.pressed)
+            ? const Color(0xff69231e)
+            : m.Colors.transparent,
+      ),
+    ),
+    icon: Container(
+      width: 14,
+      height: 14,
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xffff6259), Color(0xffff8076)],
+        ),
+        border: Border.fromBorderSide(
+          BorderSide(color: Color(0xffe25750), width: .6),
+        ),
+      ),
+      child: const Icon(CupertinoIcons.xmark, size: 9),
+    ),
+  );
+}
+
 class DeskDialog extends StatelessWidget {
   static const _inset = EdgeInsets.all(18);
   final Widget title, content;
   final List<Widget> actions;
   final bool compact;
+
+  /// A fixed prompt that the user completes or cancels through its actions.
+  final bool requiresInput;
   final bool insetContent;
   final Widget? leadingAction;
   final double maxWidth;
@@ -321,6 +410,7 @@ class DeskDialog extends StatelessWidget {
     required this.content,
     required this.actions,
     this.compact = false,
+    this.requiresInput = false,
     this.insetContent = true,
     this.leadingAction,
     this.maxWidth = 500,
@@ -353,15 +443,7 @@ class DeskDialog extends StatelessWidget {
     final padding = divided ? 0.0 : (appleControls ? 20.0 : 18.0);
     final separator = SizedBox(
       height: .7,
-      child: ColoredBox(color: context.colors.line),
-    );
-    final heading = DefaultTextStyle.merge(
-      style: TextStyle(
-        fontSize: divided ? 15 : 17,
-        fontWeight: FontWeight.w600,
-        color: context.colors.ink,
-      ),
-      child: title,
+      child: ColoredBox(color: context.colors.line.withValues(alpha: .5)),
     );
     final body = Padding(
       key: appleControls ? null : surface,
@@ -370,42 +452,8 @@ class DeskDialog extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (compact)
-            _DialogDragHandle(
-              SizedBox(
-                height: padding,
-                child: Center(
-                  child: Container(
-                    width: 26,
-                    height: 3,
-                    decoration: BoxDecoration(
-                      color: context.colors.line,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          if (compact && title is! Text)
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: padding),
-              child: heading,
-            )
-          else
-            _DialogDragHandle(
-              Padding(
-                padding: divided
-                    ? const EdgeInsets.symmetric(horizontal: 18, vertical: 12)
-                    : EdgeInsets.fromLTRB(
-                        padding,
-                        compact ? 0 : padding,
-                        padding,
-                        0,
-                      ),
-                child: heading,
-              ),
-            ),
-          if (divided) separator else const SizedBox(height: 13),
+          _DialogTitleBar(title, requiresInput: requiresInput),
+          if (!divided) const SizedBox(height: 6),
           Flexible(
             child: SingleChildScrollView(
               padding: divided && insetContent
@@ -526,6 +574,32 @@ class _DialogActions extends StatelessWidget {
         children: [?leading, ...buttons],
       );
     },
+  );
+}
+
+class DeskPropertyGroup extends StatelessWidget {
+  const DeskPropertyGroup({super.key, required this.rows});
+  final List<Widget> rows;
+
+  static bool contains(BuildContext context) =>
+      context.findAncestorWidgetOfExactType<DeskPropertyGroup>() != null;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: context.colors.chrome,
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, row) in rows.indexed) ...[
+          if (i > 0)
+            m.Divider(height: 1, thickness: .6, indent: 10, endIndent: 10, color: context.colors.line),
+          ConstrainedBox(constraints: const BoxConstraints(minHeight: 34), child: row),
+        ],
+      ],
+    ),
   );
 }
 

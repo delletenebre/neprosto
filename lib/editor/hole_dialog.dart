@@ -2056,6 +2056,7 @@ class _HoleDialogState extends State<_HoleDialog> {
         if (!popped) cancel();
       },
       child: DeskDialog(
+        requiresInput: true,
         maxWidth: 540,
         title: Text(s.chooseBoringEdge),
         content: Column(
@@ -2314,7 +2315,6 @@ class _HoleDialogState extends State<_HoleDialog> {
     return DeskDialog(
       maxWidth: mode == _HoleMode.faces ? 1240 : 1030,
       title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 4,
         mainAxisSize: MainAxisSize.min,
         children: [

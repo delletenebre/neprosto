@@ -729,15 +729,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       context: context,
       builder: (ctx) => DeskDialog(
         maxWidth: 352,
+        requiresInput: true,
         title: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               cu.CupertinoIcons.doc_text,
-              size: 22,
+              size: 16,
               color: context.colors.accent,
             ),
             SizedBox(width: 9),
-            Expanded(child: Text(context.strings.saveChanges)),
+            Flexible(child: Text(context.strings.saveChanges)),
           ],
         ),
         content: Text(

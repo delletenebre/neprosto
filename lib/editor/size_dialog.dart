@@ -182,26 +182,30 @@ Future<List<Beam>?> _editParts(
 
     return DeskDialog(
       compact: true,
-      title: multiple
-          ? Text(context.strings.selectedParts(parts.length))
-          : DeskTextField(
-              key: const ValueKey('part-dialog-name'),
-              initialValue: parts.single.name,
-              placeholder: context.strings.partName,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: context.colors.ink,
-              ),
-              onChanged: (v) =>
-                  update(() => drafts[0] = drafts.single.copy(name: v)),
-              onSubmitted: (_) => apply(),
-            ),
+      requiresInput: creating,
+      title: Text(
+        multiple
+            ? ctx.strings.selectedParts(parts.length)
+            : creating
+            ? ctx.strings.newPart
+            : ctx.strings.partDimensions,
+      ),
       content: FocusTraversalGroup(
         policy: OrderedTraversalPolicy(),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (!multiple) ...[
+              DeskTextField(
+                key: const ValueKey('part-dialog-name'),
+                initialValue: parts.single.name,
+                placeholder: ctx.strings.partName,
+                onChanged: (v) =>
+                    update(() => drafts[0] = drafts.single.copy(name: v)),
+                onSubmitted: (_) => apply(),
+              ),
+              const SizedBox(height: 8),
+            ],
             for (final (i, axis) in StockAxis.values.indexed)
               StockSizeRow(
                 editor,
@@ -273,36 +277,20 @@ Future<List<Beam>?> _editParts(
                 ),
             ],
             const SizedBox(height: 8),
-            Row(
-              spacing: controlGap,
-              children: [
-                Text(context.strings.partFinish),
-                Expanded(
-                  child: PartFinishButton(common((b) => b.finish), (finish) {
-                    update(
-                      () => drafts = [
-                        for (final b in drafts) b.copy(finish: finish),
-                      ],
-                    );
+            DeskPropertyGroup(
+              rows: [
+                PartFinishButton(common((b) => b.finish), (finish) {
+                  update(() => drafts = [for (final b in drafts) b.copy(finish: finish)]);
+                }),
+                if (!multiple && drafts.single.supportsEdgeBanding)
+                  EdgeBandingButton(drafts.single, editor.displayUnit, () async {
+                    final banding = await editEdgeBanding(ctx, drafts.single, editor.displayUnit);
+                    if (ctx.mounted && banding != null) {
+                      update(() => drafts[0] = drafts.single.copy(banding: banding));
+                    }
                   }),
-                ),
               ],
             ),
-            if (!multiple && drafts.single.supportsEdgeBanding) ...[
-              const SizedBox(height: controlGap),
-              EdgeBandingButton(drafts.single, editor.displayUnit, () async {
-                final banding = await editEdgeBanding(
-                  ctx,
-                  drafts.single,
-                  editor.displayUnit,
-                );
-                if (ctx.mounted && banding != null) {
-                  update(
-                    () => drafts[0] = drafts.single.copy(banding: banding),
-                  );
-                }
-              }),
-            ],
           ],
         ),
       ),
@@ -323,15 +311,16 @@ Future<List<Beam>?> _editParts(
         ),
       ],
     );
-  });
+  }, barrierDismissible: !creating);
 }
 
 Future<T?> _showSizeDialog<T>(
   BuildContext context,
   Offset globalPoint,
   DialogSource? source,
-  StatefulWidgetBuilder builder,
-) {
+  StatefulWidgetBuilder builder, {
+  bool barrierDismissible = true,
+}) {
   final overlay =
       Navigator.of(
             context,
@@ -343,7 +332,7 @@ Future<T?> _showSizeDialog<T>(
     source: source,
     useSafeArea: false,
     context: context,
-    barrierDismissible: true,
+    barrierDismissible: barrierDismissible,
     barrierLabel: context.strings.closePartDimensions,
     barrierColor: const Color(0x18000000),
     builder: (ctx) {

@@ -27,7 +27,13 @@ class PartFinishButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final current = finish;
+    final grouped = DeskPropertyGroup.contains(context);
+    final value = Text(
+      current?.texture.material.label ?? context.strings.mixedValues,
+      overflow: TextOverflow.ellipsis,
+    );
     return DeskButton(
+      plain: grouped,
       onPressed: () async {
         final chosen = await showDeskDialog<PartFinish>(
           context: context,
@@ -40,6 +46,7 @@ class PartFinishButton extends StatelessWidget {
       child: Row(
         spacing: controlGap,
         children: [
+          if (grouped) Expanded(child: Text(context.strings.partFinish)),
           if (current != null)
             Tooltip(
               message: [
@@ -49,12 +56,8 @@ class PartFinishButton extends StatelessWidget {
               ].join(' · '),
               child: _Sample(current),
             ),
-          Expanded(
-            child: Text(
-              current?.texture.material.label ?? context.strings.mixedValues,
-            ),
-          ),
-          const Icon(CupertinoIcons.chevron_down, size: 13),
+          if (grouped) value else Expanded(child: value),
+          Icon(grouped ? CupertinoIcons.chevron_right : CupertinoIcons.chevron_down, size: 13),
         ],
       ),
     );
