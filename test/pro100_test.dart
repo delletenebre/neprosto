@@ -10,16 +10,64 @@ import 'package:neprosto/editor/model.dart';
 import 'package:neprosto/editor/part_finish.dart';
 import 'package:neprosto/editor/pro100.dart';
 import 'package:neprosto/editor/project_tabs.dart';
+import 'package:neprosto/editor/storage.dart';
 import 'package:neprosto/l10n/strings.dart';
 import 'package:neprosto/main.dart';
 
 void main() {
   testWidgets(
-    'Opening library furniture asks for the thickness before creating the tab',
+    'An unreadable STO shows its filename and reason above the workspace',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(1100, 760));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      const path = '/projects/cabinet.sto';
+      final messenger = t.binding.defaultBinaryMessenger;
+      const picker = MethodChannel('plugins.flutter.io/file_selector');
+      const files = MethodChannel('neprosto/project-files');
+      late Uint8List bytes;
+      messenger.setMockMethodCallHandler(picker, (_) async => [path]);
+      messenger.setMockMethodCallHandler(
+        files,
+        (_) async => {'path': path, 'bytes': bytes},
+      );
+      addTearDown(() => messenger.setMockMethodCallHandler(picker, null));
+      addTearDown(() => messenger.setMockMethodCallHandler(files, null));
+      final tabs = ProjectTabs.empty();
+      await t.pumpWidget(NeprostoApp.withTabs(tabs));
+      await t.pumpAndSettle();
+      for (final invalid in [
+        [0x2a, 0x44, 0x3f, 0x03],
+        [1, 2, 3],
+      ]) {
+        bytes = Uint8List.fromList(invalid);
+        await t.tap(find.text(editorStrings.openProjectMenu));
+        await t.pumpAndSettle();
+        final dialog = find.byType(DeskDialog);
+        expect(
+          find.descendant(of: dialog, matching: find.text('cabinet.sto')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: dialog,
+            matching: find.text(editorStrings.pro100Unsupported),
+          ),
+          findsOneWidget,
+        );
+        await t.tap(find.widgetWithText(DeskButton, editorStrings.close));
+        await t.pumpAndSettle();
+        expect(tabs.items, isEmpty);
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets(
+    'Opening native library furniture asks for thickness before creating the tab',
     (t) async {
       await t.binding.setSurfaceSize(const Size(1200, 800));
       addTearDown(() => t.binding.setSurfaceSize(null));
-      const path = 'test/fixtures/pro100/group.meb';
+      const path = 'test/fixtures/pro100/native-furniture.meb';
       final data = File(path).readAsBytesSync();
       final messenger = t.binding.defaultBinaryMessenger;
       const picker = MethodChannel('plugins.flutter.io/file_selector');
@@ -61,6 +109,41 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
 
+  testWidgets(
+    'A selected STO remains editable and recent when macOS cannot bookmark it',
+    (t) async {
+      const path = 'test/fixtures/pro100/native-panel.sto';
+      const files = MethodChannel('neprosto/project-files');
+      final messenger = t.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(files, (_) async {
+        throw PlatformException(code: 'project_file');
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(files, null));
+      final result = await t.runAsync(
+        () => readProjectFile(const ProjectFile(path)),
+      );
+      final tabs = ProjectTabs.empty();
+      tabs.openDocument(result!.project, source: result.file);
+      expect(tabs.items.single.committed.beams, hasLength(1));
+      final recent = tabs.recent.single;
+      expect(recent.id, path);
+      expect(recent.file, isNull);
+      expect(recent.snapshot!.beams, hasLength(1));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  test('Legacy furniture can mix a curved contour and a rectangular board', () {
+    final bytes = File('test/fixtures/pro100/legacy-panels.meb')
+        .readAsBytesSync();
+    final result = decodePro100(bytes, filename: 'Furniture');
+    expect(result.omitted, 1);
+    final board = result.project.beams.single;
+    expect(board.name, 'Боковина');
+    expect(board.size, Vector3(315, 801, 16));
+    expect(board.banding.edges, {PanelEdge.start, PanelEdge.end});
+  });
+
   test(
     'The PRO100 library selection retains its two separately editable panels',
     () {
@@ -87,7 +170,7 @@ void main() {
     },
   );
 
-  test('Reads the panel and band counts written by PRO100 7.08', () {
+  test('Reads the panel and band counts written by PRO100', () {
     final native = File('test/fixtures/pro100/panel.sto').readAsBytesSync();
     final read = decodePro100(native, filename: 'Original');
     expect(read.omitted, 0);
@@ -97,6 +180,42 @@ void main() {
     expect(b.origin, Vector3(2369, 4000, 1013));
     expect(b.banding.edges, {PanelEdge.near, PanelEdge.start, PanelEdge.end});
   });
+
+  test('Opens a natively saved project with its room and panel placement', () {
+    final bytes = File('test/fixtures/pro100/native-panel.sto')
+        .readAsBytesSync();
+    final result = decodePro100(bytes, filename: 'Project');
+    final panel = result.project.beams.single;
+    expect(result.omitted, 0);
+    expect(result.project.workspaceSize, Vector3(6000, 4000, 3000));
+    expect((panel.size - Vector3(800, 800, 18)).length, lessThan(1e-8));
+    expect((panel.origin - Vector3(2369, 4000, 1013)).length, lessThan(1e-8));
+    expect(panel.banding.edges, isEmpty);
+  });
+
+  test(
+    'Imported rectangles tolerate rounding while tapered panels are omitted',
+    () {
+      final bytes = File('test/fixtures/pro100/group.meb').readAsBytesSync();
+      final vertex =
+          String.fromCharCodes(bytes).indexOf('TClosedShape') +
+          'TClosedShape'.length +
+          4;
+      final data = ByteData.sublistView(bytes);
+      final x = data.getFloat64(vertex, Endian.little);
+      data.setFloat64(vertex, x + 1e-12, Endian.little);
+      final panels = decodePro100(bytes, filename: 'Shelf');
+      expect(panels.omitted, 0);
+      expect(
+        (panels.project.beams.first.size - Vector3(325, 650, 18)).length,
+        lessThan(1e-8),
+      );
+      data.setFloat64(vertex, x + 2, Endian.little);
+      final tapered = decodePro100(bytes, filename: 'Shelf');
+      expect(tapered.omitted, 1);
+      expect(tapered.project.beams.single.name, 'Боковина');
+    },
+  );
 
   test('Furniture export writes the library record that PRO100 inserts', () {
     final group = decodePro100(

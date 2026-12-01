@@ -5,8 +5,9 @@ import 'dart:typed_data';
 import '../l10n/strings.dart';
 import 'model.dart';
 import 'part_finish.dart';
+import 'pro100_envelope.dart';
 
-// PRO100 7.08 uses the same Version700 class stream in documents and library
+// PRO100 uses the same Version700 class stream in documents and library
 // selections. PSTS carries a room, PSTO begins directly with a part count.
 const _version = 'Version700';
 // Registered Version700 class names for document and element properties.
@@ -36,7 +37,8 @@ class _In {
   final Uint8List bytes;
   final ByteData data;
   int pos = 0;
-  Never invalid() => throw const FormatException('PRO100 Version700');
+  bool legacyShapes = false;
+  Never invalid() => throw const FormatException('PRO100');
   int take(int n) {
     if (n < 0 || n > bytes.length - pos) invalid();
     final start = pos;
@@ -132,7 +134,7 @@ void _properties(
     props[key] = r.string();
     r.byte();
   }
-  r.take(5);
+  r.take(r.legacyShapes ? 1 : 5);
   return (name: hasName ? name : '', properties: props);
 }
 
@@ -270,16 +272,19 @@ Uint8List encodePro100(Project project, {bool selection = false}) {
   return w.bytes.takeBytes();
 }
 
-Beam? _readPart(_In r, int id, {required bool scene}) {
+Beam? _readPart(_In r, int id, {required bool extended}) {
   final attrs = _readProperties(r);
-  if (scene) r.take(4);
+  if (extended) r.take(4);
   r.take(6 * 8 + 26);
   final lengthEdges = r.count(2), widthEdges = r.count(2);
-  r.take(129);
+  if (!r.legacyShapes) r.take(129);
   final m = List.generate(16, (_) => r.real());
-  r.take(2);
-  r.expect('CShape');
-  final contours = r.count(65536);
+  var contours = 1;
+  if (!r.legacyShapes) {
+    r.take(2);
+    r.expect('CShape');
+    contours = r.count(65536);
+  }
   var rectangle = contours == 1;
   final points = <(double, double)>[];
   for (var i = 0; i < contours; i++) {
@@ -289,29 +294,54 @@ Beam? _readPart(_In r, int id, {required bool scene}) {
     for (var j = 0; j < n; j++) {
       final x = r.real(), y = r.real();
       if (rectangle) points.add((x, y));
-      final flags = r.take(scene ? 3 : 2);
-      if (r.data.getUint16(flags, _little) != 0 ||
-          (scene && r.data.getUint8(flags + 2) != 0)) {
+      final extraFlag = extended || r.legacyShapes;
+      final flags = r.take(extraFlag ? 3 : 2);
+      final segment = r.data.getUint8(r.pos - 1);
+      switch (segment) {
+        case 0: // Line.
+          break;
+        case 1: // Two Bezier control points.
+          r.take(32);
+        case 2: // Arc angle and direction.
+          r.take(9);
+        default:
+          r.invalid();
+      }
+      if (segment != 0 || r.data.getUint16(flags, _little) != 0) {
         rectangle = false;
       }
     }
   }
   final thickness = r.real();
   if (!rectangle || points.length != 4) return null;
-  final xs = points.map((p) => p.$1).toSet(),
-      ys = points.map((p) => p.$2).toSet();
-  if (xs.length != 2 || ys.length != 2 || points.toSet().length != 4) {
+  final xs = points.map((p) => p.$1), ys = points.map((p) => p.$2);
+  final left = xs.reduce(math.min), right = xs.reduce(math.max);
+  final bottom = ys.reduce(math.min), top = ys.reduce(math.max);
+  // Resizing in PRO100 can leave nominally coincident coordinates a few
+  // floating-point units apart. Require four distinct, consecutive corners.
+  const tolerance = 1e-7;
+  if (right - left <= 2 * tolerance || top - bottom <= 2 * tolerance) {
     return null;
   }
+  final corners = <int>[];
+  for (final (x, y) in points) {
+    if (math.min(x - left, right - x) > tolerance ||
+        math.min(y - bottom, top - y) > tolerance) {
+      return null;
+    }
+    corners.add(
+      (right - x <= tolerance ? 1 : 0) | (top - y <= tolerance ? 2 : 0),
+    );
+  }
+  if (corners.toSet().length != 4) return null;
   for (var i = 0; i < 4; i++) {
-    final a = points[i], b = points[(i + 1) % 4];
-    if (a.$1 != b.$1 && a.$2 != b.$2) return null;
+    if ((corners[i] ^ corners[(i + 1) % 4]) == 3) return null;
   }
   Vector3 column(int i) => _fromPro(Vector3(m[i], m[4 + i], m[8 + i]));
   final x = column(1), y = -column(0), z = column(2);
   final size = Vector3(
-    (ys.first - ys.last).abs() * x.length / 5000,
-    (xs.first - xs.last).abs() * y.length / 5000,
+    (top - bottom) * x.length / 5000,
+    (right - left) * y.length / 5000,
     thickness.abs() * z.length / 10,
   );
   if (size.storage.any((n) => !n.isFinite || n <= 0 || n > 1e9)) r.invalid();
@@ -356,31 +386,28 @@ Beam? _readPart(_In r, int id, {required bool scene}) {
   );
 }
 
-bool isCommercialPro100(Uint8List bytes) =>
-    bytes.length >= 4 &&
-    ByteData.sublistView(bytes).getUint32(0, _little) == 0x033f442a;
-
 ({Project project, int omitted}) decodePro100(
   Uint8List bytes, {
   required String filename,
 }) {
-  final r = _In(bytes);
-  if (isCommercialPro100(bytes)) {
-    throw FormatException(editorStrings.pro100Commercial);
-  }
+  final native = hasPro100Envelope(bytes);
+  final r = _In(native ? unpackPro100Envelope(bytes) : bytes);
   String signature() =>
-      latin1.decode(Uint8List.sublistView(bytes, r.take(4), r.pos));
+      latin1.decode(Uint8List.sublistView(r.bytes, r.take(4), r.pos));
   var header = signature();
   if (header == 'NENC') header = signature();
   if (header != 'PSTS' && header != 'PSTO') r.invalid();
-  r.expect(_version);
+  final version = r.string();
+  r.legacyShapes = version == 'Version600';
+  if (!r.legacyShapes && version != _version) r.invalid();
   final library = header == 'PSTO';
+  final extended = !library && !native && !r.legacyShapes;
   if (!library) {
     r.take(5);
     r.expect('__$_propertyClass');
     r.take(12);
     _readProperties(r);
-    r.take(4);
+    if (extended) r.take(4);
   }
   const maxEntities = 100000;
   final n = r.count(maxEntities);
@@ -401,8 +428,22 @@ bool isCommercialPro100(Uint8List bytes) =>
       }
       return;
     }
+    if (type == 'TMeshedShape' && r.legacyShapes) {
+      _readProperties(r);
+      r.take(6 * 8 + 34 + 16 * 8);
+      r.expect('TMesh');
+      if (r.int32() != 0) r.invalid();
+      r.expect('TMeshData');
+      final vertices = r.count(r.bytes.length ~/ 32);
+      final triangles = r.count(r.bytes.length ~/ 12);
+      if (r.int32() != 0) r.invalid();
+      final subsets = r.count(r.bytes.length ~/ 32);
+      r.take(vertices * 32 + triangles * 12 + subsets * 32);
+      omitted++;
+      return;
+    }
     if (type != 'TFlatShape') r.invalid();
-    final part = _readPart(r, nextId, scene: !library);
+    final part = _readPart(r, nextId, extended: extended);
     if (part == null) {
       omitted++;
     } else {

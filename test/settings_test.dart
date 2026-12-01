@@ -21,7 +21,7 @@ Future<void> openProjectSettings(WidgetTester t) async {
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('neprosto/popup'),
       (call) async {
-        if (call.method != 'choose') return null;
+        if (call.method != 'chooseGrouped') return null;
         final items = call.arguments['items'] as List;
         expect(items, contains(item));
         return items.indexOf(item);

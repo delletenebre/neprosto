@@ -249,8 +249,8 @@ enum FurnitureTemplate {
   porch(
     TemplateCategory.garden,
     FinishPreset.wood,
-    (1210, 1600, 1500),
-    (50, 63, 61),
+    (1400, 1600, 1500),
+    (56, 63, 61),
     PlanDifficulty.advanced,
   );
 

@@ -148,7 +148,7 @@ class ProjectTabs extends ValueNotifier<ProjectTab?> {
       select(existing);
     }
     remember(
-      source != null
+      source != null && !source.needsImportSnapshot
           ? RecentProject.linked(project.name, source)
           : savedDocument(value!, project),
       previousId: recentId,

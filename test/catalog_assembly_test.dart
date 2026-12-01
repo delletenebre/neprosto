@@ -188,7 +188,9 @@ void main() {
     test(
       'Hood cabinet shelf setbacks, edging and fittings in ${unit.name}',
       () {
-        final p = FurnitureTemplate.hoodCabinet.build(unit);
+        final p = Project.decode(
+          FurnitureTemplate.hoodCabinet.build(unit).encode(),
+        );
         final s = editorStrings;
         List<Beam> named(String name) =>
             p.beams.where((b) => b.name == name).toList();
@@ -201,6 +203,17 @@ void main() {
         final backBox = Bounds3.points(back.corners);
         final fittings = p.installedConnections;
         expect(fittings.every((f) => f.refs.length == 2), isTrue);
+        final dowels = fittings.where((f) => f.kind == EdgeHoleKind.dowel);
+        expect(dowels, hasLength(32));
+        for (final dowel in dowels) {
+          final holes = dowel.drills.values.expand((v) => v);
+          expect(holes, hasLength(2));
+          expect(holes.every((h) => !h.through && h.diameter == 8), isTrue);
+          expect(
+            holes.fold<double>(0, (sum, h) => sum + h.depth),
+            closeTo(32, 1e-6),
+          );
+        }
         void expectPair(Beam a, Beam b, EdgeHoleKind kind) {
           expect(
             fittings.where(
@@ -219,10 +232,9 @@ void main() {
           expect(box.low.y, closeTo(coverBox.high.y, 1e-6));
           expect(box.high.y, closeTo(backBox.low.y, 1e-6));
           for (final support in [sides[i], cheeks[i]]) {
-            expectPair(shelf, support, EdgeHoleKind.confirmat);
-            expectPair(rails[i], support, EdgeHoleKind.confirmat);
-            for (final end in ends) {
-              expectPair(end, support, EdgeHoleKind.confirmat);
+            for (final part in [shelf, rails[i], ...ends]) {
+              expectPair(part, support, EdgeHoleKind.confirmat);
+              expectPair(part, support, EdgeHoleKind.dowel);
             }
           }
           expectPair(cheeks[i], cover, EdgeHoleKind.woodScrew);

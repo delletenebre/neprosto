@@ -1012,6 +1012,7 @@ class DeskMenu<T> extends StatelessWidget {
     super.key,
     required this.title,
     required this.items,
+    this.submenus = const {},
     this.selected,
     this.borderRadius,
     this.outlined = false,
@@ -1021,6 +1022,7 @@ class DeskMenu<T> extends StatelessWidget {
   });
   final String title;
   final List<(T, String)> items;
+  final Map<T, List<(T, String)>> submenus;
   final T? selected;
   final BorderRadius? borderRadius;
   final bool outlined;
@@ -1047,10 +1049,66 @@ class DeskMenu<T> extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Tooltip(
+  Widget build(BuildContext context) {
+    if (submenus.isEmpty) return _button(context, () => open(context));
+    m.MenuItemButton action((T, String) item) => m.MenuItemButton(
+      onPressed: () => change(item.$1),
+      child: Text(item.$2),
+    );
+    return m.MenuAnchor(
+      menuChildren: [
+        for (final item in items) ...[
+          if (dividers.contains(item.$1)) const m.Divider(height: 1),
+          if (submenus[item.$1] case final children?)
+            m.SubmenuButton(
+              menuChildren: children.map(action).toList(),
+              child: Text(item.$2),
+            )
+          else
+            action(item),
+        ],
+      ],
+      builder: (ctx, controller, _) => _button(ctx, () async {
+        if (!kIsWeb && macControls) {
+          final box = ctx.findRenderObject()! as RenderBox;
+          final choices = [
+            for (final item in items)
+              if (submenus[item.$1] case final children?)
+                for (final child in children) (item: child, group: item.$2)
+              else
+                (item: item, group: ''),
+          ];
+          try {
+            final index = await _nativeDeskPopup(
+              box.localToGlobal(Offset(0, box.size.height + 2)),
+              [
+                for (final choice in choices)
+                  DeskPopupRow(
+                    choice.item.$2,
+                    breakBefore: dividers.contains(choice.item.$1),
+                  ),
+              ],
+              groups: [for (final choice in choices) choice.group],
+            );
+            if (ctx.mounted && index != null) change(choices[index].item.$1);
+            return;
+          } on MissingPluginException {
+            if (!ctx.mounted) return;
+          }
+        }
+        if (controller.isOpen) {
+          controller.close();
+        } else {
+          controller.open();
+        }
+      }),
+    );
+  }
+
+  Widget _button(BuildContext context, VoidCallback press) => Tooltip(
     message: title,
     child: DeskControl(
-      onPressed: () => open(context),
+      onPressed: press,
       borderRadius: borderRadius,
       outlined: outlined,
       background: outlined ? context.colors.field : null,
@@ -1078,6 +1136,38 @@ class DeskPopupRow {
   final IconData? icon;
   final bool? checked;
   final bool breakBefore;
+}
+
+Future<int?> _nativeDeskPopup(
+  Offset at,
+  List<DeskPopupRow> rows, {
+  String? heading,
+  List<String>? groups,
+}) async {
+  final method = groups != null
+      ? 'chooseGrouped'
+      : heading != null
+      ? 'contextMenu'
+      : 'choose';
+  final index = await const MethodChannel('neprosto/popup')
+      .invokeMethod<int>(method, {
+        'items': [for (final row in rows) row.label],
+        'heading': ?heading,
+        'groups': ?groups,
+        'symbols': [for (final row in rows) row.symbol],
+        'shortcuts': [for (final row in rows) row.keyHint],
+        'checked': [
+          for (final (i, row) in rows.indexed)
+            if (row.checked == true) i,
+        ],
+        'dividers': [
+          for (final (i, row) in rows.indexed)
+            if (row.breakBefore) i,
+        ],
+        'x': at.dx,
+        'y': at.dy,
+      });
+  return index != null && index >= 0 && index < rows.length ? index : null;
 }
 
 Future<int?> showDeskPopup(
@@ -1133,24 +1223,11 @@ Future<int?> showDeskPopup(
   }
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
     try {
-      final index = await const MethodChannel('neprosto/popup')
-          .invokeMethod<int>(showTitle ? 'contextMenu' : 'choose', {
-            'items': [for (final row in rows) row.label],
-            if (showTitle) 'heading': title,
-            'symbols': [for (final row in rows) row.symbol],
-            'shortcuts': [for (final row in rows) row.keyHint],
-            'checked': [
-              for (final (i, row) in rows.indexed)
-                if (row.checked == true) i,
-            ],
-            'dividers': [
-              for (final (i, row) in rows.indexed)
-                if (row.breakBefore) i,
-            ],
-            'x': at.dx,
-            'y': at.dy,
-          });
-      return index != null && index >= 0 && index < rows.length ? index : null;
+      return await _nativeDeskPopup(
+        at,
+        rows,
+        heading: showTitle ? title : null,
+      );
     } on MissingPluginException {
       // Embedders without the AppKit bridge use the Flutter menu.
     }

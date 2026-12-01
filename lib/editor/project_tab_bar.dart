@@ -20,6 +20,7 @@ class ProjectTabBar extends StatefulWidget {
     this.newProjectButton,
     required this.close,
     required this.menuItems,
+    required this.exportItems,
     required this.onMenuAction,
     super.key,
   });
@@ -29,6 +30,7 @@ class ProjectTabBar extends StatefulWidget {
   final VoidCallback addTab;
   final Key? newProjectButton;
   final List<(String, String)> menuItems;
+  final List<(String, String)> exportItems;
   final void Function(String action, ProjectTab tab) onMenuAction;
 
   @override
@@ -205,6 +207,7 @@ class _ProjectTabBarState extends State<ProjectTabBar> {
                     title: '${context.strings.project} · $description',
                     borderRadius: tabRadius,
                     items: widget.menuItems,
+                    submenus: {'export': widget.exportItems},
                     dividers: {
                       if (widget.menuItems.first.$1 != 'save') 'save',
                       'rename',

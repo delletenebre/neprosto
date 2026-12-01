@@ -19,6 +19,20 @@ extension _RoomFurniture on _Parts {
     ];
     final panels = <int>[];
     final endInset = measure(45, 1.75);
+    void confirmatJoint(int receiver, int through, {bool narrowRail = false}) {
+      final screwInset = narrowRail ? measure(20, .75) : endInset;
+      final dowelInset = narrowRail
+          ? measure(32, 1.25)
+          : endInset + measure(32, 1.25);
+      _fastenPair(receiver, through, screwInset, ConnectionFitting.screw7x50);
+      _fastenPair(
+        receiver,
+        through,
+        dowelInset,
+        const ConnectionFitting.dowel(30, diameter: 8),
+      );
+    }
+
     for (final z in [0.0, h - t]) {
       final panel = flat(
         z == 0 ? s.bottomPanel : s.topPanel,
@@ -37,7 +51,7 @@ extension _RoomFurniture on _Parts {
       );
       panels.add(panel);
       for (final side in sides) {
-        _fastenPair(panel, side, endInset);
+        confirmatJoint(panel, side);
       }
     }
     final backPanel = front(
@@ -93,11 +107,11 @@ extension _RoomFurniture on _Parts {
         banding: nearEdge,
       );
       for (final panel in panels) {
-        _fastenPair(cheek, panel, endInset);
+        confirmatJoint(cheek, panel);
       }
       for (final support in [sides[i], cheek]) {
-        _fastenPair(shelf, support, endInset);
-        _fastenPair(rail, support, measure(20, .75));
+        confirmatJoint(shelf, support);
+        confirmatJoint(rail, support, narrowRail: true);
       }
       _fastenPair(cheek, cover, measure(65, 2.5), coverScrew);
       _fastenPair(cheek, backPanel, measure(120, 4.75), backScrew);
@@ -137,14 +151,13 @@ extension _RoomFurniture on _Parts {
     }
   }
 
-  // Drill through the second panel into the first, measuring from the two
-  // ends of their shared face. Use the same fitting geometry as the editor.
+  // Place a fitting at the same setback from either end of the shared face.
   void _fastenPair(
     int receiver,
     int through,
-    double inset, [
-    ConnectionFitting fitting = ConnectionFitting.screw7x50,
-  ]) {
+    double inset,
+    ConnectionFitting fitting,
+  ) {
     final contact = connectionContacts([beams[receiver], beams[through]])
         .singleWhere((c) => c.part.id == beams[receiver].id);
     final (start, end) = contact.limits(contact.center, contact.along)!;

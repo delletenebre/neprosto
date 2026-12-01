@@ -369,21 +369,11 @@ class Editor extends ChangeNotifier {
   bool showHoleNumbers = true;
   Project get framedProject =>
       showHiddenOutlines ? project : project.visibleGeometry;
-  bool get connectionsHighlighted => tool == Tool.connection;
+  bool connectionsHighlighted = false;
+
   void toggleConnectionHighlights() {
-    if (connectionsHighlighted) {
-      setTool(Tool.select);
-    } else {
-      setTool(Tool.connection);
-      final contact = selectedContact;
-      if (contact != null) {
-        beginConnection(
-          fittingsFor(contact),
-          connectionBack,
-          connectionRuler.pitch,
-        );
-      }
-    }
+    connectionsHighlighted = !connectionsHighlighted;
+    refresh();
   }
 
   bool dimensionTabHeld = false;

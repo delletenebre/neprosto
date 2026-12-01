@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:cupertino_ui/cupertino_ui.dart' as cu;
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/widgets.dart' show Key, Locale, Localizations;
@@ -31,6 +31,82 @@ class _Preferences extends Fake implements SharedPreferencesAsync {
 }
 
 void main() {
+  testWidgets(
+    'The project tab groups all three export formats',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(1150, 800));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      await t.pumpWidget(NeprostoApp(editor: Editor(Project('Cabinet', []))));
+      await t.pumpAndSettle();
+      final s = editorStrings;
+      final formats = [
+        s.exportBazisModel,
+        s.exportPro100,
+        s.exportPro100Library,
+      ];
+      final messenger = t.binding.defaultBinaryMessenger;
+      const popup = MethodChannel('neprosto/popup');
+      const picker = MethodChannel('plugins.flutter.io/file_selector');
+      var requestedMeb = false;
+      messenger.setMockMethodCallHandler(picker, (call) async {
+        requestedMeb =
+            (call.arguments['acceptedTypeGroups'] as List)
+                .single['extensions']
+                .single ==
+            'meb';
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(picker, null));
+      final native = !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+      if (native) {
+        messenger.setMockMethodCallHandler(popup, (call) async {
+          if (call.method != 'chooseGrouped') return null;
+          final items = call.arguments['items'] as List;
+          final groups = call.arguments['groups'] as List;
+          expect([
+            for (var i = 0; i < items.length; i++)
+              if (groups[i] == s.exportMenu) items[i],
+          ], formats);
+          expect(groups[items.indexOf(s.cleanBazis)], isEmpty);
+          return items.indexOf(s.exportPro100Library);
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(popup, null));
+      }
+      Future<void> openTabMenu() async {
+        await t.tap(find.byTooltip('${s.project} · Cabinet'));
+        await t.pumpAndSettle();
+      }
+
+      await openTabMenu();
+      if (native) {
+        expect(requestedMeb, isTrue);
+        requestedMeb = false;
+        messenger.setMockMethodCallHandler(popup, (call) async {
+          if (call.method == 'choose') fail('The old chooser flattens groups');
+          if (call.method == 'chooseGrouped') throw MissingPluginException();
+          return null;
+        });
+        await openTabMenu();
+      }
+      expect(find.text(s.cleanBazis).hitTestable(), findsOneWidget);
+      for (final format in formats) {
+        expect(find.text(format).hitTestable(), findsNothing);
+      }
+      await t.tap(find.text(s.exportMenu));
+      await t.pumpAndSettle();
+      for (final format in formats) {
+        expect(find.text(format).hitTestable(), findsOneWidget);
+      }
+      await t.tap(find.text(formats.last));
+      await t.pumpAndSettle();
+      if (!kIsWeb) expect(requestedMeb, isTrue);
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+    }),
+  );
+
   testWidgets('The plus button opens files and reopens recent projects', (
     t,
   ) async {

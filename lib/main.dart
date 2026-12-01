@@ -39,7 +39,6 @@ import 'editor/parts_panel.dart';
 import 'editor/name_dialog.dart';
 import 'editor/parts_list.dart';
 import 'editor/project_settings.dart';
-import 'editor/pro100_dialog.dart';
 import 'editor/project_picker.dart';
 import 'editor/template_picker.dart';
 import 'editor/project_tabs.dart';
@@ -1101,9 +1100,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     cache();
   }
 
-  Future<Uint8List?> _preparePro100(String path) async =>
-      mounted ? await preparePro100Import(context, path) : null;
-
   Future<Project?> _importBands(Project project) async =>
       mounted ? choosePro100BandThickness(context, project) : null;
 
@@ -1207,10 +1203,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           }
           tabs.close(document);
         case 'open':
-          final input = await openProject(
-            confirmPro100Bands: _importBands,
-            preparePro100: _preparePro100,
-          );
+          final input = await openProject(confirmPro100Bands: _importBands);
           if (!mounted || input == null) return;
           tabs.openDocument(input.project, source: input.file);
           if (input.omitted > 0) {
@@ -1227,7 +1220,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             final input = await readProjectFile(
               file,
               confirmPro100Bands: _importBands,
-              preparePro100: _preparePro100,
             );
             if (!mounted || input == null) return;
             tabs.openDocument(
@@ -1268,12 +1260,27 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           return;
       }
       cache();
+    } on Pro100ImportFailure catch (error) {
+      if (!mounted) return;
+      await showDeskDialog<void>(
+        context: context,
+        builder: (ctx) => DeskDialog(
+          title: Text(error.filename),
+          content: Text(error.message),
+          actions: [
+            DeskButton(
+              primary: true,
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(ctx.strings.close),
+            ),
+          ],
+        ),
+      );
     } catch (error) {
       if (!mounted) return;
       e.message = action == 'open' || action == 'recent'
           ? (error is FormatException &&
-                    (error.message == context.strings.bazisNoPanels ||
-                        error.message == context.strings.pro100Commercial)
+                    error.message == context.strings.bazisNoPanels
                 ? error.message
                 : context.strings.openProjectError)
           : context.strings.saveProjectError;
@@ -1515,16 +1522,19 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               ],
               ('save', context.strings.saveProject),
               ('saveAs', context.strings.saveAs),
-              ('exportBazis', context.strings.exportBazisModel),
+              ('export', context.strings.exportMenu),
               ('cleanBazis', context.strings.cleanBazis),
-              ('exportPro100', context.strings.exportPro100),
-              ('exportPro100Library', context.strings.exportPro100Library),
               ('rename', context.strings.rename),
               ('projectSettings', context.strings.projectSettingsMenu),
               if ((!macControls || kIsWeb) &&
                   (!partsVisible || MediaQuery.sizeOf(context).width < 780))
                 ('partsList', context.strings.partsList),
               ('close', context.strings.closeTab),
+            ],
+            exportItems: [
+              ('exportBazis', context.strings.exportBazisModel),
+              ('exportPro100', context.strings.exportPro100),
+              ('exportPro100Library', context.strings.exportPro100Library),
             ],
             onMenuAction: (action, tab) => action == 'partsList'
                 ? showPartsList()

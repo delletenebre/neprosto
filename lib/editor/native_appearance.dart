@@ -28,6 +28,7 @@ Future<void> updateNativeAppearance(
         'np.close': strings.closeTab,
         'np.save': strings.save,
         'np.saveAs': strings.saveAs,
+        'np.export': strings.exportMenu,
         'np.exportBazis': strings.exportBazisModel,
         'np.exportPro100': strings.exportPro100,
         'np.exportPro100Library': strings.exportPro100Library,

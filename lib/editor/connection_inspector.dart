@@ -115,26 +115,28 @@ class ConnectionInspector extends StatelessWidget {
             ConnectionMeasureControl(editor),
           ],
           const SizedBox(height: 14),
-          DeskButton(
-            plain: true,
-            onPressed: () async {
-              if (!await showFittingLibrary(context, editor.fittingLibrary)) {
-                return;
-              }
-              final current = editor.selectedContact;
-              if (current != null &&
-                  editor.placingConnections &&
-                  editor.selectedFitting == null) {
-                editor.beginConnection(
-                  editor.fittingsFor(current),
-                  editor.connectionBack,
-                  editor.connectionRuler.pitch,
-                );
-              } else {
-                editor.refresh();
-              }
-            },
-            child: Text(s.fittingLibrary),
+          Center(
+            child: DeskButton(
+              icon: const Icon(PhosphorIconsRegular.books, size: 16),
+              label: Text(s.fittingLibrary),
+              onPressed: () async {
+                if (!await showFittingLibrary(context, editor.fittingLibrary)) {
+                  return;
+                }
+                final current = editor.selectedContact;
+                if (current != null &&
+                    editor.placingConnections &&
+                    editor.selectedFitting == null) {
+                  editor.beginConnection(
+                    editor.fittingsFor(current),
+                    editor.connectionBack,
+                    editor.connectionRuler.pitch,
+                  );
+                } else {
+                  editor.refresh();
+                }
+              },
+            ),
           ),
         ],
       ),

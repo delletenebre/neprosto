@@ -482,7 +482,7 @@ abstract class AppLocalizations {
   /// No description provided for @highlightConnections.
   ///
   /// In ru, this message translates to:
-  /// **'Войти или выйти из режима «Соединения»'**
+  /// **'Показать или скрыть соединения'**
   String get highlightConnections;
 
   /// No description provided for @customConnectionSize.
@@ -4371,6 +4371,12 @@ abstract class AppLocalizations {
   /// **'Планка спинки'**
   String get benchBack;
 
+  /// No description provided for @baluster.
+  ///
+  /// In ru, this message translates to:
+  /// **'Балясина'**
+  String get baluster;
+
   /// No description provided for @landingRail.
   ///
   /// In ru, this message translates to:
@@ -4430,12 +4436,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Входное крыльцо с площадкой и перилами'**
   String get templatePorch;
-
-  /// No description provided for @templateChaise.
-  ///
-  /// In ru, this message translates to:
-  /// **'Реечный шезлонг'**
-  String get templateChaise;
 
   /// No description provided for @templatePottingBench.
   ///
@@ -4809,12 +4809,6 @@ abstract class AppLocalizations {
   /// **'Оконный ящик для цветов'**
   String get templateWindowBox;
 
-  /// No description provided for @templateBirdhouse.
-  ///
-  /// In ru, this message translates to:
-  /// **'Треугольный домик для птиц'**
-  String get templateBirdhouse;
-
   /// No description provided for @templateCandleShelf.
   ///
   /// In ru, this message translates to:
@@ -5112,7 +5106,7 @@ abstract class AppLocalizations {
   /// No description provided for @assembleHoodCabinet.
   ///
   /// In ru, this message translates to:
-  /// **'Облицуйте открытые торцы корпуса и полок кромкой 1 мм, дверцы по периметру — кромкой 2 мм. Стяните корпус, щёки короба, полки и монтажные планки конфирматами 7 × 50 мм. Совместите передние кромки полок с передними торцами щёк. Прикрутите заднюю стенку и съёмную крышку короба по присадке. Навесьте дверцы на чашечные петли. Труба проходит через два соосных отверстия. Сверьте их диаметр и положение, точки крепления и высоту установки с шаблоном вытяжки. Закрепите шкаф через монтажные планки.'**
+  /// **'Облицуйте открытые торцы корпуса и полок кромкой 1 мм, дверцы по периметру — кромкой 2 мм. Вставьте шканты Ø8 × 30 мм в глухие отверстия корпуса, щёк короба, полок и монтажных планок. Совместите детали и стяните их конфирматами 7 × 50 мм. Совместите передние кромки полок с передними торцами щёк. Прикрутите заднюю стенку и съёмную крышку короба по присадке. Навесьте дверцы на чашечные петли. Труба проходит через два соосных отверстия. Сверьте их диаметр и положение, точки крепления и высоту установки с шаблоном вытяжки. Закрепите шкаф через монтажные планки.'**
   String get assembleHoodCabinet;
 
   /// No description provided for @assembleSinkBase.
@@ -5226,7 +5220,7 @@ abstract class AppLocalizations {
   /// No description provided for @assembleSawhorse.
   ///
   /// In ru, this message translates to:
-  /// **'Запилите торцы наклонных ножек по модели, чтобы они опирались на пол и под верхнюю доску всей плоскостью. Стяните боковые фартуки с ножками болтами и закрепите нижние распорки.'**
+  /// **'Запилите торцы ножек по модели и стяните их с боковыми царгами болтами. Поперечины закрепите с внутренней стороны ножек. Прикрутите к ним полку для инструмента. Оставьте оба свеса верхней доски свободными для струбцин.'**
   String get assembleSawhorse;
 
   /// No description provided for @assembleMachineStand.
@@ -5253,12 +5247,6 @@ abstract class AppLocalizations {
   /// **'Сначала соберите две А-образные опоры. Скошенные ножки соедините с поперечинами сквозными болтами и шайбами. Положите доски стола и сидений на опоры, закрепите их сверху, затем установите продольную стяжку.'**
   String get assemblePicnicTable;
 
-  /// No description provided for @assembleChaise.
-  ///
-  /// In ru, this message translates to:
-  /// **'Соберите боковые рамы. Спинку закрепите в заданном наклоне на болтах, выдерживая запилы опор. Прикрутите рейки сиденья и спинки к обеим боковинам, оставив зазоры для стока воды.'**
-  String get assembleChaise;
-
   /// No description provided for @assemblePottingBench.
   ///
   /// In ru, this message translates to:
@@ -5277,22 +5265,22 @@ abstract class AppLocalizations {
   /// **'Прикрутите штакетины к двум поперечинам. Запилите подкос так, чтобы он упирался торцами в обе перекладины и передавал нагрузку от верхнего свободного угла к нижней петле. Петли крепите в поперечины.'**
   String get assembleGardenGate;
 
-  /// No description provided for @assembleBirdhouse.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сведите запиленные кромки скатов в коньке. Торцевые панели и дно прикрутите к скатам через предварительно просверленные отверстия. Один торец закрепите съёмно для очистки.'**
-  String get assembleBirdhouse;
-
   /// No description provided for @assemblePorch.
   ///
   /// In ru, this message translates to:
-  /// **'Соберите рамы ступеней и площадки, закрепите настил к поперечинам. Стойки ограждения стяните с рамой болтами. Поручень подрежьте под уклон и закрепите на стойках. Крепление к основанию выбирают по месту установки.'**
+  /// **'Соберите три рамы уступами и совместите продольные опоры по вертикали. Закрепите настил с одинаковыми зазорами. Стойки притяните болтами к бокам основания. Между стойками установите нижние рейки, балясины и поручни.'**
   String get assemblePorch;
+
+  /// No description provided for @exportMenu.
+  ///
+  /// In ru, this message translates to:
+  /// **'Экспорт'**
+  String get exportMenu;
 
   /// No description provided for @exportBazisModel.
   ///
   /// In ru, this message translates to:
-  /// **'Экспорт в БАЗИС-Мебельщик…'**
+  /// **'БАЗИС-Мебельщик (.b3d)…'**
   String get exportBazisModel;
 
   /// No description provided for @bazisModel.
@@ -5352,44 +5340,26 @@ abstract class AppLocalizations {
   /// No description provided for @exportPro100.
   ///
   /// In ru, this message translates to:
-  /// **'Экспорт проекта PRO100 (.sto)…'**
+  /// **'Проект PRO100 (.sto)…'**
   String get exportPro100;
 
   /// No description provided for @exportPro100Library.
   ///
   /// In ru, this message translates to:
-  /// **'Экспорт мебели PRO100 (.meb)…'**
+  /// **'Мебель PRO100 (.meb)…'**
   String get exportPro100Library;
 
-  /// No description provided for @pro100Commercial.
+  /// No description provided for @pro100Unsupported.
   ///
   /// In ru, this message translates to:
-  /// **'Откройте исходный файл в PRO100 на Windows и запустите Copy-Pro100Parts.ps1. Скопируйте нужные детали в PRO100 и сохраните копию через помощник. Эту копию можно открыть здесь.'**
-  String get pro100Commercial;
+  /// **'NeProSto не удалось прочитать данные модели PRO100.'**
+  String get pro100Unsupported;
 
   /// No description provided for @pro100Saved.
   ///
   /// In ru, this message translates to:
   /// **'Файл PRO100 сохранён'**
   String get pro100Saved;
-
-  /// No description provided for @pro100CopySelection.
-  ///
-  /// In ru, this message translates to:
-  /// **'В PRO100 откройте выбранный файл, выделите нужные детали и нажмите Ctrl+C. Чтобы взять все детали, сначала нажмите Ctrl+A.'**
-  String get pro100CopySelection;
-
-  /// No description provided for @pro100CopyAgain.
-  ///
-  /// In ru, this message translates to:
-  /// **'Свежего выделения нет. В окне исходной модели снова выберите «Правка → Копировать».'**
-  String get pro100CopyAgain;
-
-  /// No description provided for @pro100SaveHelper.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сохранить помощник для Windows…'**
-  String get pro100SaveHelper;
 }
 
 class _AppLocalizationsDelegate

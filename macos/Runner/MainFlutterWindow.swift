@@ -208,7 +208,8 @@ class MainFlutterWindow: NSWindow {
         result(nil)
         return
       }
-      guard ["choose", "contextMenu"].contains(call.method), let view = flutterViewController?.view,
+      guard ["choose", "chooseGrouped", "contextMenu"].contains(call.method),
+            let view = flutterViewController?.view,
             let args = call.arguments as? [String: Any], let labels = args["items"] as? [String],
             let x = args["x"] as? Double, let y = args["y"] as? Double else {
         result(FlutterMethodNotImplemented)
@@ -225,9 +226,22 @@ class MainFlutterWindow: NSWindow {
       let dividers = Set(args["dividers"] as? [Int] ?? [])
       let symbols = args["symbols"] as? [String] ?? []
       let shortcuts = args["shortcuts"] as? [String] ?? []
+      let groups = args["groups"] as? [String] ?? []
+      var submenus: [String: NSMenu] = [:]
       for (index, label) in labels.enumerated() {
-        if dividers.contains(index) { menu.addItem(.separator()) }
-        let item = menu.addItem(withTitle: label, action: #selector(PopupSelection.selectItem(_:)), keyEquivalent: "")
+        var parent = menu
+        if groups.indices.contains(index), !groups[index].isEmpty {
+          let title = groups[index]
+          if let existing = submenus[title] {
+            parent = existing
+          } else {
+            parent = NSMenu(title: title)
+            menu.addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = parent
+            submenus[title] = parent
+          }
+        }
+        if dividers.contains(index) { parent.addItem(.separator()) }
+        let item = parent.addItem(withTitle: label, action: #selector(PopupSelection.selectItem(_:)), keyEquivalent: "")
         if symbols.indices.contains(index), !symbols[index].isEmpty {
           item.image = NSImage(systemSymbolName: symbols[index], accessibilityDescription: nil)
         }

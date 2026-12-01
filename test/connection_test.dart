@@ -664,7 +664,7 @@ void main() {
   );
 
   testWidgets(
-    'The toolbar opens drilling on the bench, a screw fits through the leg, and its centre can snap between marks',
+    'The visibility toggle preserves the selected bench joint while the Connections tool places a screw',
     (t) async {
       await t.binding.setSurfaceSize(const Size(1300, 840));
       addTearDown(() => t.binding.setSurfaceSize(null));
@@ -674,7 +674,19 @@ void main() {
       await t.pumpWidget(NeprostoApp(editor: e));
       await t.pumpAndSettle();
       final toggle = find.byKey(const ValueKey('show-connections'));
+      final highlight = find.byKey(const ValueKey('connection-highlight'));
+      final camera = e.camera;
       await t.tap(toggle);
+      await t.pumpAndSettle();
+      expect(highlight, findsOneWidget);
+      expect(e.tool, Tool.select);
+      expect(e.selection, {11, 5});
+      expect(e.camera, same(camera));
+      expect(find.byKey(const ValueKey('connection-mode')), findsNothing);
+
+      await t.tap(find.widgetWithText(DeskButton, 'Соединения'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Разместить на схеме'));
       await t.pumpAndSettle();
       final c = e.selectedContact!;
       final screw = e.connectionFittings[ConnectionClick.plain]!;
@@ -711,10 +723,19 @@ void main() {
         find.byKey(const ValueKey('selected-fitting-label')),
         findsOneWidget,
       );
-      await t.tap(toggle);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pumpAndSettle();
       expect(e.tool, Tool.select);
       expect(find.byKey(const ValueKey('connection-inspector')), findsNothing);
+      e.select(1);
+      e.setTool(Tool.move);
+      await t.pumpAndSettle();
+      expect(highlight, findsOneWidget);
+      await t.tap(toggle);
+      await t.pumpAndSettle();
+      expect(highlight, findsNothing);
+      expect(e.selection, {1});
+      expect(e.tool, Tool.move);
     },
   );
 

@@ -29,6 +29,7 @@ class ProjectFile {
   final String path;
   final String? bookmark;
   final double? modified;
+  bool get needsImportSnapshot => _mac && _isPro100(path) && bookmark == null;
 
   Map<String, Object?> toJson() => {
     'path': path,
@@ -45,16 +46,12 @@ class ProjectFile {
 
 Future<({Project project, ProjectFile? file, int omitted})?> openProject({
   Future<Project?> Function(Project)? confirmPro100Bands,
-  Future<Uint8List?> Function(String)? preparePro100,
 }) async {
   final input = await openFile(
     acceptedTypeGroups: [
       projectType,
       bazisType,
-      const XTypeGroup(
-        label: 'PRO100',
-        extensions: ['sto', 'meb', 'pro100parts'],
-      ),
+      const XTypeGroup(label: 'PRO100', extensions: ['sto', 'meb']),
       XTypeGroup(label: editorStrings.brusDrafts, extensions: ['brus']),
     ],
     confirmButtonText: editorStrings.open,
@@ -64,18 +61,9 @@ Future<({Project project, ProjectFile? file, int omitted})?> openProject({
     return readProjectFile(
       ProjectFile(input.path),
       confirmPro100Bands: confirmPro100Bands,
-      preparePro100: preparePro100,
     );
   }
-  var bytes = await input.readAsBytes();
-  if (_isPro100(input.name) &&
-      isCommercialPro100(bytes) &&
-      preparePro100 != null) {
-    final prepared = await preparePro100(input.name);
-    if (prepared == null) return null;
-    bytes = prepared;
-  }
-  final result = _decodeFile(input.name, bytes);
+  final result = _decodeFile(input.name, await input.readAsBytes());
   final project = _isPro100(input.name) && confirmPro100Bands != null
       ? await confirmPro100Bands(result.project)
       : result.project;
@@ -84,27 +72,31 @@ Future<({Project project, ProjectFile? file, int omitted})?> openProject({
 }
 
 bool _isPro100(String name) =>
-    RegExp(r'\.(sto|meb|pro100parts)$', caseSensitive: false).hasMatch(name);
+    RegExp(r'\.(sto|meb)$', caseSensitive: false).hasMatch(name);
+
+class Pro100ImportFailure implements Exception {
+  const Pro100ImportFailure(this.filename, this.message);
+  final String filename, message;
+}
 
 Future<({Project project, ProjectFile file, int omitted})?> readProjectFile(
   ProjectFile file, {
   Future<Project?> Function(Project)? confirmPro100Bands,
-  Future<Uint8List?> Function(String)? preparePro100,
 }) async {
   late Uint8List bytes;
   if (_mac) {
-    final data = (await _files.invokeMapMethod('read', file.toJson()))!;
-    bytes = data['bytes'] as Uint8List;
-    file = ProjectFile.fromJson(data);
+    try {
+      final data = (await _files.invokeMapMethod('read', file.toJson()))!;
+      bytes = data['bytes'] as Uint8List;
+      file = ProjectFile.fromJson(data);
+    } on PlatformException {
+      if (!_isPro100(file.path) || file.bookmark != null) rethrow;
+      // A selected import may be readable even when AppKit cannot create
+      // a persistent bookmark (for example, in a locally signed build).
+      bytes = await XFile(file.path).readAsBytes();
+    }
   } else {
     bytes = await XFile(file.path).readAsBytes();
-  }
-  if (_isPro100(file.path) &&
-      isCommercialPro100(bytes) &&
-      preparePro100 != null) {
-    final prepared = await preparePro100(file.path);
-    if (prepared == null) return null;
-    bytes = prepared;
   }
   final result = _decodeFile(file.path, bytes);
   final project = _isPro100(file.path) && confirmPro100Bands != null
@@ -183,10 +175,19 @@ Future<bool> savePartsWorkbook(
 ({Project project, int omitted}) _decodeFile(String name, Uint8List bytes) {
   if (_isPro100(name)) {
     final base = Uri.file(name, windows: name.contains('\\')).pathSegments.last;
-    return decodePro100(
-      bytes,
-      filename: base.substring(0, base.lastIndexOf('.')),
-    );
+    try {
+      return decodePro100(
+        bytes,
+        filename: base.substring(0, base.lastIndexOf('.')),
+      );
+    } on FormatException catch (error) {
+      throw Pro100ImportFailure(
+        base,
+        error.message == editorStrings.bazisNoPanels
+            ? error.message
+            : editorStrings.pro100Unsupported,
+      );
+    }
   }
   if (name.toLowerCase().endsWith('.b3d')) {
     final stem = Uri.file(name, windows: name.contains('\\')).pathSegments.last;
@@ -274,17 +275,4 @@ Future<bool> savePro100(Project project, {required bool library}) async {
     mimeType: 'application/octet-stream',
   ).saveTo(location?.path ?? name);
   return true;
-}
-
-Future<void> savePro100Helper() async {
-  const stem = 'Copy-Pro100Parts';
-  const type = XTypeGroup(label: 'Windows PowerShell', extensions: ['ps1']);
-  final location = kIsWeb ? null : await _choose(stem, type);
-  if (!kIsWeb && location == null) return;
-  final asset = await rootBundle.load('tool/$stem.ps1');
-  await XFile.fromData(
-    Uint8List.sublistView(asset),
-    name: '$stem.ps1',
-    mimeType: 'application/octet-stream',
-  ).saveTo(location?.path ?? '$stem.ps1');
 }

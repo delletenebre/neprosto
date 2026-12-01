@@ -223,7 +223,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get savedFitting => 'Fitting';
 
   @override
-  String get highlightConnections => 'Enter or leave the Connections tool';
+  String get highlightConnections => 'Show or hide connections';
 
   @override
   String get customConnectionSize => 'Custom size…';
@@ -2353,6 +2353,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get benchBack => 'Backrest slat';
 
   @override
+  String get baluster => 'Baluster';
+
+  @override
   String get landingRail => 'Handrail';
 
   @override
@@ -2381,9 +2384,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get templatePorch => 'Entry porch with landing and rail';
-
-  @override
-  String get templateChaise => 'Slatted chaise longue';
 
   @override
   String get templatePottingBench => 'Potting bench with tray recess';
@@ -2592,9 +2592,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get templateWindowBox => 'Window flower box';
 
   @override
-  String get templateBirdhouse => 'A-frame bird shelter';
-
-  @override
   String get templateCandleShelf => 'Candle shelf with triangular trim';
 
   @override
@@ -2749,7 +2746,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assembleHoodCabinet =>
-      'Apply 1 mm banding to exposed cabinet and shelf edges and 2 mm banding around each door. Join the carcass, chase sides, shelves and mounting rails with 7 × 50 mm confirmat screws. Align the shelf fronts with the front edges of the chase sides. Screw on the back panel and removable chase cover using the marked holes. Hang the doors on cup hinges. The duct passes through two aligned openings. Check their size and position, the fixing points and the installation height against the hood template. Secure the cabinet through its mounting rails.';
+      'Apply 1 mm banding to exposed cabinet and shelf edges and 2 mm banding around each door. Insert 8 × 30 mm dowels into the blind holes in the carcass, chase sides, shelves and mounting rails. Align the parts and tighten the joints with 7 × 50 mm confirmat screws. Align the shelf fronts with the front edges of the chase sides. Screw on the back panel and removable chase cover using the marked holes. Hang the doors on cup hinges. The duct passes through two aligned openings. Check their size and position, the fixing points and the installation height against the hood template. Secure the cabinet through its mounting rails.';
 
   @override
   String get assembleSinkBase =>
@@ -2825,7 +2822,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assembleSawhorse =>
-      'Cut the splayed legs to the modelled end angles for full contact with the floor and cap. Bolt the aprons to the legs and fasten the lower ties.';
+      'Cut the leg ends to the modelled angles and bolt the side rails to the legs. Fasten the cross rails to the insides of the leg pairs and screw the tool shelf onto them. Leave both ends of the top clear for clamps.';
 
   @override
   String get assembleMachineStand =>
@@ -2844,10 +2841,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Build the two A-frames first. Through-bolt the splayed legs to the crosspieces with washers. Screw the tabletop and seat boards down onto the supports, then fit the longitudinal tie.';
 
   @override
-  String get assembleChaise =>
-      'Build the two side frames. Bolt the fixed backrest at its designed angle against the cut supports. Screw the seat and back slats to both sides, leaving drainage gaps.';
-
-  @override
   String get assemblePottingBench =>
       'Screw the rails to the posts using exterior fasteners. Fix the worktop boards to the crosspieces, keeping the insert opening clear. The tall rear posts carry the upper shelf.';
 
@@ -2860,15 +2853,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Fasten the pickets to the two rails. Cut the diagonal brace to bear at both ends, from the upper latch corner down to the lower hinge. Fix the hinges into the rails.';
 
   @override
-  String get assembleBirdhouse =>
-      'Bring the mitred roof edges together at the ridge. Drill pilot holes and fasten the end panels and base to the roof boards. Make one end removable for cleaning.';
-
-  @override
   String get assemblePorch =>
-      'Assemble the step and landing frames and screw the decking to the crosspieces. Bolt the guard posts to the frame. Cut the handrail to the slope and fix it to the posts. Select anchorage for the installation site.';
+      'Stack the three frames in steps with their joists aligned. Fasten the decking with even gaps. Bolt the posts to both sides of the base. Fit the bottom rails, balusters and handrails between the posts.';
 
   @override
-  String get exportBazisModel => 'Export to BAZIS Furniture Maker…';
+  String get exportMenu => 'Export';
+
+  @override
+  String get exportBazisModel => 'BAZIS Furniture Maker (.b3d)…';
 
   @override
   String get bazisModel => 'BAZIS Furniture Maker model';
@@ -2902,26 +2894,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bazisNoTags => 'The file contains none of the selected tags.';
 
   @override
-  String get exportPro100 => 'Export PRO100 project (.sto)…';
+  String get exportPro100 => 'PRO100 project (.sto)…';
 
   @override
-  String get exportPro100Library => 'Export PRO100 furniture (.meb)…';
+  String get exportPro100Library => 'PRO100 furniture (.meb)…';
 
   @override
-  String get pro100Commercial =>
-      'Open the source file in PRO100 on Windows and run Copy-Pro100Parts.ps1. Copy the desired parts in PRO100 and save the selection using the helper. Open that copy here.';
+  String get pro100Unsupported =>
+      'NeProSto could not read the model data in this PRO100 file.';
 
   @override
   String get pro100Saved => 'PRO100 file saved';
-
-  @override
-  String get pro100CopySelection =>
-      'Open the selected file in PRO100, select the parts and press Ctrl+C. Press Ctrl+A first to include all parts.';
-
-  @override
-  String get pro100CopyAgain =>
-      'No new selection was found. In the source model, choose Edit → Copy again.';
-
-  @override
-  String get pro100SaveHelper => 'Save Windows helper…';
 }

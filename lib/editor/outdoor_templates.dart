@@ -5,7 +5,6 @@ extension _Timber on _Parts {
   double get plank => measure(140, 5.5);
   double get skin => measure(20, .75);
   double get stud => measure(40, 1.5);
-  double get heavy => measure(90, 3.5);
 
   void post(double x, double y, double z, double height, double section) =>
       add(editorStrings.uprightPost, x, y, z, height, section, section, 2, 0);
@@ -119,8 +118,15 @@ extension _Timber on _Parts {
         endPlane: Vector3(0, 1, slope),
       );
     }
-    flat(s.shelfPart, shelfEnd, (d - topWidth) / 2, shelfBase,
-        w - 2 * shelfEnd, topWidth, skin);
+    flat(
+      s.shelfPart,
+      shelfEnd,
+      (d - topWidth) / 2,
+      shelfBase,
+      w - 2 * shelfEnd,
+      topWidth,
+      skin,
+    );
   }
 
   // The two adjacent inside wall faces meet the two outside post faces.
@@ -182,118 +188,97 @@ extension _Timber on _Parts {
   }
 
   void porch() {
-    final s = editorStrings, rise = measure(160, 6.25), treadWidth = w - heavy;
-    final pitch = (d - plank) / 10;
+    final s = editorStrings, rise = measure(160, 6.25);
+    final newel = measure(70, 2.75), clearWidth = w - 2 * newel;
+    final pitch = (d - plank) / 10, landing = 4 * pitch;
+    const painted = (texture: PartTexture.wood, rgb: 0x83938a);
     for (var tier = 0; tier < 3; tier++) {
-      final top = (tier + 1) * rise,
-          start = 2 * tier * pitch,
-          count = tier == 2 ? 7 : 2;
-      final run = (count - 1) * pitch + plank;
-      front(s.frontPanel, 0, start, tier * rise, treadWidth, skin, rise - stud);
+      final start = 2 * tier * pitch, top = (tier + 1) * rise;
+      final base = tier == 0 ? 0.0 : tier * rise - stud;
+      final frameHeight = top - stud - base;
+
+      // Each frame rests on the one below, with the four joists aligned.
+      finish = painted;
+      for (final y in [start, d - skin]) {
+        front(s.frontPanel, newel, y, base, clearWidth, skin, frameHeight);
+      }
+      for (var j = 0; j < 4; j++) {
+        cross(
+          s.frameRail,
+          newel + (clearWidth - stud) * j / 3,
+          start + skin,
+          base,
+          d - start - 2 * skin,
+          frameHeight,
+          stud,
+        );
+      }
+
+      finish = template.material.finish;
+      final count = tier == 2 ? 7 : 2;
       for (var i = 0; i < count; i++) {
         flat(
           tier == 2 ? s.deckBoard : s.tread,
-          0,
+          newel,
           start + i * pitch,
           top - stud,
-          treadWidth,
+          clearWidth,
           plank,
           stud,
         );
       }
-      for (var i = 0; i < 4; i++) {
-        final x = i * (treadWidth - stud) / 3;
-        cross(
-          s.frameRail,
-          x,
-          start + skin,
-          top - stud - board,
-          run - skin,
-          board,
-          stud,
-        );
-        for (final y in [start + skin, start + run - stud]) {
-          post(x, y, 0, top - stud - board, stud);
-        }
+    }
+
+    final lowPost = h - 2 * rise, picket = measure(28, 1.125);
+    final railHeight = h - 3 * rise, bottomGap = measure(60, 2.5);
+    for (final x in [0.0, w - newel]) {
+      finish = painted;
+      for (final y in [0.0, landing, d - newel]) {
+        post(x, y, 0, y == 0 ? lowPost : h, newel);
       }
-      for (final y in [start + skin, start + run - stud]) {
-        for (var i = 0; i < 3; i++) {
-          final bay = (treadWidth - stud) / 3;
-          front(
-            s.frameRail,
-            i * bay + stud,
-            y,
-            top - stud - board,
-            bay - stud,
+      final cx = x + newel / 2;
+      for (final onSteps in [true, false]) {
+        final start = onSteps ? newel : landing + newel;
+        final end = onSteps ? landing : d - newel;
+        final span = end - start;
+        final slope = onSteps ? 2 * rise / span : 0.0;
+        final normal = Vector3(0, -slope, 1).normalized();
+        double railTop(double y) =>
+            (onSteps ? lowPost : h) + slope * (y - start);
+        // A plumb end cut increases the rail's vertical depth on the stairs.
+        final depth = stud / normal.z;
+        final belowHandrail = railHeight - bottomGap - depth;
+        for (final handrail in [true, false]) {
+          finish = handrail ? template.material.finish : painted;
+          final offset = depth / 2 + (handrail ? 0.0 : belowHandrail);
+          member(
+            handrail ? s.landingRail : s.frameRail,
+            Vector3(cx, start, railTop(start) - offset),
+            Vector3(cx, end, railTop(end) - offset),
+            normal,
+            handrail ? newel : stud,
             stud,
-            board,
+            startPlane: axis(1),
+            endPlane: axis(1),
+          );
+        }
+        final gaps = ((span + picket) / (measure(90, 3.5) + picket)).ceil();
+        final gap = (span - (gaps - 1) * picket) / gaps;
+        for (var i = 1; i < gaps; i++) {
+          final y = start + i * (picket + gap) - picket / 2;
+          final top = railTop(y);
+          member(
+            s.baluster,
+            Vector3(cx, y, top - belowHandrail),
+            Vector3(cx, y, top - depth),
+            axis(0),
+            picket,
+            picket,
+            startPlane: normal,
+            endPlane: normal,
           );
         }
       }
-    }
-    final landing = 4 * pitch, deck = 3 * rise;
-    final bay = (treadWidth - stud) / 3;
-    for (final x in [bay + stud, 2 * bay + stud]) {
-      cross(s.frameRail, x, skin, 0, d - skin, skin, stud);
-    }
-    final slope = 2 * rise / landing, gain = math.sqrt(1 + slope * slope);
-    final railNormal = Vector3(0, -slope / gain, 1 / gain);
-    final cx = treadWidth + heavy / 2,
-        railStart = h - 2 * rise,
-        drop = skin * gain / 2;
-    member(
-      s.landingRail,
-      Vector3(cx, 0, railStart - drop),
-      Vector3(cx, landing, h - drop),
-      railNormal,
-      heavy,
-      skin,
-      startPlane: axis(1),
-      endPlane: axis(1),
-    );
-    member(
-      s.uprightPost,
-      Vector3(cx, heavy / 2, 0),
-      Vector3(cx, heavy / 2, railStart + slope * heavy / 2 - 2 * drop),
-      axis(0),
-      heavy,
-      heavy,
-      startPlane: axis(2),
-      endPlane: railNormal,
-    );
-    for (final y in [landing, d - heavy]) {
-      post(treadWidth, y, 0, h - skin, heavy);
-    }
-    add(
-      s.landingRail,
-      treadWidth,
-      landing,
-      h - skin,
-      d - landing,
-      heavy,
-      skin,
-      1,
-      0,
-    );
-    final inside = d - landing - 2 * heavy, bottom = deck + measure(60, 2.5);
-    cross(
-      s.frameRail,
-      treadWidth + (heavy - stud) / 2,
-      landing + heavy,
-      bottom,
-      inside,
-      stud,
-      stud,
-    );
-    final bays = (inside / measure(115, 4.5)).ceil();
-    for (var i = 1; i < bays; i++) {
-      post(
-        treadWidth + (heavy - stud) / 2,
-        landing + heavy + i * inside / bays - stud / 2,
-        bottom + stud,
-        h - skin - bottom - stud,
-        stud,
-      );
     }
   }
 }

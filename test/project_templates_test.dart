@@ -103,6 +103,9 @@ void main() {
         Beam named(String name) =>
             project.beams.singleWhere((b) => b.name == name);
         final cap = named(strings.topPanel);
+        final shelf = named(strings.shelfPart);
+        final capBounds = Bounds3.points(cap.corners);
+        final shelfBounds = Bounds3.points(shelf.corners);
         const tolerance = 1e-7;
         final inside = inInclusiveRange(-tolerance, 1 + tolerance);
         for (var i = 0; i < 4; i++) {
@@ -119,7 +122,7 @@ void main() {
             expect(contact.y, inside);
           }
           // A rectangular patch of each leg's outer face meets its apron.
-          for (final height in [.87, .96]) {
+          for (final height in [.92, .96]) {
             for (final width in [.1, .9]) {
               final p = apron.localAt(leg.pointAt(Vector3(height, width, 1)));
               expect(p.z, closeTo(0, tolerance));
@@ -128,7 +131,7 @@ void main() {
             }
           }
           final joint = leg.localAt(
-            tie.pointAt(Vector3(i.isEven ? .05 : .95, .5, i < 2 ? 1 : 0)),
+            tie.pointAt(Vector3(i.isEven ? .05 : .95, .5, i < 2 ? 0 : 1)),
           );
           expect(joint.x, inside);
           expect(joint.z, inside);
@@ -136,6 +139,54 @@ void main() {
             math.min(joint.y.abs(), (1 - joint.y).abs()),
             lessThan(tolerance),
           );
+        }
+        final overhang = unit == LengthUnit.inch ? 4 * unit.factor : 100;
+        for (final i in [1, 2]) {
+          final apron = Bounds3.points(named(strings.sideRail(i)).corners);
+          expect(apron.low.x - capBounds.low.x, closeTo(overhang, tolerance));
+          expect(capBounds.high.x - apron.high.x, closeTo(overhang, tolerance));
+          final tie = named(strings.crossRail(i));
+          final tieBounds = Bounds3.points(tie.corners), top = tieBounds.high.z;
+          final x = tieBounds.center.x;
+          expect(x, inInclusiveRange(shelfBounds.low.x, shelfBounds.high.x));
+          expect(shelfBounds.low.z, closeTo(top, tolerance));
+          for (final y in [shelfBounds.low.y, shelfBounds.high.y]) {
+            final local = tie.localAt(Vector3(x, y, top));
+            expect(local.x, inside);
+          }
+        }
+      },
+    );
+
+    test(
+      'Porch has level treads and rails along both sides in ${unit.name}',
+      () {
+        final project = FurnitureTemplate.porch.build(unit);
+        final rise = unit == LengthUnit.inch ? 6.25 * unit.factor : 160.0;
+        final width = project.partBounds!.high.x;
+        final levels =
+            project.beams
+                .where(
+                  (b) =>
+                      b.name == editorStrings.tread ||
+                      b.name == editorStrings.deckBoard,
+                )
+                .map((b) => Bounds3.points(b.corners).high.z / rise)
+                .toList()
+              ..sort();
+        expect(levels, hasLength(11));
+        for (final (i, level) in levels.indexed) {
+          expect(level, closeTo(i < 4 ? i ~/ 2 + 1 : 3, 1e-7));
+        }
+        for (final left in [true, false]) {
+          final rails = project.beams.where(
+            (b) =>
+                b.name == editorStrings.landingRail &&
+                (b.origin.x < width / 2) == left,
+          );
+          expect(rails, hasLength(2));
+          expect(rails.where((rail) => rail.bevelled), hasLength(1));
+          expect(rails.where((rail) => !rail.bevelled), hasLength(1));
         }
       },
     );

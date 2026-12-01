@@ -1,7 +1,7 @@
 name: neprosto
 description: Редактор для проектирования мебели и деревянных конструкций.
 publish_to: none
-version: 26.12.01+1
+version: 26.12.01+3
 environment:
   sdk: ^3.14.0
 dependencies:
@@ -34,7 +34,6 @@ flutter:
     - assets/mark.svg
     - assets/print/LICENSE-Roboto.txt
     - assets/print/LICENSE-GOST.txt
-    - tool/Copy-Pro100Parts.ps1
   fonts:
     - family: GOST Drawing
       fonts:

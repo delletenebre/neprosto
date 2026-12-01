@@ -220,7 +220,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get savedFitting => 'Крепёж';
 
   @override
-  String get highlightConnections => 'Войти или выйти из режима «Соединения»';
+  String get highlightConnections => 'Показать или скрыть соединения';
 
   @override
   String get customConnectionSize => 'Свой размер…';
@@ -2352,6 +2352,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get benchBack => 'Планка спинки';
 
   @override
+  String get baluster => 'Балясина';
+
+  @override
   String get landingRail => 'Поручень';
 
   @override
@@ -2380,9 +2383,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get templatePorch => 'Входное крыльцо с площадкой и перилами';
-
-  @override
-  String get templateChaise => 'Реечный шезлонг';
 
   @override
   String get templatePottingBench => 'Посадочный стол с нишей для лотка';
@@ -2591,9 +2591,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get templateWindowBox => 'Оконный ящик для цветов';
 
   @override
-  String get templateBirdhouse => 'Треугольный домик для птиц';
-
-  @override
   String get templateCandleShelf => 'Полка-подсвечник с треугольниками';
 
   @override
@@ -2750,7 +2747,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get assembleHoodCabinet =>
-      'Облицуйте открытые торцы корпуса и полок кромкой 1 мм, дверцы по периметру — кромкой 2 мм. Стяните корпус, щёки короба, полки и монтажные планки конфирматами 7 × 50 мм. Совместите передние кромки полок с передними торцами щёк. Прикрутите заднюю стенку и съёмную крышку короба по присадке. Навесьте дверцы на чашечные петли. Труба проходит через два соосных отверстия. Сверьте их диаметр и положение, точки крепления и высоту установки с шаблоном вытяжки. Закрепите шкаф через монтажные планки.';
+      'Облицуйте открытые торцы корпуса и полок кромкой 1 мм, дверцы по периметру — кромкой 2 мм. Вставьте шканты Ø8 × 30 мм в глухие отверстия корпуса, щёк короба, полок и монтажных планок. Совместите детали и стяните их конфирматами 7 × 50 мм. Совместите передние кромки полок с передними торцами щёк. Прикрутите заднюю стенку и съёмную крышку короба по присадке. Навесьте дверцы на чашечные петли. Труба проходит через два соосных отверстия. Сверьте их диаметр и положение, точки крепления и высоту установки с шаблоном вытяжки. Закрепите шкаф через монтажные планки.';
 
   @override
   String get assembleSinkBase =>
@@ -2826,7 +2823,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get assembleSawhorse =>
-      'Запилите торцы наклонных ножек по модели, чтобы они опирались на пол и под верхнюю доску всей плоскостью. Стяните боковые фартуки с ножками болтами и закрепите нижние распорки.';
+      'Запилите торцы ножек по модели и стяните их с боковыми царгами болтами. Поперечины закрепите с внутренней стороны ножек. Прикрутите к ним полку для инструмента. Оставьте оба свеса верхней доски свободными для струбцин.';
 
   @override
   String get assembleMachineStand =>
@@ -2845,10 +2842,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Сначала соберите две А-образные опоры. Скошенные ножки соедините с поперечинами сквозными болтами и шайбами. Положите доски стола и сидений на опоры, закрепите их сверху, затем установите продольную стяжку.';
 
   @override
-  String get assembleChaise =>
-      'Соберите боковые рамы. Спинку закрепите в заданном наклоне на болтах, выдерживая запилы опор. Прикрутите рейки сиденья и спинки к обеим боковинам, оставив зазоры для стока воды.';
-
-  @override
   String get assemblePottingBench =>
       'Соберите каркас из стоек и царг на уличных шурупах. Настил столешницы закрепите на поперечинах, оставив проём для съёмного лотка. Задние стойки несут отдельную верхнюю полку.';
 
@@ -2861,15 +2854,14 @@ class AppLocalizationsRu extends AppLocalizations {
       'Прикрутите штакетины к двум поперечинам. Запилите подкос так, чтобы он упирался торцами в обе перекладины и передавал нагрузку от верхнего свободного угла к нижней петле. Петли крепите в поперечины.';
 
   @override
-  String get assembleBirdhouse =>
-      'Сведите запиленные кромки скатов в коньке. Торцевые панели и дно прикрутите к скатам через предварительно просверленные отверстия. Один торец закрепите съёмно для очистки.';
-
-  @override
   String get assemblePorch =>
-      'Соберите рамы ступеней и площадки, закрепите настил к поперечинам. Стойки ограждения стяните с рамой болтами. Поручень подрежьте под уклон и закрепите на стойках. Крепление к основанию выбирают по месту установки.';
+      'Соберите три рамы уступами и совместите продольные опоры по вертикали. Закрепите настил с одинаковыми зазорами. Стойки притяните болтами к бокам основания. Между стойками установите нижние рейки, балясины и поручни.';
 
   @override
-  String get exportBazisModel => 'Экспорт в БАЗИС-Мебельщик…';
+  String get exportMenu => 'Экспорт';
+
+  @override
+  String get exportBazisModel => 'БАЗИС-Мебельщик (.b3d)…';
 
   @override
   String get bazisModel => 'Модель БАЗИС-Мебельщик';
@@ -2903,26 +2895,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get bazisNoTags => 'В файле нет указанных меток.';
 
   @override
-  String get exportPro100 => 'Экспорт проекта PRO100 (.sto)…';
+  String get exportPro100 => 'Проект PRO100 (.sto)…';
 
   @override
-  String get exportPro100Library => 'Экспорт мебели PRO100 (.meb)…';
+  String get exportPro100Library => 'Мебель PRO100 (.meb)…';
 
   @override
-  String get pro100Commercial =>
-      'Откройте исходный файл в PRO100 на Windows и запустите Copy-Pro100Parts.ps1. Скопируйте нужные детали в PRO100 и сохраните копию через помощник. Эту копию можно открыть здесь.';
+  String get pro100Unsupported =>
+      'NeProSto не удалось прочитать данные модели PRO100.';
 
   @override
   String get pro100Saved => 'Файл PRO100 сохранён';
-
-  @override
-  String get pro100CopySelection =>
-      'В PRO100 откройте выбранный файл, выделите нужные детали и нажмите Ctrl+C. Чтобы взять все детали, сначала нажмите Ctrl+A.';
-
-  @override
-  String get pro100CopyAgain =>
-      'Свежего выделения нет. В окне исходной модели снова выберите «Правка → Копировать».';
-
-  @override
-  String get pro100SaveHelper => 'Сохранить помощник для Windows…';
 }

@@ -99,24 +99,30 @@
                                     <action selector="workspaceCommand:" target="Voe-Tx-rLC" id="np-act-saveAs"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Export to BAZIS Furniture Maker…" identifier="np.exportBazis" id="np-mi-exportBazis">
-                                <connections>
-                                    <action selector="workspaceCommand:" target="Voe-Tx-rLC" id="np-act-exportBazis"/>
-                                </connections>
+                            <menuItem title="Export" identifier="np.export" id="np-mi-export">
+                                <menu key="submenu" title="Export" id="np-export-menu">
+                                    <items>
+                                        <menuItem title="BAZIS Furniture Maker (.b3d)…" identifier="np.exportBazis" id="np-mi-exportBazis">
+                                            <connections>
+                                                <action selector="workspaceCommand:" target="Voe-Tx-rLC" id="np-act-exportBazis"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="PRO100 project (.sto)…" identifier="np.exportPro100" id="np-mi-exportPro100">
+                                            <connections>
+                                                <action selector="workspaceCommand:" target="Voe-Tx-rLC" id="np-act-exportPro100"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="PRO100 furniture (.meb)…" identifier="np.exportPro100Library" id="np-mi-exportPro100Library">
+                                            <connections>
+                                                <action selector="workspaceCommand:" target="Voe-Tx-rLC" id="np-act-exportPro100Library"/>
+                                            </connections>
+                                        </menuItem>
+                                    </items>
+                                </menu>
                             </menuItem>
                             <menuItem title="Remove B3D tags…" identifier="np.cleanBazis" id="np-mi-cleanBazis">
                                 <connections>
                                     <action selector="workspaceCommand:" target="Voe-Tx-rLC" id="np-act-cleanBazis"/>
-                                </connections>
-                            </menuItem>
-                            <menuItem title="Export PRO100 project (.sto)…" identifier="np.exportPro100" id="np-mi-exportPro100">
-                                <connections>
-                                    <action selector="workspaceCommand:" target="Voe-Tx-rLC" id="np-act-exportPro100"/>
-                                </connections>
-                            </menuItem>
-                            <menuItem title="Export PRO100 furniture (.meb)…" identifier="np.exportPro100Library" id="np-mi-exportPro100Library">
-                                <connections>
-                                    <action selector="workspaceCommand:" target="Voe-Tx-rLC" id="np-act-exportPro100Library"/>
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="np-sep-2"/>
