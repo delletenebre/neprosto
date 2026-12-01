@@ -1,0 +1,6 @@
+services:
+  neprosto-web:
+    image: ghcr.io/delletenebre/neprosto-web:${WEB_VERSION:-stable}
+    restart: unless-stopped
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:?Set WEB_PORT in .env}:80"
