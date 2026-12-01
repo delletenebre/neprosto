@@ -15,7 +15,6 @@ import 'connection_inspection.dart';
 import 'desktop.dart';
 import 'hole_dialog.dart';
 import 'drawing.dart';
-import 'dialog_motion.dart';
 import 'grid_painter.dart';
 import 'model.dart';
 import 'move_snap.dart';
@@ -192,12 +191,19 @@ class DrawingViewportState extends State<DrawingViewport> {
       edge: null,
       cursor: SystemMouseCursors.basic,
     );
-    if (e.tool == Tool.select &&
-        down == null &&
-        HardwareKeyboard.instance.isAltPressed &&
+    if (down == null &&
+        !_freeConnection &&
         hoverPosition != null &&
-        inspectionKey.currentState?.pick(hoverPosition!) != null)
-      return idle;
+        (e.tool == Tool.connection ||
+            e.tool == Tool.select && HardwareKeyboard.instance.isAltPressed) &&
+        inspectionKey.currentState?.pick(hoverPosition!) != null) {
+      return (
+        move: const {},
+        resize: null,
+        edge: null,
+        cursor: SystemMouseCursors.click,
+      );
+    }
     if (e.tool != Tool.select) {
       if (e.tool == Tool.ruler) {
         final pos = hoverPosition;
@@ -587,6 +593,7 @@ class DrawingViewportState extends State<DrawingViewport> {
       final view = _ConnectionPlacement(scene, contact, e, pos);
       final drilling = view.drilling;
       if (drilling != null && drilling.issue == null) {
+        e.connectionRowOrigin = view.point;
         e.commit(
           e.project.edit(e.selection, (part) {
             final layout = drilling.layouts[part.id]!;
@@ -871,8 +878,7 @@ class DrawingViewportState extends State<DrawingViewport> {
         !_freeConnection &&
         (e.tool == Tool.connection ||
             (e.tool == Tool.select &&
-                (e.connectionsHighlighted ||
-                    HardwareKeyboard.instance.isAltPressed)))) {
+                HardwareKeyboard.instance.isAltPressed))) {
       pressedFitting = inspectionKey.currentState?.pick(ev.localPosition);
       if (pressedFitting != null) return;
     }
@@ -1005,6 +1011,7 @@ class DrawingViewportState extends State<DrawingViewport> {
   }
 
   Vector3 pivotAt(Offset position) {
+    if (e.selectedFitting case final fitting?) return fitting.position;
     if (e.placingConnections) return e.selectedContact!.center;
     final face = scene.hit(position);
     if (face != null) {
@@ -1184,7 +1191,7 @@ class DrawingViewportState extends State<DrawingViewport> {
             e.camera.fit(e.framedProject, size);
           } else {
             e.camera.fitPoints(contact.overlap, size);
-            e.camera.target = contact.center.clone();
+            e.camera.target = (e.selectedFitting?.position ?? contact.center).clone();
             e.camera.pan = Offset.zero;
           }
           e.fitRequested = false;
@@ -1235,15 +1242,18 @@ class DrawingViewportState extends State<DrawingViewport> {
         final anchor = partToPlace != null && hoverPosition != null
             ? pick(hoverPosition!)
             : null;
+        final feedback = selectionFeedback();
         final connection = contact != null
             ? _ConnectionPlacement(
                 scene,
                 contact,
                 e,
-                dragged && down != null ? null : hoverPosition,
+                dragged && down != null ||
+                        feedback.cursor == SystemMouseCursors.click
+                    ? null
+                    : hoverPosition,
               )
             : null;
-        final feedback = selectionFeedback();
         final drawing = MouseRegion(
           cursor: feedback.cursor,
           onEnter: (ev) {
@@ -1358,7 +1368,7 @@ class DrawingViewportState extends State<DrawingViewport> {
                         hiddenOutlines: contact == null && e.showHiddenOutlines
                             ? e.project.beams.where((b) => b.hidden)
                             : const [],
-                        selection: e.selection,
+                        selection: contact == null ? e.selection : const {},
                         selectedDimension: e.selectedDimension,
                         referenceId: e.firstShelf,
                         alignmentSupport: e.alignmentSupport,
@@ -1390,7 +1400,9 @@ class DrawingViewportState extends State<DrawingViewport> {
                             (e.tool != Tool.rotate ||
                                     e.highlightedSize != null) &&
                                 moveGuides.isEmpty,
-                        overlaps: e.tool == Tool.rotate || e.tool == Tool.align
+                        overlaps: contact != null
+                            ? const {}
+                            : e.tool == Tool.rotate || e.tool == Tool.align
                             ? scene.project.overlaps
                             : e.overlaps,
                         moveHighlight: feedback.move,
@@ -1429,7 +1441,7 @@ class DrawingViewportState extends State<DrawingViewport> {
               key: inspectionKey,
               selected: e.selectedFitting,
               scene: scene,
-              showAll: e.connectionsHighlighted || e.tool == Tool.connection,
+              showAll: e.connectionsHighlighted,
               project: e.project,
               child: drawing,
             ),
@@ -1446,9 +1458,9 @@ class DrawingViewportState extends State<DrawingViewport> {
                 children: [
                   IgnorePointer(child: widget.axes),
                   if (e.selectedFitting case final fitting?)
-                    _SelectedConnectionActions(e, fitting)
+                    _SelectedConnectionActions(e, fitting, connection)
                   else if (connection != null)
-                    IgnorePointer(child: _ConnectionReadout(connection)),
+                    _ConnectionReadout(connection),
                 ],
               ),
             ),

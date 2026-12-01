@@ -139,15 +139,19 @@ class _FittingMesh {
     }
   }
 
-  static const _timber = Color(0xffc79557),
-      _zinc = Color(0xffbdc4c7),
-      _steel = Color(0xff929ca2);
+  static const _timber = Color(0xffbc884c),
+      _zinc = Color(0xffa8b2b6),
+      _steel = Color(0xff859198);
   final InstalledConnection fitting;
   final Scene scene;
   final triangles = <_Triangle>[];
   Rect? bounds;
   late final vertices = _vertices();
   static final _light = Vector3(-.35, -.52, .78).normalized();
+  late final _eye = scene.camera.eye;
+  late final _right = scene.camera.right;
+  late final _up = scene.camera.up;
+  late final _center = scene.size.center(Offset.zero) + scene.camera.pan;
 
   void screwBody(
     Vector3 head,
@@ -160,7 +164,9 @@ class _FittingMesh {
     if (length <= 0) return;
     final r = radius, headR = r * (confirmat ? 1.42 : 1.72);
     final neck = math.min(length * .13, r * .9);
-    final threadStart = smooth.clamp(neck, math.max(neck, length * .70)).toDouble();
+    final threadStart = smooth
+        .clamp(neck, math.max(neck, length * .70))
+        .toDouble();
     final tip = math.min(r * 1.5, length * .12);
     final rings = <_Ring>[
       (at: 0, radius: headR * .94),
@@ -168,10 +174,10 @@ class _FittingMesh {
       (at: neck, radius: r * .88),
       (at: threadStart, radius: r * .88),
     ];
-    final count = ((length - threadStart - tip) / (r * .82)).round().clamp(
-      1,
-      40,
-    );
+    final pixels = scene.camera.scale * scene.camera.projectionFactor(head);
+    final count = ((length - threadStart - tip) / math.max(r * .82, 2 / pixels))
+        .round()
+        .clamp(1, 40);
     final pitch = (length - threadStart - tip) / count;
     for (var i = 0; i < count; i++) {
       final t = threadStart + i * pitch;
@@ -209,22 +215,35 @@ class _FittingMesh {
     if (dir.length2 < .99 || profile.length < 2) return;
     final u = dir.cross(dir.z.abs() < .85 ? axis(2) : axis(1)).normalized(),
         v = dir.cross(u).normalized();
-    final n = fluted ? 32 : 20;
+    final projectedRadius =
+        profile.first.radius *
+        scene.camera.scale *
+        scene.camera.projectionFactor(origin);
+    final n = projectedRadius < 3 ? (fluted ? 16 : 10) : (fluted ? 32 : 24);
     final radial = [
       for (var i = 0; i <= n; i++)
         u * math.cos(i * 2 * math.pi / n) + v * math.sin(i * 2 * math.pi / n),
     ];
     _Vertex vertex(Vector3 p, Vector3 normal, Color base) {
       final sun = normal.dot(_light);
-      final reflected = normal.dot(scene.camera.towardEye(p).normalized());
+      final delta = p - scene.camera.target;
+      final depth = delta.dot(_eye);
+      final reflected = normal.dot(
+        scene.camera.perspective
+            ? (_eye - delta / scene.camera.eyeDistance).normalized()
+            : _eye,
+      );
       final intensity =
-          (.77 + sun * .24 + (fluted ? 0 : .12 * math.pow(reflected.abs(), 8)))
-              .clamp(.4, 1.13);
-      final at = scene.camera.project(p, scene.size);
+          (.74 + sun * .33 + (fluted ? 0 : .14 * math.pow(reflected.abs(), 8)))
+              .clamp(.38, 1.18);
+      final scale =
+          scene.camera.scale *
+          (scene.camera.perspective ? scene.camera.projectionFactor(p) : 1);
+      final at = _center + Offset(delta.dot(_right), -delta.dot(_up)) * scale;
       bounds = bounds?.expandToInclude(at & Size.zero) ?? at & Size.zero;
       return (
         at: at,
-        depth: (p - scene.camera.target).dot(scene.camera.eye),
+        depth: depth,
         color: Color.fromARGB(
           255,
           (base.r * 255 * intensity).round().clamp(0, 255),
@@ -253,12 +272,13 @@ class _FittingMesh {
       final center = origin + dir * profile[index].at;
       if (normal.dot(scene.camera.towardEye(center)) <= 0) return;
       final c = vertex(center, normal, material);
-      for (var i = 0; i < n; i++)
+      for (var i = 0; i < n; i++) {
         triangles.add((
           c,
           vertex(points[index][i], normal, material),
           vertex(points[index][i + 1], normal, material),
         ));
+      }
       if (!drive || index != 0) return;
       final socket = center + normal * .035;
       final r = profile[0].radius;
@@ -281,12 +301,13 @@ class _FittingMesh {
           ]);
       }
       final dark = const Color(0xff3d4447);
-      for (var i = 0; i < ends.length; i++)
+      for (var i = 0; i < ends.length; i++) {
         triangles.add((
           vertex(socket, normal, dark),
           vertex(ends[i], normal, dark),
           vertex(ends[(i + 1) % ends.length], normal, dark),
         ));
+      }
     }
 
     for (var j = 1; j < profile.length; j++) {

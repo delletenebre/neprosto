@@ -302,6 +302,21 @@ void main() {
       }
 
       await tap(open);
+      final sizeColumn = t.getRect(sizeMenu('plain'));
+      for (final click in ConnectionClick.values) {
+        final size = t.getRect(sizeMenu(click.name));
+        expect(size.left, sizeColumn.left);
+        expect(size.right, sizeColumn.right);
+        final button = find.byKey(ValueKey('connection-custom-${click.name}'));
+        expect(t.getRect(button).center.dy, closeTo(size.center.dy, .01));
+        expect(
+          t
+              .widget<MenuChoice<FittingChoice>>(sizeMenu(click.name))
+              .items
+              .map((item) => item.$2),
+          isNot(contains('Свой размер…')),
+        );
+      }
       await custom('plain');
       await enter('Диаметр', '6,3');
       await enter('Длина', '62');
@@ -465,20 +480,22 @@ void main() {
         final canvas = find.byType(ConnectionInspection).last;
         final scene = t.widget<ConnectionInspection>(canvas).scene;
         final origin = t.getTopLeft(canvas);
-        Future<void> pointAt(int index) async {
+        Offset holeAt(int index) {
           final panel = scene.project.byId[1]!;
           final drill = panel.edgeHoles[index].drill(panel.size);
           final p = (drill.entry + drill.stop) * .5;
-          await mouse.moveTo(
-            origin +
-                scene.camera.project(
-                  panel.origin +
-                      panel.along * p.x +
-                      panel.across * p.y +
-                      panel.up * p.z,
-                  scene.size,
-                ),
-          );
+          return origin +
+              scene.camera.project(
+                panel.origin +
+                    panel.along * p.x +
+                    panel.across * p.y +
+                    panel.up * p.z,
+                scene.size,
+              );
+        }
+
+        Future<void> pointAt(int index) async {
+          await mouse.moveTo(holeAt(index));
           await t.pumpAndSettle();
         }
 
@@ -510,10 +527,128 @@ void main() {
         await t.pumpAndSettle();
         expect(highlight, findsNothing);
         expect(editor.connectionsHighlighted, isFalse);
+        if (exploded) {
+          await pointAt(1);
+          await mouse.down(holeAt(1));
+          await mouse.up();
+          await t.pumpAndSettle();
+          expect(find.byType(ConnectionInspection), findsOneWidget);
+          expect(editor.selectedFitting!.kind, EdgeHoleKind.dowel);
+          expect(editor.placingConnections, isTrue);
+        }
         await t.sendKeyUpEvent(LogicalKeyboardKey.altRight);
       }
       await mouse.removePointer();
       expect(editor.project, same(document));
+    },
+  );
+
+  testWidgets(
+    'Open a fitting on the drawing, edit its position and size, add and delete on the same joint',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(1280, 840));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final contact = connectionContacts(cabinet.beams).first;
+      final drilling = contact.bore(
+        ConnectionFitting.screw7x50,
+        contact.center,
+      );
+      final document = cabinet.edit({
+        1,
+        2,
+      }, (p) => withDrillLayout(p, drilling.layouts[p.id]!));
+      final editor = Editor(Project.decode(document.encode()))
+        ..setView(ViewAngle.top);
+      await t.pumpWidget(NeprostoApp(editor: editor));
+      await t.pumpAndSettle();
+      final drawing = find.byKey(const Key('drawing'));
+      Offset at(Vector3 p) =>
+          t.getTopLeft(drawing) + editor.camera.project(p, t.getSize(drawing));
+      final actions = find.byKey(const ValueKey('selected-connection'));
+      Finder action(String title) =>
+          find.descendant(of: actions, matching: find.text(title));
+      Future<void> tap(Finder f) async {
+        await t.tap(f);
+        await t.pumpAndSettle();
+      }
+
+      await t.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await t.tapAt(at(contact.center));
+      await t.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await t.pumpAndSettle();
+      expect(editor.tool, Tool.connection);
+      expect(editor.selection, {1, 2});
+      expect(editor.selectedFitting!.kind, EdgeHoleKind.confirmat);
+      expect(actions, findsOneWidget);
+      final original = editor.project;
+      await tap(action('Изменить'));
+      final position = find.descendant(
+        of: find.byKey(const ValueKey('connection-edit-position')),
+        matching: find.byType(EditableText),
+      );
+      await t.enterText(position, '5000');
+      await t.pumpAndSettle();
+      expect(
+        t
+            .widget<DeskButton>(find.widgetWithText(DeskButton, 'Применить'))
+            .onPressed,
+        isNull,
+      );
+      await tap(find.text('Отмена'));
+      expect(editor.project, same(original));
+      await tap(action('Изменить'));
+      final size = t.widget<MenuChoice<FittingChoice>>(
+        find.byKey(const ValueKey('connection-size-plain')),
+      );
+      size.change(ConnectionFitting.screw5x70);
+      await t.enterText(position, '118');
+      await t.pumpAndSettle();
+      await tap(find.text('Применить'));
+      final edited = editor.project;
+      expect(edited.installedConnections.single.label, contains('Ø5 × 70'));
+      expect(edited.byId[1]!.edgeHoles.single.offset, closeTo(118, 1e-6));
+      expect(editor.selectedFitting, same(edited.installedConnections.single));
+      editor.undo();
+      expect(editor.project, same(original));
+      editor.redo();
+      await t.pumpAndSettle();
+      await t.tapAt(at(edited.installedConnections.single.position));
+      await t.pumpAndSettle();
+      await tap(action('Добавить'));
+      expect(actions, findsNothing);
+      expect(editor.placingConnections, isTrue);
+      expect(find.byKey(const ValueKey('connection-readout')), findsOneWidget);
+      await t.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await t.tapAt(at(contact.center + contact.along * 68));
+      await t.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await t.pumpAndSettle();
+      final pair = editor.project;
+      expect(pair.installedConnections, hasLength(2));
+      final newDowel = pair.installedConnections.singleWhere(
+        (f) => f.kind == EdgeHoleKind.dowel,
+      );
+      await t.tapAt(at(newDowel.position));
+      await t.pumpAndSettle();
+      await tap(action('Удалить'));
+      expect(
+        editor.project.installedConnections.single.label,
+        contains('Ø5 × 70'),
+      );
+      expect(editor.project.byId[2]!.holes, hasLength(1));
+      editor.undo();
+      expect(editor.project, same(pair));
+      await t.pumpAndSettle();
+      await t.tapAt(at(newDowel.position));
+      await t.pumpAndSettle();
+      await t.sendKeyEvent(LogicalKeyboardKey.delete);
+      await t.pumpAndSettle();
+      expect(editor.project.installedConnections, hasLength(1));
+      await t.sendKeyEvent(LogicalKeyboardKey.delete);
+      expect(editor.project.beams, hasLength(2));
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(editor.connectionsHighlighted, isFalse);
+      expect(editor.tool, Tool.select);
     },
   );
 

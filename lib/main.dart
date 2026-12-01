@@ -1690,7 +1690,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       ),
       child: LayoutBuilder(
         builder: (context, box) {
-          if (kIsWeb && box.maxWidth < 460) {
+          if (box.maxWidth < 460) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: toolbarGap,

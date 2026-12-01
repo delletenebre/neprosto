@@ -21,6 +21,67 @@ import 'package:neprosto/main.dart';
 
 void main() {
   testWidgets(
+    'Property highlights follow the group outline across rows and appearances',
+    (t) async {
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      for (final palette in EditorPalette.values) {
+        for (final count in [1, 3, 2]) {
+          await t.pumpWidget(
+            MaterialApp(
+              theme: palette.materialTheme(null),
+              home: Center(
+                child: SizedBox(
+                  width: 220,
+                  child: DeskPropertyGroup(
+                    rows: [
+                      for (var i = 0; i < count; i++)
+                        DeskPropertyButton(
+                          label: 'Row $i',
+                          value: 'Value',
+                          onPressed: () {},
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+          await t.pumpAndSettle();
+          final group = t.getRect(find.byType(DeskPropertyGroup));
+          for (var i = 0; i < count; i++) {
+            final surface = find
+                .ancestor(
+                  of: find.text('Row $i'),
+                  matching: find.byType(Material),
+                )
+                .first;
+            final rect = t.getRect(surface);
+            expect(rect.left, group.left);
+            expect(rect.right, group.right);
+            await mouse.moveTo(rect.center);
+            await t.pumpAndSettle();
+            final shape =
+                t.widget<Material>(surface).shape! as RoundedRectangleBorder;
+            expect(
+              shape.borderRadius,
+              BorderRadius.vertical(
+                top: i == 0 ? const Radius.circular(9) : Radius.zero,
+                bottom: i == count - 1 ? const Radius.circular(9) : Radius.zero,
+              ),
+            );
+          }
+        }
+      }
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+    }),
+  );
+
+  testWidgets(
     'Mac context menu opens part and group properties directly after dimensions',
     (t) async {
       await t.binding.setSurfaceSize(const Size(1320, 900));

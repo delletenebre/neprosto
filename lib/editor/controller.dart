@@ -28,6 +28,8 @@ enum Tool {
   connection,
 }
 
+enum ConnectionMeasure { nearest, edges, datum }
+
 class Editor extends ChangeNotifier {
   Project project;
   EditStep step = EditStep();
@@ -54,6 +56,10 @@ class Editor extends ChangeNotifier {
   ConnectionRuler connectionRuler = const ConnectionRuler();
   Map<ConnectionClick, FittingChoice> connectionFittings = defaultFittings;
   bool connectionBack = false;
+  bool snapConnectionCenters = true;
+  ConnectionMeasure connectionMeasure = ConnectionMeasure.nearest;
+  Vector3? connectionRowOrigin;
+  bool hasChosenConnectionFittings = false;
   Vector3? connectionDatum;
   Future<void> Function(double)? persistConnectionPitch;
   (Camera, ViewAngle, bool, bool)? _beforeConnection;
@@ -119,6 +125,16 @@ class Editor extends ChangeNotifier {
 
   InstalledConnection? selectedFitting;
 
+  FittingChoice preferredFitting(ConnectionClick click, PartContact contact) {
+    if (click == ConnectionClick.plain && contact.timberJoint && !hasChosenConnectionFittings) {
+      final screws = ConnectionFitting.values.where((f) => f.kind == ConnectionKind.woodScrew && contact.supports(f));
+      final thickness = contact.mate.size[contact.mateFace ~/ 2];
+      final screw = screws.where((f) => f.length - thickness >= f.diameter * 3).firstOrNull ?? screws.firstOrNull;
+      if (screw != null) return screw;
+    }
+    return connectionFittings[click]!;
+  }
+
   Map<ConnectionClick, FittingChoice> fittingsFor(PartContact contact) {
     final options = [...ConnectionFitting.values, ...fittingLibrary.templates]
         .where(contact.supports)
@@ -126,8 +142,8 @@ class Editor extends ChangeNotifier {
         .toList();
     return {
       for (final click in ConnectionClick.values)
-        click: contact.supports(connectionFittings[click]!)
-            ? connectionFittings[click]!
+        click: contact.supports(preferredFitting(click, contact))
+            ? preferredFitting(click, contact)
             : options.where((f) => f == defaultFittings[click]).firstOrNull ??
                   options
                       .where((f) => f == ConnectionFitting.dowel40)
@@ -162,12 +178,13 @@ class Editor extends ChangeNotifier {
       resetTransient();
       selection = ids;
       final contact = selectedContact;
-      if (contact != null)
+      if (contact != null) {
         beginConnection(
           fittingsFor(contact),
           connectionBack,
           connectionRuler.pitch,
         );
+      }
     }
     tool = Tool.connection;
     selectedFitting = fitting;
@@ -176,8 +193,9 @@ class Editor extends ChangeNotifier {
 
   void deleteFitting() {
     final fitting = selectedFitting;
-    if (fitting == null || !project.installedConnections.contains(fitting))
+    if (fitting == null || !project.installedConnections.contains(fitting)) {
       return;
+    }
     selectedFitting = null;
     commit(fitting.removeFrom(project));
   }
@@ -189,12 +207,13 @@ class Editor extends ChangeNotifier {
     double offset,
   ) {
     final contact = selectedContact;
-    if (contact == null || !project.installedConnections.contains(fitting))
+    if (contact == null || !project.installedConnections.contains(fitting)) {
       return (
         project: null,
         issue: editorStrings.connectionDoesNotFit,
         point: null,
       );
+    }
     final clean = fitting.removeFrom(project);
     final joint =
         connectionContacts([
@@ -208,19 +227,22 @@ class Editor extends ChangeNotifier {
                   c.mateFace == contact.mateFace,
             )
             .firstOrNull;
-    if (joint == null)
+    if (joint == null) {
       return (
         project: null,
         issue: editorStrings.connectionDoesNotFit,
         point: null,
       );
+    }
     final row = joint.rowCenter(choice, back);
     var pos = fitting.position + joint.along * offset;
-    if (!joint.isSurface)
+    if (!joint.isSurface) {
       pos = pos + joint.across * (row - pos).dot(joint.across);
+    }
     final replacement = joint.bore(choice, pos, back: back);
-    if (replacement.issue != null)
+    if (replacement.issue != null) {
       return (project: null, issue: replacement.issue, point: null);
+    }
     return (
       project: clean.edit({joint.part.id, joint.mate.id}, (p) {
         final layout = replacement.layouts[p.id]!;
@@ -242,6 +264,7 @@ class Editor extends ChangeNotifier {
       fitRequested = saved.$4;
       _beforeConnection = null;
       connectionDatum = null;
+      connectionRowOrigin = null;
       tool = Tool.select;
     }
   }
@@ -256,22 +279,20 @@ class Editor extends ChangeNotifier {
   bool showHoleNumbers = true;
   Project get framedProject =>
       showHiddenOutlines ? project : project.visibleGeometry;
-  bool connectionsHighlighted = false;
+  bool get connectionsHighlighted => tool == Tool.connection;
   void toggleConnectionHighlights() {
-    connectionsHighlighted = !connectionsHighlighted;
-    if (!connectionsHighlighted && tool == Tool.connection) {
+    if (connectionsHighlighted) {
       setTool(Tool.select);
-    } else if (connectionsHighlighted && !placingConnections) {
+    } else {
       setTool(Tool.connection);
       final contact = selectedContact;
-      if (contact != null)
+      if (contact != null) {
         beginConnection(
           fittingsFor(contact),
           connectionBack,
           connectionRuler.pitch,
         );
-    } else {
-      refresh();
+      }
     }
   }
 
@@ -763,8 +784,9 @@ class Editor extends ChangeNotifier {
 
   void _prune() {
     if (selectedFitting != null &&
-        !project.installedConnections.contains(selectedFitting))
+        !project.installedConnections.contains(selectedFitting)) {
       selectedFitting = null;
+    }
     if (selectedDimension != null &&
         !project.dimensions.contains(selectedDimension)) {
       selectedDimension = null;

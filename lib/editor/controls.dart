@@ -481,11 +481,12 @@ class MenuChoice<T> extends StatelessWidget {
     this.selected,
     this.title,
     this.outlined = true,
+    this.expanded = false,
   });
   final String label;
   final String? compactLabel;
   final String? title;
-  final bool outlined;
+  final bool outlined, expanded;
   final List<(T, String)> items;
   final ValueChanged<T> change;
   final Widget? leading;
@@ -500,21 +501,24 @@ class MenuChoice<T> extends StatelessWidget {
     child: Padding(
       padding: EdgeInsets.symmetric(horizontal: outlined ? 8 : 5, vertical: 5),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
         spacing: controlGap,
         children: [
           ?leading,
           Flexible(
+            fit: expanded ? FlexFit.tight : FlexFit.loose,
             child: Text(
               compactLabel ?? label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12.5),
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w400,
+              ),
             ),
           ),
           Icon(
-            cu.CupertinoIcons.chevron_down,
+            PhosphorIconsRegular.caretDown,
             size: 11,
             color: context.colors.muted,
           ),

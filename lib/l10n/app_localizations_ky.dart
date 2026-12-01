@@ -155,6 +155,9 @@ class AppLocalizationsKy extends AppLocalizations {
   String get editConnection => 'Өзгөртүү';
 
   @override
+  String get editConnectionTitle => 'Бирикмени өзгөртүү';
+
+  @override
   String get addConnectionHere => 'Кошуу';
 
   @override
@@ -168,7 +171,7 @@ class AppLocalizationsKy extends AppLocalizations {
   String get savedFitting => 'Бекиткич';
 
   @override
-  String get highlightConnections => 'Бирикмелерди бөлүп көрсөтүүнү которуу';
+  String get highlightConnections => 'Бириктирүүлөр режимин ачуу же жабуу';
 
   @override
   String get customConnectionSize => 'Өз өлчөмүңүз…';

@@ -347,6 +347,12 @@ abstract class AppLocalizations {
   /// **'Изменить'**
   String get editConnection;
 
+  /// No description provided for @editConnectionTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Изменить соединение'**
+  String get editConnectionTitle;
+
   /// No description provided for @addConnectionHere.
   ///
   /// In ru, this message translates to:
@@ -374,7 +380,7 @@ abstract class AppLocalizations {
   /// No description provided for @highlightConnections.
   ///
   /// In ru, this message translates to:
-  /// **'Переключить подсветку соединений'**
+  /// **'Войти или выйти из режима «Соединения»'**
   String get highlightConnections;
 
   /// No description provided for @customConnectionSize.

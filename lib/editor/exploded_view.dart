@@ -138,8 +138,9 @@ class _ExplodedViewState extends State<_ExplodedView> {
                 child: GestureDetector(
                   onTapUp: (tap) {
                     if (!widget.editor.connectionsHighlighted &&
-                        !HardwareKeyboard.instance.isAltPressed)
+                        !HardwareKeyboard.instance.isAltPressed) {
                       return;
+                    }
                     final fitting = inspectionKey.currentState?.pick(
                       tap.localPosition,
                     );

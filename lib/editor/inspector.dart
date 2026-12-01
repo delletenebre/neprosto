@@ -390,6 +390,7 @@ class Inspector extends StatelessWidget {
                 ),
               if (part != null)
                 MenuChoice<bool>(
+                  expanded: true,
                   selected: e.localRotation,
                   label: e.localRotation
                       ? context.strings.partAxes

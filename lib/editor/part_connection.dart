@@ -44,6 +44,16 @@ class PartContact {
   );
 
   bool get isSurface => face >= 4 && mateFace >= 4;
+  bool get timberJoint => part.material == PartMaterial.wood && mate.material == PartMaterial.wood;
+  bool usesBothAxes(FittingChoice choice) =>
+      isSurface || timberJoint && (choice.kind == ConnectionKind.dowel || choice.kind == ConnectionKind.woodScrew);
+  Vector3 defaultBase(FittingChoice choice, bool back) {
+    if (usesBothAxes(choice)) {
+      return overlap.reduce((a, b) => (a - b).dot(along + across) <= 0 ? a : b);
+    }
+    final row = rowCenter(choice, back);
+    return row + along * (limits(row, along)?.$1 ?? 0);
+  }
   late final Vector3 normal = part.faceNormal(face);
   late final Vector3 along = face < 2 ? part.across : part.along;
   late final Vector3 across = face < 4 ? part.up : part.across;
@@ -131,6 +141,7 @@ class PartContact {
       switch (kind) {
         ConnectionKind.confirmat => face < 4 && mateFace >= 4,
         ConnectionKind.dowel => true,
+        ConnectionKind.woodScrew => true,
         ConnectionKind.minifix =>
           face < 4 && mateFace >= 4 && part.size.z >= 15 && mate.size.z >= 12,
         _ => false,
@@ -182,7 +193,9 @@ class PartContact {
             (part.finish.texture == PartTexture.wood ||
                 part.finish.texture == PartTexture.plywood),
       ConnectionKind.saved => false,
-      ConnectionKind.woodScrew => !cabinet && otherDepth <= 40 && depth >= 14,
+      ConnectionKind.woodScrew =>
+        f.pilot.isFinite && f.pilot > 0 && f.pilot < diameter &&
+        f.length - otherDepth >= diameter && f.length - otherDepth <= depth - 2,
     };
   }
 
@@ -336,7 +349,7 @@ class PartContact {
           face,
           point,
           f.pilot,
-          screw ? math.min(depth - 2, 30.0) : f.length - otherDepth,
+          f.length - otherDepth,
           bit,
         );
         _addBore(second, mate, mateFace ^ 1, point, f.diameter, null, bit);

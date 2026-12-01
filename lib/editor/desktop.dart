@@ -85,7 +85,9 @@ class DeskControl extends StatelessWidget {
         macControls ||
         defaultTargetPlatform == TargetPlatform.windows ||
         defaultTargetPlatform == TargetPlatform.linux;
-    final focusColor = context.colors.accent;
+    final focusColor = background == EditorPalette.highlight
+        ? EditorPalette.onHighlight
+        : context.colors.accent;
     return m.TextButton(
       onPressed: action == null ? null : activate,
       style: desktop
@@ -596,7 +598,7 @@ class _DialogActions extends StatelessWidget {
           ],
         );
       }
-      return OverflowBar(
+      final actions = OverflowBar(
         alignment: MainAxisAlignment.end,
         spacing: 7,
         overflowSpacing: 5,
@@ -604,7 +606,16 @@ class _DialogActions extends StatelessWidget {
         overflowDirection: appleControls
             ? VerticalDirection.up
             : VerticalDirection.down,
-        children: [?leading, ...buttons],
+        children: buttons,
+      );
+      if (leading == null) return actions;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 7,
+        children: [
+          Align(alignment: AlignmentDirectional.centerStart, child: leading),
+          actions,
+        ],
       );
     },
   );

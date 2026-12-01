@@ -532,76 +532,99 @@ class _EditorSettingsState extends State<EditorSettings> {
         425,
         math.max(180, MediaQuery.sizeOf(context).height - 165),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 166,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final tab in SettingsPage.values)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: DeskListRow(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 5,
-                      ),
-                      selected: page == tab,
-                      onPressed: () => setPage(tab),
-                      builder: (_) => Row(
-                        children: [
-                          Icon(
-                            tab.icon,
-                            color: page == tab
-                                ? context.colors.accent
-                                : context.colors.muted,
-                            size: 17,
-                          ),
-                          const SizedBox(width: 8),
-                          Flexible(child: Text(tab.title)),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Container(
-            width: .7,
-            color: context.colors.line,
-            margin: const EdgeInsets.symmetric(horizontal: 12),
-          ),
-          Expanded(
-            child: m.Scrollbar(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final contents = m.Scrollbar(
+            controller: scroll,
+            child: ListView(
               controller: scroll,
-              child: ListView(
-                controller: scroll,
-                padding: const EdgeInsets.only(right: 6),
-                children: switch (page) {
-                  SettingsPage.appearance => [
-                    heading(context.strings.theme),
-                    DeskSegments(palette ?? context.colors, {
-                      EditorPalette.light: context.strings.light,
-                      EditorPalette.dark: context.strings.dark,
-                    }, (v) => preview(v, locale)),
-                    const SizedBox(height: 18),
-                    heading(context.strings.language),
-                    DeskSegments(locale, {
-                      for (final language in editorLanguages.entries)
-                        language.key: language.value.name,
-                    }, (v) => preview(palette, v)),
-                  ],
-                  SettingsPage.editing => editing(),
-                  SettingsPage.drawing => drawing(),
-                  SettingsPage.saving => saving(),
-                  SettingsPage.keyboard => keyboard(),
-                },
-              ),
+              padding: const EdgeInsets.only(right: 6),
+              children: switch (page) {
+                SettingsPage.appearance => [
+                  heading(context.strings.theme),
+                  DeskSegments(palette ?? context.colors, {
+                    EditorPalette.light: context.strings.light,
+                    EditorPalette.dark: context.strings.dark,
+                  }, (v) => preview(v, locale)),
+                  const SizedBox(height: 18),
+                  heading(context.strings.language),
+                  DeskSegments(locale, {
+                    for (final language in editorLanguages.entries)
+                      language.key: language.value.name,
+                  }, (v) => preview(palette, v)),
+                ],
+                SettingsPage.editing => editing(),
+                SettingsPage.drawing => drawing(),
+                SettingsPage.saving => saving(),
+                SettingsPage.keyboard => keyboard(),
+              },
             ),
-          ),
-        ],
+          );
+          final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
+          if (box.maxWidth < 465 * scale) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 10,
+              children: [
+                MenuChoice<SettingsPage>(
+                  expanded: true,
+                  leading: Icon(page.icon, size: 15),
+                  label: page.title,
+                  selected: page,
+                  items: [
+                    for (final tab in SettingsPage.values) (tab, tab.title),
+                  ],
+                  change: setPage,
+                ),
+                Expanded(child: contents),
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 166,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final tab in SettingsPage.values)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: DeskListRow(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 5,
+                          ),
+                          selected: page == tab,
+                          onPressed: () => setPage(tab),
+                          builder: (_) => Row(
+                            children: [
+                              Icon(
+                                tab.icon,
+                                color: page == tab
+                                    ? context.colors.accent
+                                    : context.colors.muted,
+                                size: 17,
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(child: Text(tab.title)),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Container(
+                width: .7,
+                color: context.colors.line,
+                margin: const EdgeInsets.symmetric(horizontal: 12),
+              ),
+              Expanded(child: contents),
+            ],
+          );
+        },
       ),
     ),
     actions: [

@@ -151,6 +151,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get editConnection => 'Изменить';
 
   @override
+  String get editConnectionTitle => 'Изменить соединение';
+
+  @override
   String get addConnectionHere => 'Добавить';
 
   @override
@@ -164,7 +167,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get savedFitting => 'Крепёж';
 
   @override
-  String get highlightConnections => 'Переключить подсветку соединений';
+  String get highlightConnections => 'Войти или выйти из режима «Соединения»';
 
   @override
   String get customConnectionSize => 'Свой размер…';

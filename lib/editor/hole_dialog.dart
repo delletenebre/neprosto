@@ -533,10 +533,11 @@ class _HoleDialogState extends State<_HoleDialog> {
     super.initState();
     if (widget.spatial) mode = _HoleMode.spatial;
     if (widget.initialHole case final ref?) {
-      if (ref.$1 == HoleKind.face)
+      if (ref.$1 == HoleKind.face) {
         selectHole(ref.$2);
-      else
+      } else {
         selectEdgeHole(ref);
+      }
     }
     lastEdit = _HoleSnapshot(this);
     FocusManager.instance.addListener(endSequence);

@@ -38,6 +38,7 @@ Future<void> chooseConnection(BuildContext context, Editor editor) async {
     return;
   }
   editor.selectedFitting = null;
+  editor.hasChosenConnectionFittings = true;
   editor.beginConnection(result.fittings, result.back, result.pitch);
 }
 
@@ -129,7 +130,7 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
   };
   FittingChoice initial(ConnectionClick click) {
     final previous =
-        widget.originalChoice ?? widget.editor.connectionFittings[click]!;
+        widget.originalChoice ?? widget.editor.preferredFitting(click, widget.contact);
     if (previous is ConnectionFitting && widget.contact.supports(previous)) {
       return previous;
     }
@@ -216,17 +217,20 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
     if (preset != null) {
       setState(() => choices[click] = preset);
     } else {
-      editSize(click, defaultFittings.values.firstWhere((f) => f.kind == kind));
+      editSize(click, kind == ConnectionKind.woodScrew ? ConnectionFitting.woodScrew : defaultFittings.values.firstWhere((f) => f.kind == kind));
     }
   }
 
   Widget assignments() => LayoutBuilder(
     builder: (context, box) {
       final scale = MediaQuery.textScalerOf(context).scale(12.5) / 12.5;
-      final width = (box.maxWidth - 20) / scale;
+      final width = (box.maxWidth - 16) / scale;
       return DeskPropertyGroup(
         rows: [
-          for (final click in widget.editing == null ? ConnectionClick.values : const [ConnectionClick.plain])
+          for (final click
+              in widget.editing == null
+                  ? ConnectionClick.values
+                  : const [ConnectionClick.plain])
             slot(click, width: width, scale: scale),
         ],
       );
@@ -247,6 +251,7 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
       style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
     );
     final kindMenu = MenuChoice<ConnectionKind>(
+      expanded: true,
       key: ValueKey('connection-kind-${click.name}'),
       title: '$rowLabel · ${fitting.kind.label}',
       label: fitting.kind.label,
@@ -254,24 +259,34 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
       items: [for (final kind in kinds) (kind, kind.label)],
       change: (kind) => selectKind(click, kind),
     );
-    final custom =
+    final canCustomize =
         fitting is ConnectionFitting &&
-            widget.contact.allowsCustomSize(fitting.kind)
-        ? DeskButton(
+        widget.contact.allowsCustomSize(fitting.kind);
+    final customButton = canCustomize
+        ? DeskIcon(
+            PhosphorIconsRegular.dotsThree,
+            '${s.customConnectionSize} · ${fitting.familyLabel}',
+            () => editSize(click, fitting),
             key: ValueKey('connection-custom-${click.name}'),
-            onPressed: () => editSize(click, fitting),
-            child: Text(s.customConnectionSize),
+            size: 19,
           )
-        : null;
-    final showSize = custom != null || fitting.kind == ConnectionKind.saved;
+        : const SizedBox(width: 29);
+    final showSize = canCustomize || fitting.kind == ConnectionKind.saved;
     final canChooseSize = sizes.any((item) => item != fitting);
     final size = !showSize
         ? null
         : canChooseSize
         ? MenuChoice<FittingChoice>(
+            expanded: true,
             key: ValueKey('connection-size-${click.name}'),
             title: '$rowLabel · ${fitting.sizeLabel}',
             label: fitting.sizeLabel,
+            compactLabel:
+                fitting is ConnectionFitting &&
+                    fitting.kind == ConnectionKind.minifix &&
+                    !fitting.maxifix
+                ? fitting.sizeLabel.replaceFirst('${fitting.familyLabel} ', '')
+                : null,
             selected: fitting,
             items: [for (final item in sizes) (item, item.sizeLabel)],
             change: (item) => setState(() => choices[click] = item),
@@ -280,43 +295,43 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
             fitting.sizeLabel,
             style: TextStyle(fontSize: 12.5, color: context.colors.muted),
           );
-    final fields = width < 275 && size != null
+    final fields = width < 285 && size != null
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: controlGap,
-            children: [kindMenu, size],
+            children: [
+              kindMenu,
+              Row(
+                spacing: controlGap,
+                children: [
+                  Expanded(child: size),
+                  customButton,
+                ],
+              ),
+            ],
           )
         : Row(
             spacing: controlGap,
             children: [
               Expanded(child: kindMenu),
               if (size != null) Expanded(child: size),
+              customButton,
             ],
           );
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      child: width >= 480
+      padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
+      child: width >= 410
           ? Row(
               spacing: 8,
               children: [
                 SizedBox(width: 75 * scale, child: gesture),
                 Expanded(child: fields),
-                SizedBox(width: 105 * scale, child: custom),
               ],
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: controlGap,
-              children: [
-                Row(
-                  spacing: controlGap,
-                  children: [
-                    Expanded(child: gesture),
-                    ?custom,
-                  ],
-                ),
-                fields,
-              ],
+              children: [gesture, fields],
             ),
     );
   }
@@ -358,8 +373,8 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
         ? choices.values
         : [choices[ConnectionClick.plain]!];
     return DeskDialog(
-      maxWidth: 590,
-      title: Text(editing == null ? s.connectionsTool : s.editConnection),
+      maxWidth: 556,
+      title: Text(editing == null ? s.connectionsTool : s.editConnectionTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -395,10 +410,13 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
                 children: [
                   Expanded(child: Text(s.drillingFace)),
                   Flexible(
-                    child: DeskSegments(back, {
-                      false: s.faceA,
-                      true: s.faceB,
-                    }, (v) => setState(() => back = v)),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: DeskSegments(back, {
+                        false: s.faceA,
+                        true: s.faceB,
+                      }, (v) => setState(() => back = v)),
+                    ),
                   ),
                 ],
               ),
@@ -425,11 +443,13 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
           ],
         ],
       ),
-      leadingAction: DeskButton(
-        icon: const Icon(PhosphorIconsRegular.books, size: 15),
-        label: Text(s.fittingLibrary),
-        onPressed: openLibrary,
-      ),
+      leadingAction: editing != null
+          ? null
+          : DeskButton(
+              icon: const Icon(PhosphorIconsRegular.books, size: 15),
+              label: Text(s.fittingLibrary),
+              onPressed: openLibrary,
+            ),
       actions: [
         DeskButton(
           plain: true,
@@ -519,6 +539,7 @@ class _ConnectionSizeDialogState extends State<_ConnectionSizeDialog> {
   Widget build(BuildContext context) {
     final s = context.strings;
     final base = widget.fitting;
+    final screw = base.kind == ConnectionKind.confirmat || base.kind == ConnectionKind.woodScrew;
     final d = diameter.millimeters,
         l = length.millimeters,
         p = pilot.millimeters;
@@ -528,13 +549,14 @@ class _ConnectionSizeDialogState extends State<_ConnectionSizeDialog> {
         d <= 0 ||
         l == null ||
         l <= 0 ||
-        (base.kind == ConnectionKind.confirmat && (p == null || p <= 0))) {
+        (screw && (p == null || p <= 0))) {
       issue = s.connectionSizePositive;
-    } else if (base.kind == ConnectionKind.confirmat && p! >= d) {
+    } else if (screw && p! >= d) {
       issue = s.connectionPilotSmaller;
     } else {
       result = switch (base.kind) {
         ConnectionKind.confirmat => ConnectionFitting.confirmat(d, l, p!),
+        ConnectionKind.woodScrew => ConnectionFitting.screw(d, l, p!),
         ConnectionKind.dowel => ConnectionFitting.dowel(l, diameter: d),
         ConnectionKind.minifix => ConnectionFitting.cam(
           d,
@@ -543,7 +565,11 @@ class _ConnectionSizeDialogState extends State<_ConnectionSizeDialog> {
         ),
         _ => throw StateError('No editable dimensions for ${base.kind}'),
       };
-      if (!widget.contact.supports(result)) issue = s.connectionSizeDoesNotFit;
+      if (!widget.contact.supports(result)) {
+        final c = widget.contact;
+        issue = base.kind == ConnectionKind.woodScrew && l - c.mate.size[c.mateFace ~/ 2] < d
+          ? s.screwEntryThickness(c.mate.name, mm(c.mate.size[c.mateFace ~/ 2])) : s.connectionSizeDoesNotFit;
+      }
     }
     final cam = base.kind == ConnectionKind.minifix;
     return DeskDialog(
@@ -556,7 +582,7 @@ class _ConnectionSizeDialogState extends State<_ConnectionSizeDialog> {
         children: [
           measure(cam ? s.camHousingDiameter : s.holeDiameter, diameter),
           measure(cam ? s.camCenterInset : s.length, length),
-          if (base.kind == ConnectionKind.confirmat)
+          if (screw)
             measure(s.connectionPilotDiameter, pilot),
           if (issue != null)
             Text(issue, style: TextStyle(color: context.colors.danger)),

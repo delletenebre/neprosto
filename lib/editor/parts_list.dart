@@ -21,7 +21,14 @@ class PartsList extends StatefulWidget {
 }
 
 class _PartsListState extends State<PartsList> {
-  var query = '', column = 0, ascending = true;
+  final query = TextEditingController();
+  var column = 0, ascending = true;
+  @override
+  void dispose() {
+    query.dispose();
+    super.dispose();
+  }
+
   bool exporting = false;
   String? exportMessage;
 
@@ -105,7 +112,7 @@ class _PartsListState extends State<PartsList> {
 
   List<StockRow> rows(Project p, {bool forExport = false}) {
     final groups = <Record, List<Beam>>{};
-    final search = query.trim().toLowerCase();
+    final search = query.text.trim().toLowerCase();
     for (final b in p.beams) {
       if (!b.name.toLowerCase().contains(search)) continue;
       final key = forExport
@@ -144,7 +151,7 @@ class _PartsListState extends State<PartsList> {
     builder: (_, _) {
       final p = widget.editor.project, unit = widget.editor.displayUnit;
       final entries = rows(p);
-      final count = query.trim().isEmpty
+      final count = query.text.trim().isEmpty
           ? context.strings.pieceCount(p.beams.length)
           : context.strings.searchMatches(
               entries.fold<int>(0, (n, row) => n + row.parts.length),
@@ -174,8 +181,9 @@ class _PartsListState extends State<PartsList> {
                   SizedBox(
                     width: 174,
                     child: DeskSearchField(
+                      controller: query,
                       placeholder: context.strings.findAPart,
-                      onChanged: (v) => setState(() => query = v),
+                      onChanged: (_) => setState(() {}),
                     ),
                   ),
                 ],

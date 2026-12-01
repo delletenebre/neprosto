@@ -79,30 +79,42 @@ class ConnectionInspectionState extends State<ConnectionInspection>
   void track(Offset? at) {
     if (at == pointer) return;
     pointer = at;
-    if (alt) setState(() {});
+    if (alt || widget.showAll) setState(() {});
   }
 
-  List<_FittingMesh> projectHardware() => [
+  List<_FittingMesh> _projectHardware() => [
     for (final f in widget.project.installedConnections)
       if (f.drills.keys.every(widget.scene.project.byId.containsKey))
         _FittingMesh(widget.scene, f, widget.project),
   ];
   @override
-  void didUpdateWidget(ConnectionInspection old) {
-    super.didUpdateWidget(old);
-    if (widget.scene != old.scene || widget.project != old.project)
+  void didUpdateWidget(ConnectionInspection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.scene != oldWidget.scene || widget.project != oldWidget.project) {
       _cached = null;
+      _hitAt = null;
+    }
   }
 
   List<_FittingMesh>? _cached;
-  List<_FittingMesh> get geometry => _cached ??= projectHardware();
+  List<_FittingMesh> get _geometry => _cached ??= _projectHardware();
+  Offset? _hitAt;
+  InstalledConnection? _hit;
 
   InstalledConnection? pick(Offset at) {
+    if (at != _hitAt) {
+      _hitAt = at;
+      _hit = _hitTest(at);
+    }
+    return _hit;
+  }
+
+  InstalledConnection? _hitTest(Offset at) {
     final scene = widget.scene;
     InstalledConnection? best;
     var rank = double.infinity;
     // Prefer the displayed hardware; the mating hole remains selectable in an exploded view.
-    for (final mesh in geometry) {
+    for (final mesh in _geometry) {
       final bounds = mesh.bounds;
       if (bounds == null || !bounds.inflate(3).contains(at)) continue;
       for (final (a, b, c) in mesh.triangles) {
@@ -111,6 +123,7 @@ class ConnectionInspectionState extends State<ConnectionInspection>
         final x = cross(a.at, b.at),
             y = cross(b.at, c.at),
             z = cross(c.at, a.at);
+        if ((x + y + z).abs() < 1e-6) continue;
         if ((x >= 0 && y >= 0 && z >= 0) || (x <= 0 && y <= 0 && z <= 0)) {
           final depth = -(a.depth + b.depth + c.depth) / 3;
           if (depth < rank) {
@@ -122,7 +135,7 @@ class ConnectionInspectionState extends State<ConnectionInspection>
     }
     if (best != null) return best;
     final front = scene.hit(at)?.beam.id;
-    for (final mesh in geometry) {
+    for (final mesh in _geometry) {
       for (final entry in mesh.fitting.drills.entries) {
         final part = scene.project.byId[entry.key]!;
         Vector3 world(Vector3 p) =>
@@ -159,9 +172,16 @@ class ConnectionInspectionState extends State<ConnectionInspection>
   @override
   Widget build(BuildContext context) {
     final active = ModalRoute.isCurrentOf(context) == true;
-    final at = active && alt ? pointer : null;
+    final at = active && (alt || widget.showAll) ? pointer : null;
     final hover = at == null ? null : pick(at);
     final all = widget.showAll;
+    final selection = active && widget.selected != null ?
+        _geometry.where((m) => m.fitting == widget.selected).firstOrNull : null;
+    final bounds = selection?.bounds;
+    final showHover = alt && hover != null && hover != widget.selected;
+    final label = showHover ? hover : selection?.fitting;
+    final anchor = showHover ? at :
+        bounds != null && bounds.overlaps(Offset.zero & widget.scene.size) ? bounds.topCenter : null;
     return MouseRegion(
       opaque: false,
       onEnter: (e) => track(e.localPosition),
@@ -178,21 +198,22 @@ class ConnectionInspectionState extends State<ConnectionInspection>
                 child: CustomPaint(
                   key: const ValueKey('connection-highlight'),
                   painter: _InspectionPainter(
-                    geometry,
+                    _geometry,
                     all,
-                    hover ?? widget.selected,
+                    widget.selected,
+                    hover,
                   ),
                 ),
               ),
-            if (at != null && hover != null)
+            if (anchor != null && label != null)
               IgnorePointer(
                 child: CustomSingleChildLayout(
-                  delegate: _FittingLabelPosition(at),
+                  delegate: _FittingLabelPosition(anchor),
                   child: DecoratedBox(
-                    key: const ValueKey('connection-hover-label'),
+                    key: ValueKey(showHover ? 'connection-hover-label' : 'selected-fitting-label'),
                     decoration: BoxDecoration(
-                      color: context.colors.field,
-                      border: Border.all(color: context.colors.line),
+                      color: showHover ? context.colors.field : EditorPalette.highlight,
+                      border: Border.all(color: showHover ? context.colors.line : EditorPalette.onHighlight),
                       borderRadius: BorderRadius.circular(5),
                     ),
                     child: Padding(
@@ -201,11 +222,11 @@ class ConnectionInspectionState extends State<ConnectionInspection>
                         vertical: 4,
                       ),
                       child: Text(
-                        hover.label,
+                        label.label,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: context.colors.ink,
+                          color: showHover ? context.colors.ink : EditorPalette.onHighlight,
                         ),
                       ),
                     ),
@@ -220,16 +241,17 @@ class ConnectionInspectionState extends State<ConnectionInspection>
 }
 
 class _InspectionPainter extends CustomPainter {
-  const _InspectionPainter(this.geometry, this.all, this.selected);
+  const _InspectionPainter(this.geometry, this.all, this.selected, this.hover);
   final List<_FittingMesh> geometry;
   final bool all;
   final InstalledConnection? selected;
+  final InstalledConnection? hover;
   @override
   void paint(Canvas canvas, Size size) {
     final viewport = Offset.zero & size;
     for (final mesh in [
       for (final mesh in geometry)
-        if (all && mesh.fitting != selected) mesh,
+        if ((all || mesh.fitting == hover) && mesh.fitting != selected) mesh,
       for (final mesh in geometry)
         if (mesh.fitting == selected) mesh,
     ]) {
@@ -242,8 +264,9 @@ class _InspectionPainter extends CustomPainter {
             255,
             255,
             255,
-            mesh.fitting == selected ? .77 : .44,
-          ),
+            mesh.fitting == selected ? .90 : mesh.fitting == hover ? .74 : selected == null ? .44 : .28,
+          )
+          ..colorFilter = mesh.fitting == selected ? ColorFilter.mode(EditorPalette.highlight.withValues(alpha: .55), BlendMode.srcATop) : null,
       );
       canvas.drawVertices(
         mesh.vertices,
@@ -251,12 +274,27 @@ class _InspectionPainter extends CustomPainter {
         Paint()..color = const Color(0xffffffff),
       );
       canvas.restore();
+      if (mesh.fitting == selected) {
+        final rect = mesh.bounds!.inflate(3);
+        final path = Path();
+        for (final x in [-1.0, 1.0]) {
+          for (final y in [-1.0, 1.0]) {
+            final corner = rect.center + Offset(x * rect.width / 2, y * rect.height / 2);
+            path.moveTo(corner.dx - x * math.min(6, rect.width / 3), corner.dy);
+            path.lineTo(corner.dx, corner.dy);
+            path.lineTo(corner.dx, corner.dy - y * math.min(6, rect.height / 3));
+          }
+        }
+        final pen = Paint()..style = PaintingStyle.stroke..strokeJoin = StrokeJoin.round;
+        canvas.drawPath(path, pen..color = EditorPalette.onHighlight..strokeWidth = 3);
+        canvas.drawPath(path, pen..color = EditorPalette.highlight..strokeWidth = 1.5);
+      }
     }
   }
 
   @override
   bool shouldRepaint(_InspectionPainter old) =>
-      geometry != old.geometry || selected != old.selected || all != old.all;
+      geometry != old.geometry || selected != old.selected || hover != old.hover || all != old.all;
 }
 
 class _FittingLabelPosition extends SingleChildLayoutDelegate {

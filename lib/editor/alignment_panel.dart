@@ -385,6 +385,7 @@ class _AlignmentPanelState extends State<AlignmentPanel> {
     required ValueChanged<int> change,
     required Color marker,
   }) => MenuChoice<int>(
+    expanded: true,
     title: title,
     label: label,
     selected: selected,

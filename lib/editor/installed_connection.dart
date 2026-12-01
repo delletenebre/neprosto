@@ -25,9 +25,9 @@ class InstalledConnection {
       );
     }
     return switch (kind) {
-      EdgeHoleKind.confirmat
-          when bores.length == 2 && bores.any((d) => d.through) =>
-        ConnectionFitting.confirmat(
+      EdgeHoleKind.confirmat || EdgeHoleKind.woodScrew
+          when bores.length == 2 && bores.where((d) => d.through).length == 1 =>
+        (kind == EdgeHoleKind.woodScrew ? ConnectionFitting.screw : ConnectionFitting.confirmat)(
           bores.firstWhere((d) => d.through).diameter,
           total,
           bores.firstWhere((d) => !d.through).diameter,
@@ -37,7 +37,6 @@ class InstalledConnection {
         diameter: bores.first.diameter,
       ),
       EdgeHoleKind.pocket => ConnectionFitting.pocket,
-      EdgeHoleKind.woodScrew => ConnectionFitting.woodScrew,
       EdgeHoleKind.savedFitting =>
         library.templates.where((t) => t.label == name).firstOrNull,
       _ => null,
@@ -74,7 +73,7 @@ class InstalledConnection {
     if (drills.length == 2 && all.length == 2) {
       final diameter = all.map((b) => b.diameter).reduce(math.max);
       final total = all.fold(0.0, (sum, bore) => sum + bore.depth);
-      if (kind == EdgeHoleKind.confirmat || kind == EdgeHoleKind.dowel) {
+      if (kind == EdgeHoleKind.confirmat || kind == EdgeHoleKind.dowel || kind == EdgeHoleKind.woodScrew) {
         final length = kind == EdgeHoleKind.dowel ? total - 2 : total;
         return '${kind!.label} · Ø${d(diameter)} × ${d(length)} ${editorStrings.mm}';
       }
@@ -120,16 +119,20 @@ List<InstalledConnection> _installedConnections(List<Beam> parts) {
           : groups.putIfAbsent(group, InstalledConnection.new);
       if (fitting.drills.isEmpty) fittings.add(fitting);
       (fitting.refs[part.id] ??= []).add(ref);
-      if (ref.$1 == HoleKind.face && part.holes[ref.$2].boltBore != null)
+      if (ref.$1 == HoleKind.face &&
+          part.holes[ref.$2].boltBore != null &&
+          part.holes[ref.$2].boringEdge != null) {
         fitting.camPart = part.id;
+      }
       final local = bores.toList();
       (fitting.drills[part.id] ??= []).addAll(local);
       if (name.isNotEmpty) fitting.name = name;
       fitting.kind = kind;
       Vector3 world(Vector3 p) =>
           part.origin + part.along * p.x + part.across * p.y + part.up * p.z;
-      if (fitting.refs[part.id]!.length == 1)
+      if (fitting.refs[part.id]!.length == 1) {
         fitting.position = world(local.first.entry);
+      }
       void anchor(Vector3 p, int face, {bool isDatum = false}) {
         if (isDatum) fitting.position = world(p);
         points.add((
@@ -158,6 +161,7 @@ List<InstalledConnection> _installedConnections(List<Beam> parts) {
       } else {
         // On a cam, only the edge shaft meets the mating part.
         final bore = local.last;
+        if (fitting.isCam) fitting.position = world(bore.entry);
         anchor(bore.entry, bore.face);
         if (bore.through) anchor(bore.stop, bore.face ^ 1);
       }
@@ -202,6 +206,7 @@ List<InstalledConnection> _installedConnections(List<Beam> parts) {
       if (b.at.x - a.at.x > _contactTolerance) break;
       if (a.part == b.part ||
           a.datum != b.datum ||
+          (a.datum && a.fitting.name != b.fitting.name) ||
           paired.contains(b.fitting) ||
           (a.fitting.kind != null &&
               b.fitting.kind != null &&

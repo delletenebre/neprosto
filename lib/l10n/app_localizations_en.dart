@@ -151,6 +151,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editConnection => 'Edit';
 
   @override
+  String get editConnectionTitle => 'Edit connection';
+
+  @override
   String get addConnectionHere => 'Add';
 
   @override
@@ -164,7 +167,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get savedFitting => 'Fitting';
 
   @override
-  String get highlightConnections => 'Toggle connection highlights';
+  String get highlightConnections => 'Enter or leave the Connections tool';
 
   @override
   String get customConnectionSize => 'Custom size…';

@@ -107,7 +107,7 @@ class DeskTextField extends StatelessWidget {
       borderRadius: BorderRadius.circular(5),
       border: Border.all(
         color: focused ? context.colors.accent : context.colors.line,
-        width: focused ? 1.5 : .8,
+        width: 1,
       ),
     );
     if (initialValue != null) {
@@ -149,27 +149,16 @@ class DeskTextField extends StatelessWidget {
   }
 }
 
-class DeskSearchField extends StatefulWidget {
+class DeskSearchField extends StatelessWidget {
   const DeskSearchField({
     super.key,
+    required this.controller,
     required this.placeholder,
     required this.onChanged,
   });
+  final TextEditingController controller;
   final String placeholder;
   final ValueChanged<String> onChanged;
-
-  @override
-  State<DeskSearchField> createState() => _DeskSearchFieldState();
-}
-
-class _DeskSearchFieldState extends State<DeskSearchField> {
-  final controller = TextEditingController();
-
-  @override
-  void dispose() {
-    controller.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -180,17 +169,17 @@ class _DeskSearchFieldState extends State<DeskSearchField> {
             ? TextStyle(fontSize: 13, color: context.colors.ink)
             : null,
         controller: controller,
-        placeholder: widget.placeholder,
-        onChanged: widget.onChanged,
+        placeholder: placeholder,
+        onChanged: onChanged,
       );
     }
     return m.TextField(
       controller: controller,
       style: const TextStyle(fontSize: 13),
-      onChanged: widget.onChanged,
+      onChanged: onChanged,
       decoration: m.InputDecoration(
         isDense: true,
-        hintText: widget.placeholder,
+        hintText: placeholder,
         prefixIcon: const Icon(m.Icons.search, size: 16),
         prefixIconConstraints: const BoxConstraints(minWidth: 26),
         suffixIconConstraints: const BoxConstraints(minWidth: 24),
@@ -210,7 +199,7 @@ class _DeskSearchFieldState extends State<DeskSearchField> {
                   icon: const Icon(m.Icons.close, size: 15),
                   onPressed: () {
                     controller.clear();
-                    widget.onChanged('');
+                    onChanged('');
                   },
                 ),
         ),

@@ -56,6 +56,8 @@ class ConnectionFitting implements FittingChoice {
     double length,
     double pilot,
   ) : this._(ConnectionKind.confirmat, diameter, length, pilot: pilot);
+  const ConnectionFitting.screw(double diameter, double length, double pilot)
+    : this._(ConnectionKind.woodScrew, diameter, length, pilot: pilot);
   const ConnectionFitting.dowel(double length, {double diameter = 0})
     : this._(ConnectionKind.dowel, diameter, length);
   const ConnectionFitting.cam(
@@ -80,12 +82,7 @@ class ConnectionFitting implements FittingChoice {
   static const mini34 = ConnectionFitting.cam(15, 34);
   static const maxi35 = ConnectionFitting.cam(35, 35, maxifix: true);
   static const pocket = ConnectionFitting._(ConnectionKind.pocket, 9.525, 0);
-  static const woodScrew = ConnectionFitting._(
-    ConnectionKind.woodScrew,
-    4.5,
-    0,
-    pilot: 3,
-  );
+  static const woodScrew = ConnectionFitting.screw(4.5, 50, 3);
 
   static const values = [
     screw4x50,
@@ -104,7 +101,14 @@ class ConnectionFitting implements FittingChoice {
     mini34,
     maxi35,
     pocket,
+    ConnectionFitting.screw(3.5, 25, 2.5),
+    ConnectionFitting.screw(4, 35, 3),
     woodScrew,
+    ConnectionFitting.screw(5, 70, 3.5),
+    ConnectionFitting.screw(5, 80, 3.5),
+    ConnectionFitting.screw(6, 100, 4),
+    ConnectionFitting.screw(6, 120, 4),
+    ConnectionFitting.screw(6, 140, 4),
   ];
   @override
   final ConnectionKind kind;
@@ -119,7 +123,7 @@ class ConnectionFitting implements FittingChoice {
     return switch (kind) {
       ConnectionKind.dowel when diameter == 0 => '$l ${units.symbol}',
       ConnectionKind.dowel ||
-      ConnectionKind.confirmat => '$d × $l ${units.symbol}',
+      ConnectionKind.confirmat || ConnectionKind.woodScrew => '$d × $l ${units.symbol}',
       ConnectionKind.minifix => '$familyLabel Ø$d · $l ${units.symbol}',
       _ => kind.label,
     };
@@ -128,7 +132,7 @@ class ConnectionFitting implements FittingChoice {
   @override
   String get label => switch (kind) {
     ConnectionKind.dowel ||
-    ConnectionKind.confirmat => '${kind.label} $sizeLabel',
+    ConnectionKind.confirmat || ConnectionKind.woodScrew => '${kind.label} $sizeLabel',
     _ => sizeLabel,
   };
 }

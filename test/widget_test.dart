@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:neprosto/editor/desk_text_field.dart';
 import 'package:neprosto/editor/desktop.dart';
 import 'package:flutter/services.dart';
@@ -2458,7 +2460,8 @@ void main() {
       await t.pumpAndSettle();
       expect(painter().selectedDimension, same(d));
       final row = find.byKey(ObjectKey(d));
-      expect(t.widget<Semantics>(row).properties.selected, isTrue);
+      final selectable = find.descendant(of: row, matching: find.byType(DeskListRow));
+      expect(t.getSemantics(selectable).flagsCollection.isSelected, Tristate.isTrue);
       await t.tapAt(center + const Offset(0, 42));
       await t.pump();
       expect(e.selectedDimension, isNull);
