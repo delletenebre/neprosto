@@ -2,6 +2,7 @@
 
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -14,7 +15,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get layFaceDown => 'Положить этой гранью вниз';
 
   @override
-  String get stockTurnHint => 'Выберите плоскость и нажмите стрелку −90° или +90° на заготовке.';
+  String get stockTurnHint =>
+      'Выберите плоскость и нажмите стрелку −90° или +90° на заготовке.';
 
   @override
   String linkToHole(int number) {
@@ -126,7 +128,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get fittingInvalid => 'Проверьте название, размеры и отверстия.';
 
   @override
-  String get fittingDepthNeeded => 'Для этой схемы нужна глубина сверления. Укажите её в поле «Общая глубина».';
+  String get fittingDepthNeeded =>
+      'Для этой схемы нужна глубина сверления. Укажите её в поле «Общая глубина».';
 
   @override
   String fittingSurfaceNeeded(String surface) {
@@ -137,10 +140,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get fittingLoadError => 'Не удалось прочитать библиотеку крепежей.';
 
   @override
-  String get fittingAddPoint => 'Щёлкните на схеме, чтобы добавить центр отверстия.';
+  String get fittingAddPoint =>
+      'Щёлкните на схеме, чтобы добавить центр отверстия.';
 
   @override
-  String get fittingOriginHint => '0 — точка установки. X направлен вправо, Y вниз. Щёлкните отверстие для правки.';
+  String get fittingOriginHint =>
+      '0 — точка установки. X направлен вправо, Y вниз. Щёлкните отверстие для правки.';
 
   @override
   String get editConnection => 'Изменить';
@@ -149,7 +154,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get addConnectionHere => 'Добавить';
 
   @override
-  String get connectionSelectToEdit => 'Выберите крепёж для правки или две соприкасающиеся детали для нового соединения.';
+  String get connectionSelectToEdit =>
+      'Выберите крепёж для правки или две соприкасающиеся детали для нового соединения.';
 
   @override
   String get connectionsTool => 'Соединения';
@@ -176,10 +182,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get connectionSizePositive => 'Введите положительные размеры.';
 
   @override
-  String get connectionPilotSmaller => 'Диаметр направляющего отверстия должен быть меньше диаметра конфирмата.';
+  String get connectionPilotSmaller =>
+      'Диаметр направляющего отверстия должен быть меньше диаметра конфирмата.';
 
   @override
-  String get connectionSizeDoesNotFit => 'Выберите размер, который помещается в этих деталях.';
+  String get connectionSizeDoesNotFit =>
+      'Выберите размер, который помещается в этих деталях.';
 
   @override
   String get connectionClick => 'Клик';
@@ -205,10 +213,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get connectionWoodScrew => 'Саморез по дереву';
 
   @override
-  String get connectionTouchRequired => 'Выберите две детали, которые соприкасаются гранями';
+  String get connectionTouchRequired =>
+      'Выберите две детали, которые соприкасаются гранями';
 
   @override
-  String get connectionLayoutUnavailable => 'Для этих деталей не получается разместить выбранный крепёж. Проверьте положение деталей или параметры присадки.';
+  String get connectionLayoutUnavailable =>
+      'Для этих деталей не получается разместить выбранный крепёж. Проверьте положение деталей или параметры присадки.';
 
   @override
   String get confirmat => 'Конфирмат';
@@ -407,7 +417,12 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String sketchEndHint(Object part, Object width, Object thickness, Object unit) {
+  String sketchEndHint(
+    Object part,
+    Object width,
+    Object thickness,
+    Object unit,
+  ) {
     return '$part · $width × $thickness $unit · укажите конец';
   }
 
@@ -513,7 +528,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get upper => 'Верхний';
 
   @override
-  String get fixedDimensionsFillSpan => 'Весь габарит занят фиксированными размерами';
+  String get fixedDimensionsFillSpan =>
+      'Весь габарит занят фиксированными размерами';
 
   @override
   String get view => 'Вид';
@@ -551,22 +567,27 @@ class AppLocalizationsRu extends AppLocalizations {
   String get alwaysVisible => 'Всегда видны';
 
   @override
-  String get shortcutKeyHint => 'Выберите букву, цифру, стрелку или функциональную клавишу';
+  String get shortcutKeyHint =>
+      'Выберите букву, цифру, стрелку или функциональную клавишу';
 
   @override
   String get selectTheSecondShelf => 'Выберите вторую полку';
 
   @override
-  String get selectWorkPlaneFace => 'Щёлкните по нужной поверхности детали на чертеже';
+  String get selectWorkPlaneFace =>
+      'Щёлкните по нужной поверхности детали на чертеже';
 
   @override
-  String get chooseParallelShelf => 'Выберите другую полку с общей проекцией и параллельной гранью';
+  String get chooseParallelShelf =>
+      'Выберите другую полку с общей проекцией и параллельной гранью';
 
   @override
-  String get chooseAlignmentHint => 'Укажите точки на двух деталях или задайте выравнивание в панели';
+  String get chooseAlignmentHint =>
+      'Укажите точки на двух деталях или задайте выравнивание в панели';
 
   @override
-  String get chooseMovingAnchor => '2 из 2. Укажите точку на перемещаемой детали.';
+  String get chooseMovingAnchor =>
+      '2 из 2. Укажите точку на перемещаемой детали.';
 
   @override
   String get selectAnAnchorOnThePart => 'Выберите опору на детали';
@@ -698,7 +719,8 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get matchingSectionsRequired => 'Для симметричного стыка выберите одинаковые сечения';
+  String get matchingSectionsRequired =>
+      'Для симметричного стыка выберите одинаковые сечения';
 
   @override
   String bothStops(Object first, Object second) {
@@ -718,7 +740,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get rightToNextStop => 'До упора вправо';
 
   @override
-  String get addASecondPartToAlignThem => 'Добавьте вторую деталь для выравнивания';
+  String get addASecondPartToAlignThem =>
+      'Добавьте вторую деталь для выравнивания';
 
   @override
   String get duplicate => 'Дублировать';
@@ -774,7 +797,8 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get autosaveFilesHint => 'Изменения записываются в файлы открытых проектов. Новые проекты хранятся как локальные черновики.';
+  String get autosaveFilesHint =>
+      'Изменения записываются в файлы открытых проектов. Новые проекты хранятся как локальные черновики.';
 
   @override
   String measureShortcut(Object shortcut) {
@@ -847,10 +871,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pressKeys => 'Нажмите клавиши…';
 
   @override
-  String get recordShortcutHint => 'Нажмите на сочетание и введите новое. Esc отменяет ввод.';
+  String get recordShortcutHint =>
+      'Нажмите на сочетание и введите новое. Esc отменяет ввод.';
 
   @override
-  String get rotationInputHint => 'Нажмите стрелку для поворота на 90° или введите угол';
+  String get rotationInputHint =>
+      'Нажмите стрелку для поворота на 90° или введите угол';
 
   @override
   String get partName => 'Название детали';
@@ -903,7 +929,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get draftSaveError => 'Не удалось записать черновик';
 
   @override
-  String get updateProjectError => 'Не удалось обновить файл. Используйте «Сохранить как…».';
+  String get updateProjectError =>
+      'Не удалось обновить файл. Используйте «Сохранить как…».';
 
   @override
   String get draftOpenError => 'Не удалось открыть локальный черновик';
@@ -918,13 +945,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsSaveError => 'Не удалось сохранить настройки';
 
   @override
-  String get saveProjectError => 'Не удалось сохранить проект. Используйте «Сохранить как…».';
+  String get saveProjectError =>
+      'Не удалось сохранить проект. Используйте «Сохранить как…».';
 
   @override
   String get snapSaveError => 'Не удалось сохранить режим привязки';
 
   @override
-  String get workbookSaveError => 'Не удалось сохранить файл Excel. Попробуйте ещё раз.';
+  String get workbookSaveError =>
+      'Не удалось сохранить файл Excel. Попробуйте ещё раз.';
 
   @override
   String get unknownProjectFormat => 'Неизвестный формат проекта';
@@ -939,7 +968,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get invalidVector => 'Некорректный вектор';
 
   @override
-  String get invalidWorkspaceDimensions => 'Некорректный размер рабочего пространства';
+  String get invalidWorkspaceDimensions =>
+      'Некорректный размер рабочего пространства';
 
   @override
   String get invalidEndCut => 'Некорректный торец';
@@ -983,7 +1013,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get choosePartPosition => 'Выбрать место';
 
   @override
-  String get placePartHint => 'Щёлкните, чтобы поставить деталь. Esc — отменить.';
+  String get placePartHint =>
+      'Щёлкните, чтобы поставить деталь. Esc — отменить.';
 
   @override
   String get hiddenParts => 'Скрытые детали';
@@ -1101,7 +1132,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get rightClick => 'ПКМ';
 
   @override
-  String get moveResizeHint => 'Перетащите деталь, чтобы переместить её. Shift + перетаскивание края меняет размер.';
+  String get moveResizeHint =>
+      'Перетащите деталь, чтобы переместить её. Shift + перетаскивание края меняет размер.';
 
   @override
   String get cubeFront => 'Перед';
@@ -1239,10 +1271,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get rightHand => 'Правый';
 
   @override
-  String get multiSelectionMenuHint => 'Правый щелчок по выделению — действия со всеми выбранными деталями';
+  String get multiSelectionMenuHint =>
+      'Правый щелчок по выделению — действия со всеми выбранными деталями';
 
   @override
-  String get continuousDragHint => 'При перетаскивании положение и длина меняются плавно.';
+  String get continuousDragHint =>
+      'При перетаскивании положение и длина меняются плавно.';
 
   @override
   String get zoomIn => 'Приблизить';
@@ -1456,7 +1490,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get viewRight => 'Справа';
 
   @override
-  String stepExample(Object step, Object unit, Object examples, Object exampleUnit) {
+  String stepExample(
+    Object step,
+    Object unit,
+    Object examples,
+    Object exampleUnit,
+  ) {
     return 'Стрелка сдвигает деталь на $step $unit. При растягивании длина меняется шагами, например $examples $exampleUnit.';
   }
 
@@ -1519,13 +1558,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get jointApplyCut => 'Подрезать';
 
   @override
-  String get jointNoCommonCut => 'Выбранные торцы не сходятся по одной плоскости. Проверьте торцы и положение деталей.';
+  String get jointNoCommonCut =>
+      'Выбранные торцы не сходятся по одной плоскости. Проверьте торцы и положение деталей.';
 
   @override
-  String get jointCutOutsideStock => 'Линия реза выходит за торец заготовки. Проверьте нахлёст деталей.';
+  String get jointCutOutsideStock =>
+      'Линия реза выходит за торец заготовки. Проверьте нахлёст деталей.';
 
   @override
-  String get jointNoFaceCut => 'На опоре нет грани для сквозного запила выбранной детали. Проверьте положение деталей.';
+  String get jointNoFaceCut =>
+      'На опоре нет грани для сквозного запила выбранной детали. Проверьте положение деталей.';
 
   @override
   String get corner => 'Угол';
@@ -1565,7 +1607,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get setTheSecondDimensionPoint => 'Укажите вторую точку размера';
 
   @override
-  String get setTheSourceAnchorOnThePart => '1 из 2. Щёлкните по исходной точке на перемещаемой детали.';
+  String get setTheSourceAnchorOnThePart =>
+      '1 из 2. Щёлкните по исходной точке на перемещаемой детали.';
 
   @override
   String get setTheEndOfThePart => 'Укажите конец детали';
@@ -1574,7 +1617,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get setTheStartOfThePart => 'Укажите начальную точку детали';
 
   @override
-  String get setTheDestinationAnchor => '2 из 2. Щёлкните там, куда нужно переместить эту точку.';
+  String get setTheDestinationAnchor =>
+      '2 из 2. Щёлкните там, куда нужно переместить эту точку.';
 
   @override
   String get setTheFirstDimensionPoint => 'Укажите первую точку размера';
@@ -1609,7 +1653,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get brusDrafts => 'Черновики Брус';
 
   @override
-  String get browserDraftsHint => 'Черновики открытых вкладок сохраняются в этом браузере.';
+  String get browserDraftsHint =>
+      'Черновики открытых вкладок сохраняются в этом браузере.';
 
   @override
   String get drawing => 'Чертёж';
@@ -1636,7 +1681,8 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get clickAReferenceInTheDrawingOr => 'Щёлкните по опоре на чертеже или выберите её из списка.';
+  String get clickAReferenceInTheDrawingOr =>
+      'Щёлкните по опоре на чертеже или выберите её из списка.';
 
   @override
   String get clickTheReferencePart => 'Щёлкните по опорной детали';
@@ -2044,7 +2090,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get boltBoreDepth => 'Глубина с торца';
 
   @override
-  String get boltBoreInvalid => 'Укажите диаметр и положение оси так, чтобы сверло помещалось в торце, а ось попадала в основное отверстие.';
+  String get boltBoreInvalid =>
+      'Укажите диаметр и положение оси так, чтобы сверло помещалось в торце, а ось попадала в основное отверстие.';
 
   @override
   String get drillingParameters => 'Параметры сверления';
@@ -2070,7 +2117,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get boreCount => 'Количество отверстий';
 
   @override
-  String get boreOutsidePanel => 'Задайте отступ так, чтобы отверстие помещалось на детали.';
+  String get boreOutsidePanel =>
+      'Задайте отступ так, чтобы отверстие помещалось на детали.';
 
   @override
   String get enterBoreCount => 'Введите целое количество отверстий от 1.';
@@ -2079,13 +2127,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get boreEndOffsets => 'Отступы до центров отверстий';
 
   @override
-  String get boreEndMarginsInvalid => 'Укажите отступы от торцов так, чтобы отверстия помещались на детали.';
+  String get boreEndMarginsInvalid =>
+      'Укажите отступы от торцов так, чтобы отверстия помещались на детали.';
 
   @override
-  String get boreSpacingInvalid => 'Для такого количества и отступов отверстия расположены слишком близко.';
+  String get boreSpacingInvalid =>
+      'Для такого количества и отступов отверстия расположены слишком близко.';
 
   @override
-  String get boreCollision => 'Новое отверстие пересекает существующее. Измените отступы или количество.';
+  String get boreCollision =>
+      'Новое отверстие пересекает существующее. Измените отступы или количество.';
 
   @override
   String get addBoreRow => 'Добавить отверстия';
@@ -2103,7 +2154,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get fromTop => 'От верхнего края';
 
   @override
-  String get invalidHole => 'Проверьте диаметр и отступы от краёв. Глубина глухого отверстия должна быть меньше толщины детали.';
+  String get invalidHole =>
+      'Проверьте диаметр и отступы от краёв. Глубина глухого отверстия должна быть меньше толщины детали.';
 
   @override
   String get ordinaryPart => 'Элемент';
@@ -2277,19 +2329,24 @@ class AppLocalizationsRu extends AppLocalizations {
   String get gatePicket => 'Штакетина';
 
   @override
-  String get framingNote => 'Показаны лаги и распорки до укладки настила. Опоры, пролёт, сорт древесины, настил и крепёж рассчитывают по местным нагрузкам.';
+  String get framingNote =>
+      'Показаны лаги и распорки до укладки настила. Опоры, пролёт, сорт древесины, настил и крепёж рассчитывают по местным нагрузкам.';
 
   @override
-  String get roofNote => 'Эскиз для привязки к участку. Фундамент, анкеры, кровлю и соединения подбирают по грунту, снегу, ветру и сейсмике региона.';
+  String get roofNote =>
+      'Эскиз для привязки к участку. Фундамент, анкеры, кровлю и соединения подбирают по грунту, снегу, ветру и сейсмике региона.';
 
   @override
-  String get porchNote => 'Привяжите отметку площадки к порогу и ходу двери. Для строительства проверьте фундамент, ступени, ограждения и крепления по местным нормам.';
+  String get porchNote =>
+      'Привяжите отметку площадки к порогу и ходу двери. Для строительства проверьте фундамент, ступени, ограждения и крепления по местным нормам.';
 
   @override
-  String get doorNote => 'Показано дверное полотно. Монтажные зазоры, коробку и петли подбирают по проёму и массе полотна.';
+  String get doorNote =>
+      'Показано дверное полотно. Монтажные зазоры, коробку и петли подбирают по проёму и массе полотна.';
 
   @override
-  String get gateNote => 'Петли слева при взгляде со стороны подкоса. Подкос опирается на нижнюю перекладину у петель и поддерживает верхний свободный угол.';
+  String get gateNote =>
+      'Петли слева при взгляде со стороны подкоса. Подкос опирается на нижнюю перекладину у петель и поддерживает верхний свободный угол.';
 
   @override
   String get templateShedFloor => 'Каркас пола бытовки с распорками «ёлочкой»';
@@ -2307,7 +2364,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get templateGardenGate => 'Штакетная калитка с подкосом';
 
   @override
-  String get wallFrameNote => 'Показан каркас до обшивки. По местным нагрузкам рассчитывают стойки, перемычки, обшивку или укосины для жёсткости и анкеровку стен.';
+  String get wallFrameNote =>
+      'Показан каркас до обшивки. По местным нагрузкам рассчитывают стойки, перемычки, обшивку или укосины для жёсткости и анкеровку стен.';
 
   @override
   String get templateSignatureCabinet => 'Фирменная тумба NeProSto';
@@ -2386,7 +2444,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get resetEndCut => 'Сбросить углы';
 
   @override
-  String get cutsIntersect => 'Срезы пересекаются или оставляют слишком короткую кромку. Уменьшите угол одного из торцов.';
+  String get cutsIntersect =>
+      'Срезы пересекаются или оставляют слишком короткую кромку. Уменьшите угол одного из торцов.';
 
   @override
   String angleToLongEdge(String angle) {
@@ -2418,7 +2477,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get rabbetRemove => 'Убрать фальц';
 
   @override
-  String get invalidRabbet => 'Задайте положительные ширину и глубину. Между фальцами и до противоположной грани должен оставаться материал.';
+  String get invalidRabbet =>
+      'Задайте положительные ширину и глубину. Между фальцами и до противоположной грани должен оставаться материал.';
 
   @override
   String get templateLaptopTray => 'Поднос для ноутбука';
@@ -2499,28 +2559,36 @@ class AppLocalizationsRu extends AppLocalizations {
   String get planDrawing => 'Чертёж оригинала (ZIP)';
 
   @override
-  String get planAdaptation => 'Модель адаптирована для редактора. В раскрой входят деревянные детали.';
+  String get planAdaptation =>
+      'Модель адаптирована для редактора. В раскрой входят деревянные детали.';
 
   @override
-  String get planHardwareHooks => 'Предусмотрите три крючка и подвесы для стены.';
+  String get planHardwareHooks =>
+      'Предусмотрите три крючка и подвесы для стены.';
 
   @override
-  String get planShutterNote => 'Между створками оставлено по 3 мм под петли. Уточните зазоры по выбранной фурнитуре.';
+  String get planShutterNote =>
+      'Между створками оставлено по 3 мм под петли. Уточните зазоры по выбранной фурнитуре.';
 
   @override
-  String get planLadderNote => 'Декоративная вешалка для пледов. Предусмотрите фиксацию к стене.';
+  String get planLadderNote =>
+      'Декоративная вешалка для пледов. Предусмотрите фиксацию к стене.';
 
   @override
-  String get planChestNote => 'Для крышки нужны петли и опора, удерживающая её открытой.';
+  String get planChestNote =>
+      'Для крышки нужны петли и опора, удерживающая её открытой.';
 
   @override
-  String get planMirrorNote => 'Отдельно нужны зеркало 407 × 1525 мм, крепление полотна и фиксация рамы к стене.';
+  String get planMirrorNote =>
+      'Отдельно нужны зеркало 407 × 1525 мм, крепление полотна и фиксация рамы к стене.';
 
   @override
-  String get planRoundedNote => 'Показаны прямоугольные заготовки. Скруглите контактные кромки при отделке.';
+  String get planRoundedNote =>
+      'Показаны прямоугольные заготовки. Скруглите контактные кромки при отделке.';
 
   @override
-  String get planTrivetNote => 'Вариант по рисунку Craftsmanspace: два слоя реек 12 × 7 мм склеиваются крест-накрест.';
+  String get planTrivetNote =>
+      'Вариант по рисунку Craftsmanspace: два слоя реек 12 × 7 мм склеиваются крест-накрест.';
 
   @override
   String get roomKitchen => 'Кухня';
@@ -2598,106 +2666,140 @@ class AppLocalizationsRu extends AppLocalizations {
   String get bedRim => 'Борт грядки с запилами';
 
   @override
-  String get assembleHoodCabinet => 'Дно и крышку стяните с боковинами конфирматами. Полки закрепите между боковинами и щеками короба, лицевую стенку короба прикрутите съёмно. Труба проходит через два соосных отверстия. Положение и диаметр прохода, точки крепления снизу и высоту установки сверьте с монтажным шаблоном вашей вытяжки. Дверцы навесьте на чашечные петли, шкаф закрепите через монтажные планки.';
+  String get assembleHoodCabinet =>
+      'Дно и крышку стяните с боковинами конфирматами. Полки закрепите между боковинами и щеками короба, лицевую стенку короба прикрутите съёмно. Труба проходит через два соосных отверстия. Положение и диаметр прохода, точки крепления снизу и высоту установки сверьте с монтажным шаблоном вашей вытяжки. Дверцы навесьте на чашечные петли, шкаф закрепите через монтажные планки.';
 
   @override
-  String get assembleSinkBase => 'Дно и верхние стяжки соедините с боковинами конфирматами, цоколь прикрутите с внутренней стороны. Стяжки связывают открытый верх под столешницей. Задняя перемычка оставляет доступ к водопроводу и сливу.';
+  String get assembleSinkBase =>
+      'Дно и верхние стяжки соедините с боковинами конфирматами, цоколь прикрутите с внутренней стороны. Стяжки связывают открытый верх под столешницей. Задняя перемычка оставляет доступ к водопроводу и сливу.';
 
   @override
-  String get assemblePantryShelf => 'Полки закрепите между боковинами винтами через боковые стенки. Передние ограничители прикрутите к торцам боковин. Высокий узкий стеллаж закрепите к стене.';
+  String get assemblePantryShelf =>
+      'Полки закрепите между боковинами винтами через боковые стенки. Передние ограничители прикрутите к торцам боковин. Высокий узкий стеллаж закрепите к стене.';
 
   @override
-  String get assembleDiningTable => 'Сначала соберите две рамные опоры, стянув поперечины с ножками болтами. Прикрепите каждую доску столешницы к обеим рамам снизу, оставив между досками зазоры.';
+  String get assembleDiningTable =>
+      'Сначала соберите две рамные опоры, стянув поперечины с ножками болтами. Прикрепите каждую доску столешницы к обеим рамам снизу, оставив между досками зазоры.';
 
   @override
-  String get assembleSignatureCabinet => 'Соберите ступенчатый корпус на шкантах и клею, затем приклейте лицевые планки. Задние стенки удерживают корпус прямоугольным. Навесьте фасад на петли, круглое сквозное отверстие служит ручкой.';
+  String get assembleSignatureCabinet =>
+      'Соберите ступенчатый корпус на шкантах и клею, затем приклейте лицевые планки. Задние стенки удерживают корпус прямоугольным. Навесьте фасад на петли, круглое сквозное отверстие служит ручкой.';
 
   @override
-  String get assembleBookcase => 'Соберите две боковые рамы, прикрутив поперечины к стойкам. Закрепите опорные бруски и привинтите доски каждой полки к обеим опорам. Верх стеллажа закрепите к стене.';
+  String get assembleBookcase =>
+      'Соберите две боковые рамы, прикрутив поперечины к стойкам. Закрепите опорные бруски и привинтите доски каждой полки к обеим опорам. Верх стеллажа закрепите к стене.';
 
   @override
-  String get assembleCoffeeTable => 'Соедините царги с ножками на шкантах с клеем. Нижнюю полку уложите на планки между царгами. Фанерную столешницу закрепите снизу через угловые крепления.';
+  String get assembleCoffeeTable =>
+      'Соедините царги с ножками на шкантах с клеем. Нижнюю полку уложите на планки между царгами. Фанерную столешницу закрепите снизу через угловые крепления.';
 
   @override
-  String get assembleTvStand => 'Соедините панели корпуса и перегородки конфирматами. Закрепите спинку по периметру и к перегородкам. Крайние секции закрываются накладными фасадами, средняя остаётся открытой.';
+  String get assembleTvStand =>
+      'Соедините панели корпуса и перегородки конфирматами. Закрепите спинку по периметру и к перегородкам. Крайние секции закрываются накладными фасадами, средняя остаётся открытой.';
 
   @override
-  String get assembleBedroomWardrobe => 'Стяните дно, крышку и перегородки конфирматами. Поставьте штанги на держатели, закрепите полки и задние панели. Петли навесьте со стороны, указанной у каждой двери. Высокий корпус закрепите к стене.';
+  String get assembleBedroomWardrobe =>
+      'Стяните дно, крышку и перегородки конфирматами. Поставьте штанги на держатели, закрепите полки и задние панели. Петли навесьте со стороны, указанной у каждой двери. Высокий корпус закрепите к стене.';
 
   @override
-  String get assemblePlatformBed => 'Царги соедините разборными кроватными стяжками. Изнутри прикрутите опорные рейки. Центральную балку поставьте на отдельные ножки и закрепите к торцевым царгам. Ламели опираются на три линии и фиксируются от сдвига.';
+  String get assemblePlatformBed =>
+      'Царги соедините разборными кроватными стяжками. Изнутри прикрутите опорные рейки. Центральную балку поставьте на отдельные ножки и закрепите к торцевым царгам. Ламели опираются на три линии и фиксируются от сдвига.';
 
   @override
-  String get assembleDrawerChest => 'Корпус соберите на конфирматах. Дно и заднюю стенку каждого ящика соедините с боковинами, затем закрепите фасад изнутри. Парные направляющие ставьте на одной высоте с учётом бокового зазора выбранного комплекта. Корпус закрепите к стене.';
+  String get assembleDrawerChest =>
+      'Корпус соберите на конфирматах. Дно и заднюю стенку каждого ящика соедините с боковинами, затем закрепите фасад изнутри. Парные направляющие ставьте на одной высоте с учётом бокового зазора выбранного комплекта. Корпус закрепите к стене.';
 
   @override
-  String get assembleToyChest => 'Склейте парные стойки. Торцы досок стенок и нижней обвязки притяните к стойкам косыми шурупами через карманы с внутренней стороны. Доски дна прикрутите сверху к обвязке, планки крышки — снизу к поперечинам. Рояльную петлю поставьте вдоль верхней задней доски. Подберите упор под вес крышки, чтобы он удерживал её в любом положении. Оставьте вентиляционные щели открытыми.';
+  String get assembleToyChest =>
+      'Склейте парные стойки. Торцы досок стенок и нижней обвязки притяните к стойкам косыми шурупами через карманы с внутренней стороны. Доски дна прикрутите сверху к обвязке, планки крышки — снизу к поперечинам. Рояльную петлю поставьте вдоль верхней задней доски. Подберите упор под вес крышки, чтобы он удерживал её в любом положении. Оставьте вентиляционные щели открытыми.';
 
   @override
-  String get assembleCubeShelf => 'Начните с общей нижней панели. Ступени собирайте снизу вверх на шкантах и мебельных стяжках, пока доступны торцы полок. Собранный стеллаж закрепите к стене.';
+  String get assembleCubeShelf =>
+      'Начните с общей нижней панели. Ступени собирайте снизу вверх на шкантах и мебельных стяжках, пока доступны торцы полок. Собранный стеллаж закрепите к стене.';
 
   @override
-  String get assembleStepStool => 'Склейте фанерные боковины с подступенками на шкантах. Проступи положите сверху на опоры и закрепите потайными шурупами. Проверьте, что обе боковины стоят на полу всей нижней кромкой.';
+  String get assembleStepStool =>
+      'Склейте фанерные боковины с подступенками на шкантах. Проступи положите сверху на опоры и закрепите потайными шурупами. Проверьте, что обе боковины стоят на полу всей нижней кромкой.';
 
   @override
-  String get assembleShoeBench => 'Соберите цоколь, поставьте на него дно. Стенки и перегородки стяните с сиденьем и дном на шкантах с клеем. Заднюю панель закрепите по краям, чтобы скамья сохраняла форму.';
+  String get assembleShoeBench =>
+      'Соберите цоколь, поставьте на него дно. Стенки и перегородки стяните с сиденьем и дном на шкантах с клеем. Заднюю панель закрепите по краям, чтобы скамья сохраняла форму.';
 
   @override
-  String get assembleConsoleTable => 'Стяните боковины с верхней и нижней панелями. Полки соедините с перегородками шкантами при сборке каждой секции. Для узкой консоли предусмотрите крепление к стене.';
+  String get assembleConsoleTable =>
+      'Стяните боковины с верхней и нижней панелями. Полки соедините с перегородками шкантами при сборке каждой секции. Для узкой консоли предусмотрите крепление к стене.';
 
   @override
-  String get assembleMirrorFrame => 'Поперечины соедините со стойками на шкантах. Соберите проставки, запилите их задние торцы по модели и закрепите раму к стене. Зеркало установите на отдельные держатели для стекла.';
+  String get assembleMirrorFrame =>
+      'Поперечины соедините со стойками на шкантах. Соберите проставки, запилите их задние торцы по модели и закрепите раму к стене. Зеркало установите на отдельные держатели для стекла.';
 
   @override
-  String get assembleBasinShelf => 'У каждой полки передняя часть и два крыла образуют открытый назад вырез под сифон. Соедините их на шкантах с влагостойким клеем, затем закрепите между боковинами. Монтажные планки за крыльями притяните к стене, торцы фанеры защитите от влаги.';
+  String get assembleBasinShelf =>
+      'У каждой полки передняя часть и два крыла образуют открытый назад вырез под сифон. Соедините их на шкантах с влагостойким клеем, затем закрепите между боковинами. Монтажные планки за крыльями притяните к стене, торцы фанеры защитите от влаги.';
 
   @override
-  String get assembleBlanketLadder => 'Перекладины соедините со стойками на двух шкантах с каждой стороны, зафиксировав их от проворачивания. Верх закрепите к стене. Лестница предназначена для полотенец.';
+  String get assembleBlanketLadder =>
+      'Перекладины соедините со стойками на двух шкантах с каждой стороны, зафиксировав их от проворачивания. Верх закрепите к стене. Лестница предназначена для полотенец.';
 
   @override
-  String get assembleWritingDesk => 'Столешница опирается на боковину и тумбу с полками. Соедините панели конфирматами, затем закрепите задние перемычки между опорами. Перемычки удерживают стол от бокового раскачивания.';
+  String get assembleWritingDesk =>
+      'Столешница опирается на боковину и тумбу с полками. Соедините панели конфирматами, затем закрепите задние перемычки между опорами. Перемычки удерживают стол от бокового раскачивания.';
 
   @override
-  String get assembleWallShelf => 'Прикрутите поперечные бруски к задней рейке. Закрепите рейку на несущем основании стены, наденьте фанерный кожух и прикрутите его к каркасу снизу.';
+  String get assembleWallShelf =>
+      'Прикрутите поперечные бруски к задней рейке. Закрепите рейку на несущем основании стены, наденьте фанерный кожух и прикрутите его к каркасу снизу.';
 
   @override
-  String get assembleFileTrays => 'Приклейте опорные рейки попарно на одной высоте. Вложите в каждый ярус фанерную полку и закрепите заднюю стенку, чтобы боковины не расходились.';
+  String get assembleFileTrays =>
+      'Приклейте опорные рейки попарно на одной высоте. Вложите в каждый ярус фанерную полку и закрепите заднюю стенку, чтобы боковины не расходились.';
 
   @override
-  String get assembleWorkbench => 'Склейте ножки и обе половины наборной столешницы по отдельности. Царги стяните с ножками болтами. Половины столешницы закрепите к подстолью снизу, сохранив продольный просвет и возможность сезонного движения древесины.';
+  String get assembleWorkbench =>
+      'Склейте ножки и обе половины наборной столешницы по отдельности. Царги стяните с ножками болтами. Половины столешницы закрепите к подстолью снизу, сохранив продольный просвет и возможность сезонного движения древесины.';
 
   @override
-  String get assembleSawhorse => 'Запилите торцы наклонных ножек по модели, чтобы они опирались на пол и под верхнюю доску всей плоскостью. Стяните боковые фартуки с ножками болтами и закрепите нижние распорки.';
+  String get assembleSawhorse =>
+      'Запилите торцы наклонных ножек по модели, чтобы они опирались на пол и под верхнюю доску всей плоскостью. Стяните боковые фартуки с ножками болтами и закрепите нижние распорки.';
 
   @override
-  String get assembleMachineStand => 'Соберите две торцевые рамы, стяните их продольными царгами. Закрепите фанерные настилы сверху к обвязке. Нижняя полка состоит из трёх частей и обходит ножки.';
+  String get assembleMachineStand =>
+      'Соберите две торцевые рамы, стяните их продольными царгами. Закрепите фанерные настилы сверху к обвязке. Нижняя полка состоит из трёх частей и обходит ножки.';
 
   @override
-  String get assembleRaisedBed => 'Доски стенок прикрутите снаружи к угловым и средним стойкам уличными шурупами. Средние стойки соедините поперечной стяжкой. Все четыре верхних борта запилите с обоих концов под 45° и закрепите сверху к стойкам.';
+  String get assembleRaisedBed =>
+      'Доски стенок прикрутите снаружи к угловым и средним стойкам уличными шурупами. Средние стойки соедините поперечной стяжкой. Все четыре верхних борта запилите с обоих концов под 45° и закрепите сверху к стойкам.';
 
   @override
-  String get assembleBench => 'Соедините продольные и поперечные царги с ножками шкантами на клею или косыми шурупами изнутри. Выставьте одинаковые зазоры между планками сиденья и прикрутите их сверху к царгам.';
+  String get assembleBench =>
+      'Соедините продольные и поперечные царги с ножками шкантами на клею или косыми шурупами изнутри. Выставьте одинаковые зазоры между планками сиденья и прикрутите их сверху к царгам.';
 
   @override
-  String get assemblePicnicTable => 'Сначала соберите две А-образные опоры. Скошенные ножки соедините с поперечинами сквозными болтами и шайбами. Положите доски стола и сидений на опоры, закрепите их сверху, затем установите продольную стяжку.';
+  String get assemblePicnicTable =>
+      'Сначала соберите две А-образные опоры. Скошенные ножки соедините с поперечинами сквозными болтами и шайбами. Положите доски стола и сидений на опоры, закрепите их сверху, затем установите продольную стяжку.';
 
   @override
-  String get assembleChaise => 'Соберите боковые рамы. Спинку закрепите в заданном наклоне на болтах, выдерживая запилы опор. Прикрутите рейки сиденья и спинки к обеим боковинам, оставив зазоры для стока воды.';
+  String get assembleChaise =>
+      'Соберите боковые рамы. Спинку закрепите в заданном наклоне на болтах, выдерживая запилы опор. Прикрутите рейки сиденья и спинки к обеим боковинам, оставив зазоры для стока воды.';
 
   @override
-  String get assemblePottingBench => 'Соберите каркас из стоек и царг на уличных шурупах. Настил столешницы закрепите на поперечинах, оставив проём для съёмного лотка. Задние стойки несут отдельную верхнюю полку.';
+  String get assemblePottingBench =>
+      'Соберите каркас из стоек и царг на уличных шурупах. Настил столешницы закрепите на поперечинах, оставив проём для съёмного лотка. Задние стойки несут отдельную верхнюю полку.';
 
   @override
-  String get assembleLogStore => 'Стяните стойки продольной обвязкой, положите доски пола на поперечины. Верхние торцы стоек запилите по уклону крыши. Рейки стен закрепите с зазорами для проветривания дров.';
+  String get assembleLogStore =>
+      'Стяните стойки продольной обвязкой, положите доски пола на поперечины. Верхние торцы стоек запилите по уклону крыши. Рейки стен закрепите с зазорами для проветривания дров.';
 
   @override
-  String get assembleGardenGate => 'Прикрутите штакетины к двум поперечинам. Запилите подкос так, чтобы он упирался торцами в обе перекладины и передавал нагрузку от верхнего свободного угла к нижней петле. Петли крепите в поперечины.';
+  String get assembleGardenGate =>
+      'Прикрутите штакетины к двум поперечинам. Запилите подкос так, чтобы он упирался торцами в обе перекладины и передавал нагрузку от верхнего свободного угла к нижней петле. Петли крепите в поперечины.';
 
   @override
-  String get assembleBirdhouse => 'Сведите запиленные кромки скатов в коньке. Торцевые панели и дно прикрутите к скатам через предварительно просверленные отверстия. Один торец закрепите съёмно для очистки.';
+  String get assembleBirdhouse =>
+      'Сведите запиленные кромки скатов в коньке. Торцевые панели и дно прикрутите к скатам через предварительно просверленные отверстия. Один торец закрепите съёмно для очистки.';
 
   @override
-  String get assemblePorch => 'Соберите рамы ступеней и площадки, закрепите настил к поперечинам. Стойки ограждения стяните с рамой болтами. Поручень подрежьте под уклон и закрепите на стойках. Крепление к основанию выбирают по месту установки.';
+  String get assemblePorch =>
+      'Соберите рамы ступеней и площадки, закрепите настил к поперечинам. Стойки ограждения стяните с рамой болтами. Поручень подрежьте под уклон и закрепите на стойках. Крепление к основанию выбирают по месту установки.';
 
   @override
   String get exportBazisModel => 'Экспорт в БАЗИС-Мебельщик…';
@@ -2740,16 +2842,19 @@ class AppLocalizationsRu extends AppLocalizations {
   String get exportPro100Library => 'Экспорт мебели PRO100 (.meb)…';
 
   @override
-  String get pro100Commercial => 'Откройте исходный файл в PRO100 на Windows и запустите Copy-Pro100Parts.ps1. Скопируйте нужные детали в PRO100 и сохраните копию через помощник. Эту копию можно открыть здесь.';
+  String get pro100Commercial =>
+      'Откройте исходный файл в PRO100 на Windows и запустите Copy-Pro100Parts.ps1. Скопируйте нужные детали в PRO100 и сохраните копию через помощник. Эту копию можно открыть здесь.';
 
   @override
   String get pro100Saved => 'Файл PRO100 сохранён';
 
   @override
-  String get pro100CopySelection => 'В PRO100 откройте выбранный файл, выделите нужные детали и нажмите Ctrl+C. Чтобы взять все детали, сначала нажмите Ctrl+A.';
+  String get pro100CopySelection =>
+      'В PRO100 откройте выбранный файл, выделите нужные детали и нажмите Ctrl+C. Чтобы взять все детали, сначала нажмите Ctrl+A.';
 
   @override
-  String get pro100CopyAgain => 'Свежего выделения нет. В окне исходной модели снова выберите «Правка → Копировать».';
+  String get pro100CopyAgain =>
+      'Свежего выделения нет. В окне исходной модели снова выберите «Правка → Копировать».';
 
   @override
   String get pro100SaveHelper => 'Сохранить помощник для Windows…';
