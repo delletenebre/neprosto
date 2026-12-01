@@ -40,12 +40,3 @@
 | macOS 13 и новее, Intel и Apple Silicon | Открыть DMG и перетащить NeProSto в «Программы». |
 | Windows 10/11, x64 | Распаковать весь ZIP и запустить `NeProSto.exe`. |
 | Linux x64 с GTK 3 | Распаковать `.tar.gz` и запустить `./NeProSto/neprosto`. Сборка выполняется на Ubuntu 22.04. |
-
-## Релизы
-
-Создайте тег на коммите с нужной версией и отправьте его на GitHub. Для версии 0.1.0 команды выглядят так.
-
-```sh
-git tag v0.1.0
-git push origin v0.1.0
-```
