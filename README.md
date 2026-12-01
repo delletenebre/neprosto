@@ -55,7 +55,7 @@ git push origin v0.1.0
 
 В разделе **Actions → Release** можно следить за четырьмя параллельными сборками. Когда все они завершатся успешно, GitHub прикрепит DMG, Windows ZIP, Linux tar.gz и веб-ZIP к одному релизу. Тег вида `v0.2.0-beta.1` создаст предварительный релиз.
 
-Веб-версия также публикуется в GitHub Container Registry как `ghcr.io/delletenebre/neprosto-web`. По тегу `stable` сервер получает последнюю стабильную версию. Порт и адрес для внешнего HTTPS-прокси задаются на сервере. [Пошаговое развёртывание через VPN](deploy/web/README.md)
+Веб-версия также публикуется в GitHub Container Registry как `ghcr.io/delletenebre/neprosto-web`. На сервере Docker Compose запускает Caddy на выбранном порту и автоматически обновляет сайт по тегу `stable`. [Настройка Docker Compose и внешнего HTTPS-прокси](deploy/web/README.md)
 
 ### Подпись macOS для GitHub Releases
 

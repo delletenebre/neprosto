@@ -1,119 +1,68 @@
-# Веб-версия NeProSto на сервере
+# Веб-версия NeProSto через Docker Compose
 
-GitHub Actions упаковывает файлы из релизного веб-ZIP в образ с Caddy для Linux x86-64 и ARM64. Сервер каждые две минуты проверяет образ в GitHub Container Registry (GHCR) по исходящему HTTPS. VPN нужен администратору для первоначальной настройки. Сертификатом и публичным доменом управляет внешний reverse proxy.
+На сервер нужен один файл проекта — `compose.yaml`. В нём два сервиса. Caddy раздаёт веб-релиз по HTTP на выбранном порту. Watchtower каждые две минуты проверяет тег образа сайта и обновляет контейнер при появлении нового образа. HTTPS обслуживает внешний reverse proxy.
 
-## 1. Опубликуйте первый образ
+## 1. Опубликуйте образ в GitHub
 
-На рабочем компьютере убедитесь, что изменения в `.github/workflows/release.yml` и `deploy/web` попали в коммит для релиза. Из корня репозитория отправьте коммит и новый тег. Подставьте свой номер релиза вместо примера.
+С рабочего компьютера отправьте новый Git-тег на коммите с нужной версией, например `git tag v26.12.1` и `git push origin v26.12.1`. В **Actions → Release** дождитесь завершения **Update stable web image**. Для первого запуска уже опубликованного образа этот шаг можно пропустить. GitHub Actions публикует `ghcr.io/delletenebre/neprosto-web:stable` для Linux x86-64 и ARM64. Бета-релизы доступны по отдельным версионным тегам.
 
-```sh
-VERSION=v26.12.1
-git push origin main
-git tag "$VERSION"
-git push origin "$VERSION"
-```
+## 2. Сохраните Compose на сервере
 
-Откройте **GitHub → репозиторий neprosto → Actions → Release**. Дождитесь успешного завершения **Publish GitHub Release and web image** и **Update stable web image**. В **Packages → neprosto-web** появятся теги версии и `stable`. Тег вида `v26.12.2-beta.1` публикует образ для тестирования. Для Git-тегов с метаданными Docker-тег заменяет `+` на `_`, например `v1.2.3_1`.
-
-Workflow использует встроенный `GITHUB_TOKEN` с правом `packages: write`. При первой публикации GHCR создаёт пакет с видимостью **Private**. Его можно оставить приватным и выдать серверу доступ на чтение на шаге 4. Публичный образ можно скачивать анонимно. [Доступ к GHCR](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
-
-## 2. Передайте конфигурацию через VPN
-
-Подключите VPN. В терминале рабочего компьютера откройте корень репозитория. Вместо `admin@10.0.0.5` укажите свой SSH-адрес. Если в SSH настроен алиас, можно указать его.
+Подключитесь к серверу через VPN. Понадобится Docker Engine с командой `docker compose`.
 
 ```sh
-SERVER=admin@10.0.0.5
-ssh "$SERVER" 'mkdir -p ~/neprosto-setup'
-scp deploy/web/compose.yaml deploy/web/neprosto-web.service deploy/web/neprosto-web.timer "${SERVER}:neprosto-setup/"
-ssh "$SERVER"
-```
-
-Дальше выполняйте команды **на сервере**. Инструкция рассчитана на Linux с systemd и системным Docker Engine с плагином Compose. Проверьте установку. Для Ubuntu и Debian доступны инструкции Docker. [Ubuntu](https://docs.docker.com/engine/install/ubuntu/) · [Debian](https://docs.docker.com/engine/install/debian/)
-
-```sh
-sudo docker info --format '{{.ServerVersion}}'
-sudo docker compose version
-command -v docker
-```
-
-В systemd-сервисе указан `/usr/bin/docker`. Если команда показала другой путь, укажите его в строке `ExecStart` файла `~/neprosto-setup/neprosto-web.service` перед копированием.
-
-```sh
-sudo install -d -m 0755 /opt/neprosto-web
-sudo install -m 0644 ~/neprosto-setup/compose.yaml /opt/neprosto-web/
-sudo install -m 0644 ~/neprosto-setup/neprosto-web.service ~/neprosto-setup/neprosto-web.timer /etc/systemd/system/
+sudo mkdir -p /opt/neprosto-web
 cd /opt/neprosto-web
+sudoedit compose.yaml
 ```
 
-## 3. Выберите свой порт и адрес
+Вставьте файл проекта целиком и сохраните. [Содержимое compose.yaml](compose.yaml)
 
-Откройте `sudoedit /opt/neprosto-web/.env`. Вставьте три строки и замените `8095` на свободный порт. Переменная `WEB_BIND` задаёт IP **сервера с NeProSto**, на котором Docker принимает соединения.
+В разделе `ports` замените число `8095` на свободный порт. Ранее заданные в `.env` значения `WEB_PORT`, `WEB_BIND` и `WEB_VERSION` имеют приоритет над значениями в YAML. При переходе с предыдущей установки сначала отключите её таймер командой `sudo systemctl disable --now neprosto-web.timer`, если он был установлен.
 
-```dotenv
-WEB_PORT=8095
-WEB_BIND=127.0.0.1
-WEB_VERSION=stable
-```
-
-| Где работает внешний прокси | Что указать |
+| Где работает внешний прокси | Как подключить |
 | --- | --- |
-| На этом же сервере как системный сервис | Оставьте `WEB_BIND=127.0.0.1`. В прокси укажите upstream `http://127.0.0.1:8095`. |
-| На другой машине | Укажите в `WEB_BIND` приватный IP сервера с NeProSto, доступный прокси. В прокси укажите `http://ПРИВАТНЫЙ_IP:8095`. На сетевом экране разрешите соединения на этот порт от прокси. |
-| В отдельном Docker-контейнере на этом же сервере | Подключите NeProSto к существующей Docker-сети прокси, как показано ниже. Upstream внутри этой сети — `http://neprosto-web:80`. Выбранный порт `8095` остаётся доступен для проверки с хоста. |
+| На этом же сервере как системный сервис | Оставьте `127.0.0.1` и укажите в прокси upstream `http://127.0.0.1:8095` со своим портом. |
+| На другой машине | Вместо `127.0.0.1` укажите приватный IP сервера с NeProSto, доступный прокси. Адрес upstream — этот же IP и выбранный порт. Разрешите доступ к порту от прокси. |
+| В Docker на том же сервере | В этот же YAML добавьте существующую Docker-сеть прокси, как показано ниже. Upstream — `http://neprosto-web:80`. Опубликованный порт остаётся доступен с хоста. |
 
-Только для варианта с прокси в Docker создайте рядом с `compose.yaml` файл `compose.override.yaml`. Замените `proxy-network` на фактическое имя Docker-сети, к которой уже подключён прокси. Узнать имя можно командой `sudo docker inspect ИМЯ_КОНТЕЙНЕРА_ПРОКСИ --format '{{json .NetworkSettings.Networks}}'`.
+Только для последнего варианта добавьте `networks: [proxy]` внутрь существующего сервиса `neprosto-web`, на уровне `ports`. В конец файла добавьте блок ниже. Замените `proxy-network` фактическим именем сети, к которой уже подключён прокси.
 
 ```yaml
-services:
-  neprosto-web:
-    networks: [proxy]
-
 networks:
   proxy:
     external: true
     name: proxy-network
 ```
 
-## 4. Запустите сайт и проверьте его
+## 3. Запустите сайт
 
-Если образ приватный, создайте в GitHub **Settings → Developer settings → Personal access tokens → Tokens (classic)** токен с правом `read:packages`. Пользователь GitHub должен иметь доступ на чтение к пакету. Затем выполните команду ниже и введите токен при запросе пароля. Сервис systemd работает от root, поэтому используйте `sudo -H`. Для публичного пакета сразу переходите к запуску. [Авторизация в GHCR](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
+Выполняйте команды из `/opt/neprosto-web`. Если пакет GHCR публичный, достаточно одной команды:
 
 ```sh
-sudo -H docker login ghcr.io -u ВАШ_ЛОГИН_GITHUB
+sudo docker compose up -d
 ```
 
+Для приватного пакета используйте логин GitHub с доступом к пакету и токен **classic** с правом `read:packages`. Введите токен при запросе пароля. Команда входа создаёт отдельный файл авторизации в `registry/`. Compose использует его для первого скачивания, а Watchtower видит тот же каталог в режиме чтения при последующих обновлениях. Команды рассчитаны на Linux-сервер с файловым хранилищем учётных данных Docker. [Авторизация в GHCR](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) · [Авторизация Watchtower](https://watchtower.nickfedor.com/dev/advanced-features/private-registries/)
+
 ```sh
-cd /opt/neprosto-web
-sudo docker compose config --quiet
-sudo systemctl daemon-reload
-sudo systemctl start neprosto-web.service
+sudo install -d -m 700 registry
+sudo docker --config "$PWD/registry" login ghcr.io -u ВАШ_ЛОГИН_GITHUB
+sudo docker --config "$PWD/registry" compose up -d
+```
+
+Проверьте запуск. Подставьте адрес и порт, выбранные в шаге 2. Для файла WebAssembly ожидаются `200 OK` и `Content-Type: application/wasm`.
+
+```sh
 sudo docker compose ps
-```
-
-Выполните на сервере две проверки, подставив IP и порт из `.env`. Главная страница должна вернуть `200 OK`, а WebAssembly — ещё и `Content-Type: application/wasm`.
-
-```sh
-curl -fsSI http://127.0.0.1:8095/
+sudo docker compose logs --tail 20 updater
 curl -fsSI http://127.0.0.1:8095/main.dart.wasm
 ```
 
-В панели внешнего прокси привяжите домен сайта к HTTP-адресу из таблицы, включите HTTPS для домена и откройте `https://ВАШ_ДОМЕН/`. Релиз рассчитан на размещение в корне домена. Внутри контейнера Caddy раздаёт статику по HTTP на порту 80.
+Внешний прокси должен направлять запросы на upstream из таблицы. Откройте сайт по HTTPS в корне своего домена. Для автообновления серверу нужен исходящий HTTPS-доступ к GHCR. Watchtower имеет доступ к Docker Engine через сокет. Его фильтр выбирает помеченный контейнер сайта в этом Compose-проекте. [Выбор контейнеров Watchtower](https://watchtower.nickfedor.com/v1.24.3/getting-started/container-selection/)
 
-## 5. Включите автообновление
+## Следующие релизы, смена порта и откат
 
-```sh
-sudo systemctl enable --now neprosto-web.timer
-systemctl list-timers neprosto-web.timer
-```
-
-Для следующего выпуска отправьте новый Git-тег с рабочего компьютера, как в шаге 1. Когда образ получит тег `stable`, очередной запуск таймера скачает его и обновит контейнер. При ошибке скачивания текущий контейнер продолжит работать. Для диагностики или обновления сразу выполните команды на сервере.
-
-```sh
-sudo journalctl -u neprosto-web.service -n 40 --no-pager
-sudo systemctl start neprosto-web.service
-```
-
-## Как сменить порт или откатить версию
-
-- **Смена порта.** Измените `WEB_PORT` в `/opt/neprosto-web/.env`, выполните `sudo systemctl start neprosto-web.service` и исправьте порт upstream, если прокси подключается через хост.
-- **Откат.** В том же файле задайте `WEB_VERSION` равным ранее опубликованному тегу из **Packages → neprosto-web**, затем выполните `sudo systemctl start neprosto-web.service`. Таймер будет использовать выбранную версию. Чтобы снова получать обновления, верните `WEB_VERSION=stable` и запустите сервис.
+- **Выпуск.** Отправьте новый стабильный Git-тег. Watchtower скачает образ и пересоздаст сайт при очередной проверке.
+- **Смена порта.** Измените порт в `compose.yaml` или в существующем `.env`. Повторите команду запуска из шага 3 и обновите upstream, если прокси обращается к порту хоста.
+- **Откат.** Укажите конкретный опубликованный Docker-тег в `WEB_VERSION` или замените `stable` в строке `image` сервиса `neprosto-web`. Повторите команду запуска. Для перехода обратно на свежие релизы верните `stable`.

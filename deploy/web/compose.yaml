@@ -3,4 +3,19 @@ services:
     image: ghcr.io/delletenebre/neprosto-web:${WEB_VERSION:-stable}
     restart: unless-stopped
     ports:
-      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:?Set WEB_PORT in .env}:80"
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8095}:80"
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
+      com.centurylinklabs.watchtower.scope: "${COMPOSE_PROJECT_NAME}-neprosto-web"
+
+  updater:
+    image: ghcr.io/nicholas-fedor/watchtower:1.24.3@sha256:849df619799241d19611336404e47d6a1c38373b1da5210aaaa1c3abd70d4187
+    restart: unless-stopped
+    command: ["--interval", "120", "--label-enable", "--scope", "${COMPOSE_PROJECT_NAME}-neprosto-web"]
+    labels:
+      com.centurylinklabs.watchtower.scope: "${COMPOSE_PROJECT_NAME}-neprosto-web"
+    environment:
+      DOCKER_CONFIG: /registry
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./registry:/registry:ro

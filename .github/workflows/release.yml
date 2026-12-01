@@ -94,7 +94,7 @@ jobs:
       - name: Package Windows x64 application
         if: matrix.platform == 'Windows'
         run: |
-          flutter build windows --release --no-pub --build-name "$APP_VERSION"
+          flutter build windows --release --no-pub --verbose --build-name "$APP_VERSION"
           cd build/windows/x64/runner/Release
           test -s NeProSto.exe
           test -s flutter_windows.dll
