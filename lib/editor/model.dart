@@ -14,6 +14,7 @@ part 'drill_groups.dart';
 part 'connection.dart';
 part 'fitting_template.dart';
 part 'part_connection.dart';
+part 'installed_connection.dart';
 part 'edge_banding.dart';
 part 'door.dart';
 
@@ -163,12 +164,6 @@ class Beam {
   DrillGroups get drillGroups => _drillGroups ?? DrillGroups.pairs(holes);
   final List<EdgeHole>? _edgeHoles;
   List<EdgeHole> get edgeHoles => _edgeHoles ?? const [];
-  late final List<PanelDrill> connectionDrills = [
-    for (final hole in holes)
-      if (hole.connection || hole.savedFitting) ...hole.drills(size),
-    for (final hole in edgeHoles)
-      if (hole.kind.isConnection) ...hole.drills(size),
-  ];
   final DoorHinge? hinge;
   final bool doorOpen;
   final DoorMount? _doorMount;
@@ -732,6 +727,7 @@ class Project {
     }
   }
   late final Map<int, Beam> byId = {for (final b in beams) b.id: b};
+  late final installedConnections = _installedConnections(beams);
   late final bool hasHiddenParts = beams.any((b) => b.hidden);
   // Read-only input for drawing and picking. Edits always use the full project.
   late final Project visibleGeometry = hasHiddenParts

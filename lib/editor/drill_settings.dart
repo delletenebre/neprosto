@@ -128,7 +128,7 @@ class _DrillControls extends StatelessWidget {
             changed();
           },
         ),
-        DeskIcon(Icons.library_books_outlined, s.fittingLibrary, () async {
+        DeskIcon(PhosphorIconsRegular.books, s.fittingLibrary, () async {
           if (await showFittingLibrary(context, jig.library) &&
               context.mounted) {
             jig.template = jig.library.templates

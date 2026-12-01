@@ -455,14 +455,6 @@ class _ValueBoxState extends State<ValueBox> {
           ),
         ),
       ),
-      cupertinoDecoration: BoxDecoration(
-        color: widget.enabled ? context.colors.field : context.colors.chrome,
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(
-          color: focus.hasFocus ? context.colors.accent : context.colors.line,
-          width: focus.hasFocus ? 1.5 : .8,
-        ),
-      ),
     ),
   );
 }
@@ -484,40 +476,46 @@ class MenuChoice<T> extends StatelessWidget {
     required this.label,
     required this.items,
     required this.change,
-    this.icon,
+    this.leading,
     this.compactLabel,
     this.selected,
+    this.title,
+    this.outlined = true,
   });
   final String label;
   final String? compactLabel;
+  final String? title;
+  final bool outlined;
   final List<(T, String)> items;
   final ValueChanged<T> change;
-  final IconData? icon;
+  final Widget? leading;
   final T? selected;
   @override
   Widget build(BuildContext context) => DeskMenu<T>(
-    title: label,
+    title: title ?? label,
+    outlined: outlined,
     selected: selected,
     change: change,
     items: items,
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
+      padding: EdgeInsets.symmetric(horizontal: outlined ? 8 : 5, vertical: 5),
       child: Row(
         mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         spacing: controlGap,
         children: [
-          if (icon != null) Icon(icon, size: 16, color: context.colors.muted),
+          ?leading,
           Flexible(
             child: Text(
               compactLabel ?? label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+              style: const TextStyle(fontSize: 12.5),
             ),
           ),
           Icon(
             cu.CupertinoIcons.chevron_down,
-            size: 15,
+            size: 11,
             color: context.colors.muted,
           ),
         ],

@@ -117,7 +117,124 @@ class Editor extends ChangeNotifier {
     refresh();
   }
 
+  InstalledConnection? selectedFitting;
+
+  Map<ConnectionClick, FittingChoice> fittingsFor(PartContact contact) {
+    final options = [...ConnectionFitting.values, ...fittingLibrary.templates]
+        .where(contact.supports)
+        .where((f) => f is! FittingTemplate || !f.needsDepth)
+        .toList();
+    return {
+      for (final click in ConnectionClick.values)
+        click: contact.supports(connectionFittings[click]!)
+            ? connectionFittings[click]!
+            : options.where((f) => f == defaultFittings[click]).firstOrNull ??
+                  options
+                      .where((f) => f == ConnectionFitting.dowel40)
+                      .firstOrNull ??
+                  options.firstOrNull ??
+                  connectionFittings[click]!,
+    };
+  }
+
+  void inspectConnection(InstalledConnection fitting) {
+    if (!project.installedConnections.contains(fitting)) return;
+    final ids = fitting.drills.keys.toSet();
+    if (ids.length == 1) {
+      // Pocket screws and one-sided templates can have a single drilled owner.
+      final owner = project.byId[ids.single]!;
+      for (final mate in project.visibleGeometry.beams) {
+        if (mate.id == owner.id) continue;
+        final contact = connectionContacts([owner, mate])
+            .where(
+              (c) =>
+                  (fitting.position - c.center).dot(c.normal).abs() < 1e-6 &&
+                  c.contains(fitting.position),
+            )
+            .firstOrNull;
+        if (contact != null) {
+          ids.add(mate.id);
+          break;
+        }
+      }
+    }
+    if (!placingConnections || !setEquals(selection, ids)) {
+      resetTransient();
+      selection = ids;
+      final contact = selectedContact;
+      if (contact != null)
+        beginConnection(
+          fittingsFor(contact),
+          connectionBack,
+          connectionRuler.pitch,
+        );
+    }
+    tool = Tool.connection;
+    selectedFitting = fitting;
+    refresh();
+  }
+
+  void deleteFitting() {
+    final fitting = selectedFitting;
+    if (fitting == null || !project.installedConnections.contains(fitting))
+      return;
+    selectedFitting = null;
+    commit(fitting.removeFrom(project));
+  }
+
+  ({Project? project, String? issue, Vector3? point}) fittingReplacement(
+    InstalledConnection fitting,
+    FittingChoice choice,
+    bool back,
+    double offset,
+  ) {
+    final contact = selectedContact;
+    if (contact == null || !project.installedConnections.contains(fitting))
+      return (
+        project: null,
+        issue: editorStrings.connectionDoesNotFit,
+        point: null,
+      );
+    final clean = fitting.removeFrom(project);
+    final joint =
+        connectionContacts([
+              clean.byId[contact.part.id]!,
+              clean.byId[contact.mate.id]!,
+            ])
+            .where(
+              (c) =>
+                  c.face == contact.face &&
+                  c.part.id == contact.part.id &&
+                  c.mateFace == contact.mateFace,
+            )
+            .firstOrNull;
+    if (joint == null)
+      return (
+        project: null,
+        issue: editorStrings.connectionDoesNotFit,
+        point: null,
+      );
+    final row = joint.rowCenter(choice, back);
+    var pos = fitting.position + joint.along * offset;
+    if (!joint.isSurface)
+      pos = pos + joint.across * (row - pos).dot(joint.across);
+    final replacement = joint.bore(choice, pos, back: back);
+    if (replacement.issue != null)
+      return (project: null, issue: replacement.issue, point: null);
+    return (
+      project: clean.edit({joint.part.id, joint.mate.id}, (p) {
+        final layout = replacement.layouts[p.id]!;
+        return layout.faces.isEmpty && layout.edges.isEmpty
+            ? p
+            : withDrillLayout(p, layout);
+      }),
+      issue: null,
+      point: pos,
+    );
+  }
+
   void _leaveConnection() {
+    selectedFitting = null;
     if (_beforeConnection case final saved?) {
       camera = saved.$1;
       selectedView = saved.$2;
@@ -139,11 +256,23 @@ class Editor extends ChangeNotifier {
   bool showHoleNumbers = true;
   Project get framedProject =>
       showHiddenOutlines ? project : project.visibleGeometry;
-  bool connectionHighlightHeld = false;
-  void holdConnectionHighlight(bool held) {
-    if (connectionHighlightHeld == held) return;
-    connectionHighlightHeld = held;
-    refresh();
+  bool connectionsHighlighted = false;
+  void toggleConnectionHighlights() {
+    connectionsHighlighted = !connectionsHighlighted;
+    if (!connectionsHighlighted && tool == Tool.connection) {
+      setTool(Tool.select);
+    } else if (connectionsHighlighted && !placingConnections) {
+      setTool(Tool.connection);
+      final contact = selectedContact;
+      if (contact != null)
+        beginConnection(
+          fittingsFor(contact),
+          connectionBack,
+          connectionRuler.pitch,
+        );
+    } else {
+      refresh();
+    }
   }
 
   bool dimensionTabHeld = false;
@@ -250,7 +379,6 @@ class Editor extends ChangeNotifier {
   }
 
   void releaseModifiers() {
-    holdConnectionHighlight(false);
     holdReferencePick(false);
     holdDimensionTab(false);
   }
@@ -634,6 +762,9 @@ class Editor extends ChangeNotifier {
   }
 
   void _prune() {
+    if (selectedFitting != null &&
+        !project.installedConnections.contains(selectedFitting))
+      selectedFitting = null;
     if (selectedDimension != null &&
         !project.dimensions.contains(selectedDimension)) {
       selectedDimension = null;
@@ -855,6 +986,10 @@ class Editor extends ChangeNotifier {
   }
 
   void delete() {
+    if (tool == Tool.connection) {
+      deleteFitting();
+      return;
+    }
     if (rulerActive) {
       if (selectedDimension case final d?) removeDimension(d);
       return;

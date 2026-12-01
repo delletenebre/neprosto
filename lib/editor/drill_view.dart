@@ -101,6 +101,7 @@ class _DrillSurface {
         (
           edge: PanelEdge.values[index],
           kind: jig.kind,
+          name: '',
           datum: datum ?? (u: far ? part.size[u] : 0.0, v: part.size.z / 2),
           fromEnd: far,
           back: false,

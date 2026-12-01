@@ -383,6 +383,7 @@ class PartContact {
         first.edges.add((
           datum: null,
           kind: EdgeHoleKind.pocket,
+          name: '',
           edge: edge!,
           fromEnd: false,
           offset: edge.alongWidth ? p.y : p.x,
@@ -439,6 +440,7 @@ void _addBore(
   layout.edges.add((
     edge: edge,
     kind: kind,
+    name: name ?? '',
     datum: datum,
     fromEnd: false,
     back: false,

@@ -1,7 +1,6 @@
 import '../l10n/strings.dart';
 import 'palette.dart';
 
-import 'package:cupertino_ui/cupertino_ui.dart' as cu;
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart'
     show PhosphorIconsRegular;
@@ -385,42 +384,16 @@ class _AlignmentPanelState extends State<AlignmentPanel> {
     required List<(int, String)> items,
     required ValueChanged<int> change,
     required Color marker,
-  }) => DeskMenu<int>(
+  }) => MenuChoice<int>(
     title: title,
+    label: label,
     selected: selected,
     items: items,
     change: change,
-    child: Container(
-      height: 30,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        color: context.colors.field,
-        border: Border.all(color: context.colors.line),
-        borderRadius: BorderRadius.circular(5),
-      ),
-      child: Row(
-        spacing: controlGap,
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: marker, shape: BoxShape.circle),
-          ),
-          Expanded(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: context.colors.ink),
-            ),
-          ),
-          Icon(
-            cu.CupertinoIcons.chevron_down,
-            size: 12,
-            color: context.colors.muted,
-          ),
-        ],
-      ),
+    leading: Container(
+      width: 8,
+      height: 8,
+      decoration: BoxDecoration(color: marker, shape: BoxShape.circle),
     ),
   );
 }

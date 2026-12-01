@@ -119,6 +119,22 @@ class PanelHole {
   final double? depth;
   final PanelEdge? boringEdge;
   final BoltBore? boltBore;
+  PanelHole reanchor(int? index) => PanelHole(
+    x,
+    y,
+    diameter,
+    name: name,
+    connection: connection,
+    savedFitting: savedFitting,
+    datum: index == null ? null : datum,
+    anchorFace: index,
+    fromEnd: fromEnd,
+    fromFarEdge: fromFarEdge,
+    depth: depth,
+    back: back,
+    boringEdge: boringEdge,
+    boltBore: boltBore,
+  );
   Record get _values => (
     x,
     y,
@@ -272,13 +288,13 @@ class PanelHole {
 // Older connection tools stored the fitting name on face holes and the type on edges.
 final _legacyFaceFittings = {
   for (final s in editorLocales.map(lookupAppLocalizations)) ...{
-    s.confirmat,
-    s.dowel,
-    s.connectionWoodScrew,
+    s.confirmat: EdgeHoleKind.confirmat,
+    s.dowel: EdgeHoleKind.dowel,
+    s.connectionWoodScrew: EdgeHoleKind.woodScrew,
   },
 };
 bool _legacyFittingName(String name) =>
-    _legacyFaceFittings.contains(name) ||
+    _legacyFaceFittings.containsKey(name) ||
     name.startsWith('Minifix Ø') ||
     name.startsWith('Maxifix Ø') ||
     name == 'Minifix' ||
@@ -316,6 +332,7 @@ enum EdgeHoleKind {
 typedef EdgeHole = ({
   PanelEdge edge,
   EdgeHoleKind kind,
+  String name,
   DrillDatum? datum,
   bool fromEnd,
   bool back,
@@ -427,6 +444,7 @@ extension EdgeHoleGeometry on EdgeHole {
     if (datum case final p?) 'datum': [p.u, p.v],
     'edge': edge.name,
     'kind': kind.name,
+    if (name.isNotEmpty) 'name': name,
     if (back) 'back': true,
     'offset': offset,
     'height': height,
@@ -462,6 +480,7 @@ extension EdgeHoleGeometry on EdgeHole {
         return (
           edge: edge,
           kind: kind,
+          name: json['name'] as String? ?? '',
           datum: _readDrillDatum(json['datum']),
           back: back,
           fromEnd: fromEnd,

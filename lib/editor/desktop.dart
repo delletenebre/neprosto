@@ -81,11 +81,14 @@ class DeskControl extends StatelessWidget {
         fontWeight: macControls ? FontWeight.w400 : FontWeight.w500,
       ),
     );
-    final mac = macControls;
+    final desktop =
+        macControls ||
+        defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.linux;
     final focusColor = context.colors.accent;
     return m.TextButton(
       onPressed: action == null ? null : activate,
-      style: mac
+      style: desktop
           ? style.copyWith(
               animationDuration: Duration.zero,
               splashFactory: m.NoSplash.splashFactory,
@@ -100,11 +103,7 @@ class DeskControl extends StatelessWidget {
               }),
               side: WidgetStateProperty.resolveWith(
                 (states) => states.contains(WidgetState.focused)
-                    ? BorderSide(
-                        color: focusColor,
-                        width: 2,
-                        strokeAlign: BorderSide.strokeAlignOutside,
-                      )
+                    ? BorderSide(color: focusColor, width: 2)
                     : shape.side,
               ),
             )
@@ -614,15 +613,13 @@ class _DialogActions extends StatelessWidget {
 class DeskPropertyGroup extends StatelessWidget {
   const DeskPropertyGroup({super.key, required this.rows});
   final List<Widget> rows;
-
-  static bool contains(BuildContext context) =>
-      context.findAncestorWidgetOfExactType<DeskPropertyGroup>() != null;
+  static const _corner = Radius.circular(9);
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       color: context.colors.chrome,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: const BorderRadius.all(_corner),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -636,14 +633,95 @@ class DeskPropertyGroup extends StatelessWidget {
               endIndent: 10,
               color: context.colors.line,
             ),
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 34),
+          _PropertyRowShape(
+            radius: BorderRadius.vertical(
+              top: i == 0 ? _corner : Radius.zero,
+              bottom: i == rows.length - 1 ? _corner : Radius.zero,
+            ),
             child: row,
           ),
         ],
       ],
     ),
   );
+}
+
+class _PropertyRowShape extends InheritedWidget {
+  const _PropertyRowShape({required this.radius, required super.child});
+  final BorderRadius radius;
+
+  @override
+  bool updateShouldNotify(_PropertyRowShape oldWidget) =>
+      radius != oldWidget.radius;
+}
+
+class DeskPropertyButton extends StatelessWidget {
+  const DeskPropertyButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.preview,
+    this.value,
+    this.showStandaloneLabel = true,
+  });
+  final String label;
+  final VoidCallback onPressed;
+  final Widget? preview;
+  final String? value;
+  final bool showStandaloneLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = context
+        .dependOnInheritedWidgetOfExactType<_PropertyRowShape>()
+        ?.radius;
+    final grouped = radius != null;
+    final caption = grouped || showStandaloneLabel ? label : value!;
+    final labelText = Text(
+      caption,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+    final content = Row(
+      spacing: controlGap,
+      children: [
+        if (!grouped) ?preview,
+        Expanded(child: labelText),
+        if (grouped || (showStandaloneLabel && value != null))
+          Expanded(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              spacing: controlGap,
+              children: [
+                if (grouped) ?preview,
+                if (value != null)
+                  Flexible(
+                    child: Text(
+                      value!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: context.colors.muted),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        Icon(
+          CupertinoIcons.chevron_right,
+          size: 12,
+          color: context.colors.muted,
+        ),
+      ],
+    );
+    if (!grouped) return DeskButton(onPressed: onPressed, child: content);
+    return DeskControl(
+      onPressed: onPressed,
+      minimumSize: const Size(0, 34),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      borderRadius: radius,
+      child: content,
+    );
+  }
 }
 
 class DeskSegments<T extends Object> extends StatelessWidget {
@@ -752,7 +830,12 @@ class DeskSwitch extends StatelessWidget {
     child: FittedBox(
       fit: BoxFit.contain,
       child: !appleControls
-          ? m.Switch(value: value, onChanged: onChanged)
+          ? m.Switch(
+              value: value,
+              onChanged: onChanged,
+              activeTrackColor: EditorPalette.highlight,
+              activeThumbColor: EditorPalette.onHighlight,
+            )
           : CupertinoSwitch(
               value: value,
               onChanged: onChanged,
@@ -789,7 +872,7 @@ class DeskIcon extends StatelessWidget {
     final color = action == null
         ? context.colors.disabled
         : active
-        ? (macControls ? context.colors.ink : EditorPalette.onHighlight)
+        ? context.colors.ink
         : foreground ?? context.colors.muted;
     return Tooltip(
       message: tip,
@@ -798,7 +881,7 @@ class DeskIcon extends StatelessWidget {
         onPressed: action,
         borderRadius: borderRadius,
         background: active && action != null
-            ? (macControls ? context.selectionFill : EditorPalette.highlight)
+            ? context.selectionFill
             : background,
         minimumSize: const Size(29, 28),
         padding: const EdgeInsets.all(4),
@@ -920,6 +1003,7 @@ class DeskMenu<T> extends StatelessWidget {
     required this.items,
     this.selected,
     this.borderRadius,
+    this.outlined = false,
     this.dividers = const {},
     required this.change,
     required this.child,
@@ -928,6 +1012,7 @@ class DeskMenu<T> extends StatelessWidget {
   final List<(T, String)> items;
   final T? selected;
   final BorderRadius? borderRadius;
+  final bool outlined;
   final Set<T> dividers;
   final ValueChanged<T> change;
   final Widget child;
@@ -956,6 +1041,8 @@ class DeskMenu<T> extends StatelessWidget {
     child: DeskControl(
       onPressed: () => open(context),
       borderRadius: borderRadius,
+      outlined: outlined,
+      background: outlined ? context.colors.field : null,
       padding: EdgeInsets.zero,
       minimumSize: const Size(18, 24),
       child: DefaultTextStyle(

@@ -64,8 +64,7 @@ import 'app_localizations_ru.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -73,8 +72,7 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate =
-      _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -86,19 +84,18 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
-      <LocalizationsDelegate<dynamic>>[
-        delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
     Locale('ky'),
-    Locale('ru'),
+    Locale('ru')
   ];
 
   /// No description provided for @layFaceDown.
@@ -341,16 +338,40 @@ abstract class AppLocalizations {
   /// **'0 — точка установки. X направлен вправо, Y вниз. Щёлкните отверстие для правки.'**
   String get fittingOriginHint;
 
+  /// No description provided for @editConnection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Изменить'**
+  String get editConnection;
+
+  /// No description provided for @addConnectionHere.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить'**
+  String get addConnectionHere;
+
+  /// No description provided for @connectionSelectToEdit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите крепёж для правки или две соприкасающиеся детали для нового соединения.'**
+  String get connectionSelectToEdit;
+
   /// No description provided for @connectionsTool.
   ///
   /// In ru, this message translates to:
   /// **'Соединения'**
   String get connectionsTool;
 
+  /// No description provided for @savedFitting.
+  ///
+  /// In ru, this message translates to:
+  /// **'Крепёж'**
+  String get savedFitting;
+
   /// No description provided for @highlightConnections.
   ///
   /// In ru, this message translates to:
-  /// **'Подсветить соединения (удерживать)'**
+  /// **'Переключить подсветку соединений'**
   String get highlightConnections;
 
   /// No description provided for @customConnectionSize.
@@ -837,12 +858,7 @@ abstract class AppLocalizations {
   ///
   /// In ru, this message translates to:
   /// **'{part} · {width} × {thickness} {unit} · укажите конец'**
-  String sketchEndHint(
-    Object part,
-    Object width,
-    Object thickness,
-    Object unit,
-  );
+  String sketchEndHint(Object part, Object width, Object thickness, Object unit);
 
   /// No description provided for @liftHint.
   ///
@@ -2744,12 +2760,7 @@ abstract class AppLocalizations {
   ///
   /// In ru, this message translates to:
   /// **'Стрелка сдвигает деталь на {step} {unit}. При растягивании длина меняется шагами, например {examples} {exampleUnit}.'**
-  String stepExample(
-    Object step,
-    Object unit,
-    Object examples,
-    Object exampleUnit,
-  );
+  String stepExample(Object step, Object unit, Object examples, Object exampleUnit);
 
   /// No description provided for @straightUpAlongZ.
   ///
@@ -5236,8 +5247,7 @@ abstract class AppLocalizations {
   String get pro100SaveHelper;
 }
 
-class _AppLocalizationsDelegate
-    extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -5246,28 +5256,26 @@ class _AppLocalizationsDelegate
   }
 
   @override
-  bool isSupported(Locale locale) =>
-      <String>['en', 'ky', 'ru'].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>['en', 'ky', 'ru'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
+
+
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'en':
-      return AppLocalizationsEn();
-    case 'ky':
-      return AppLocalizationsKy();
-    case 'ru':
-      return AppLocalizationsRu();
+    case 'en': return AppLocalizationsEn();
+    case 'ky': return AppLocalizationsKy();
+    case 'ru': return AppLocalizationsRu();
   }
 
   throw FlutterError(
     'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
     'an issue with the localizations generation tool. Please file an issue '
     'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
+    'that was used.'
   );
 }

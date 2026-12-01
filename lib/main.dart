@@ -525,10 +525,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   // Release a held shortcut even when focus has since moved into a field or dialog.
   bool keyEvent(KeyEvent event) {
-    if (e.connectionHighlightHeld &&
-        !e.hotkeys[Command.highlightConnections].isHeld) {
-      e.holdConnectionHighlight(false);
-    }
     if (event is! KeyUpEvent || event.physicalKey != heldDimensionKey) {
       return false;
     }
@@ -566,26 +562,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       return KeyEventResult.handled;
     }
     final chord = chordFor(event);
-    if (chord == null) {
-      // A modifier can be the last key pressed, including Option on a Mac.
-      final reveal = e.hotkeys[Command.highlightConnections];
-      if (hasProject &&
-          !editingText &&
-          reveal.isHeld &&
-          e.hotkeys.commandFor(reveal) == Command.highlightConnections &&
-          LogicalKeyboardKey.collapseSynonyms({event.logicalKey}).any(
-            const [
-              LogicalKeyboardKey.alt,
-              LogicalKeyboardKey.control,
-              LogicalKeyboardKey.meta,
-              LogicalKeyboardKey.shift,
-            ].contains,
-          )) {
-        dispatch(Command.highlightConnections);
-        return KeyEventResult.handled;
-      }
-      return KeyEventResult.ignored;
-    }
+    if (chord == null) return KeyEventResult.ignored;
     final command = e.hotkeys.commandFor(chord);
     if (command == null ||
         (editingText &&
@@ -716,7 +693,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         }
         unawaited(showExplodedView(context, e));
       case Command.highlightConnections:
-        e.holdConnectionHighlight(true);
+        e.toggleConnectionHighlights();
       case Command.dimensions:
         e.holdDimensionTab(true);
       case Command.select:
@@ -1320,7 +1297,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       Tool.connection =>
         e.placingConnections
             ? context.strings.connectionPlacementHint(primaryModifierLabel)
-            : context.strings.connectionTouchRequired,
+            : context.strings.connectionSelectToEdit,
       Tool.face => context.strings.selectWorkPlaneFace,
       Tool.rotate => context.strings.rotationInputHint,
     };
@@ -1574,6 +1551,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       children: [
         if (kIsWeb)
           MenuChoice<Locale>(
+            outlined: false,
             label: context.strings.language,
             compactLabel:
                 '${editorLanguages[locale]!.flag} ${locale.languageCode.toUpperCase()}',
@@ -1665,13 +1643,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       ],
     );
     final zoomControls = group([
-      iconAction(
-        PhosphorIconsRegular.cubeTransparent,
-        '${s.explodedView} · ${e.hotkeys[Command.explodedView].label}',
-        e.project.visibleGeometry.beams.length < 2
-            ? null
-            : () => dispatch(Command.explodedView),
-      ),
       iconAction(
         cu.CupertinoIcons.minus,
         context.strings.zoomOut,
@@ -1801,6 +1772,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       ),
       ViewportFooter(
         e,
+        explodedViewButton: iconAction(
+          PhosphorIconsRegular.cubeTransparent,
+          '${context.strings.explodedView} · ${e.hotkeys[Command.explodedView].label}',
+          e.project.visibleGeometry.beams.length < 2
+              ? null
+              : () => dispatch(Command.explodedView),
+        ),
         setRulerSnap: saveSnapDefault,
         editSettings: editSettings,
       ),

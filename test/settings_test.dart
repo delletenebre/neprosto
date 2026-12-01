@@ -2,6 +2,8 @@ import 'package:neprosto/editor/desk_text_field.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart'
+    show PhosphorIconsRegular;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neprosto/editor/controller.dart';
 import 'package:neprosto/editor/desktop.dart';
@@ -29,7 +31,7 @@ Future<void> openProjectSettings(WidgetTester t) async {
   await t.tap(
     find.descendant(
       of: find.byType(ProjectTabBar),
-      matching: find.byIcon(CupertinoIcons.chevron_down),
+      matching: find.byIcon(PhosphorIconsRegular.caretDown),
     ),
   );
   await t.pumpAndSettle();

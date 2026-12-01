@@ -29,6 +29,7 @@ void main() {
           (
             edge: edge,
             kind: far ? EdgeHoleKind.pushToOpen : EdgeHoleKind.openingSensor,
+            name: '',
             datum: (u: edge.length(stock.size) / 2, v: 9.0),
             fromEnd: far,
             back: false,

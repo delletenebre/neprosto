@@ -67,8 +67,12 @@
       }
     }
   },
+  "editConnection": "Изменить",
+  "addConnectionHere": "Добавить",
+  "connectionSelectToEdit": "Выберите крепёж для правки или две соприкасающиеся детали для нового соединения.",
   "connectionsTool": "Соединения",
-  "highlightConnections": "Подсветить соединения (удерживать)",
+  "savedFitting": "Крепёж",
+  "highlightConnections": "Переключить подсветку соединений",
   "customConnectionSize": "Свой размер…",
   "connectionPilotDiameter": "Диаметр направляющего отверстия",
   "camHousingDiameter": "Диаметр эксцентрика",

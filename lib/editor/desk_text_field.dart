@@ -24,7 +24,6 @@ class DeskTextField extends StatelessWidget {
     this.keyboardType,
     this.inputFormatters,
     this.suffix,
-    this.cupertinoDecoration,
   });
 
   final TextEditingController? controller;
@@ -38,11 +37,17 @@ class DeskTextField extends StatelessWidget {
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
   final Widget? suffix;
-  final BoxDecoration? cupertinoDecoration;
 
   @override
   Widget build(BuildContext context) {
-    final field = _field(context);
+    final field = appleControls
+        ? Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            includeSemantics: false,
+            child: Builder(builder: _field),
+          )
+        : _field(context);
     final step = onStep;
     if (!enabled || step == null) return field;
     return Focus(
@@ -96,16 +101,23 @@ class DeskTextField extends StatelessWidget {
         ),
       );
     }
-    final decoration =
-        cupertinoDecoration ??
-        BoxDecoration(
-          color: context.colors.field,
-          border: Border.fromBorderSide(BorderSide(color: context.colors.line)),
-          borderRadius: BorderRadius.circular(5),
-        );
+    final focused = enabled && Focus.of(context).hasFocus;
+    final decoration = BoxDecoration(
+      color: enabled ? context.colors.field : context.colors.chrome,
+      borderRadius: BorderRadius.circular(5),
+      border: Border.all(
+        color: focused ? context.colors.accent : context.colors.line,
+        width: focused ? 1.5 : .8,
+      ),
+    );
     if (initialValue != null) {
       return CupertinoTextFormFieldRow(
         initialValue: initialValue,
+        focusNode: focusNode,
+        enabled: enabled,
+        keyboardType: keyboardType,
+        inputFormatters: inputFormatters,
+        textAlign: textAlign,
         padding: EdgeInsets.zero,
         decoration: decoration,
         textInputAction: TextInputAction.done,

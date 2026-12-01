@@ -165,20 +165,6 @@ Chord? chordFor(KeyEvent event) {
 }
 
 extension ChordLabel on Chord {
-  bool get isHeld {
-    final kb = HardwareKeyboard.instance;
-    if (primary != (kb.isMetaPressed || kb.isControlPressed) ||
-        alt != kb.isAltPressed ||
-        shift != kb.isShiftPressed)
-      return false;
-    final letter = key.keyId - LogicalKeyboardKey.keyA.keyId;
-    return letter >= 0 && letter < 26
-        ? kb.physicalKeysPressed.contains(
-            PhysicalKeyboardKey(PhysicalKeyboardKey.keyA.usbHidUsage + letter),
-          )
-        : kb.isLogicalKeyPressed(key);
-  }
-
   String get label {
     final mac = appleControls;
     return [

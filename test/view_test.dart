@@ -40,6 +40,7 @@ void main() {
       panel.copy(id: 2),
       panel.copy(id: 3, origin: Vector3(0, 0, 80)),
       panel.copy(id: 4, hidden: true),
+      panel.copy(id: 5, origin: Vector3(0, 0, 40)),
     ]);
     final e = Editor(project)..setView(ViewAngle.front);
     await t.pumpWidget(NeprostoApp(editor: e));
@@ -57,7 +58,7 @@ void main() {
     }
 
     await press(LogicalKeyboardKey.keyP);
-    expect(scene().project.byId.keys, [1, 2, 3]);
+    expect(scene().project.byId.keys, [1, 2, 3, 5]);
     expect(
       scene().project.byId[1]!.origin,
       isNot(scene().project.byId[2]!.origin),
@@ -89,6 +90,15 @@ void main() {
     expect(e.project, same(project));
     expect(e.selection, {1, 3});
     expect(e.canUndo, isFalse);
+
+    e.select(5);
+    await press(LogicalKeyboardKey.keyP);
+    final moved = scene().project.beams.where(
+      (part) => part.origin != project.byId[part.id]!.origin,
+    );
+    expect(moved.single.id, 5);
+    await press(LogicalKeyboardKey.keyP);
+    expect(e.project, same(project));
   });
 
   test(

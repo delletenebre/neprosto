@@ -152,11 +152,23 @@ class AppLocalizationsKy extends AppLocalizations {
       '0 — орнотуу чекити. X оңго, Y ылдый багытталган. Түзөтүү үчүн тешикти чыкылдатыңыз.';
 
   @override
+  String get editConnection => 'Өзгөртүү';
+
+  @override
+  String get addConnectionHere => 'Кошуу';
+
+  @override
+  String get connectionSelectToEdit =>
+      'Өзгөртүү үчүн бекиткичти же жаңы бирикме үчүн тийишкен эки тетикти тандаңыз.';
+
+  @override
   String get connectionsTool => 'Бириктирүүлөр';
 
   @override
-  String get highlightConnections =>
-      'Бирикмелерди бөлүп көрсөтүү (басып туруу)';
+  String get savedFitting => 'Бекиткич';
+
+  @override
+  String get highlightConnections => 'Бирикмелерди бөлүп көрсөтүүнү которуу';
 
   @override
   String get customConnectionSize => 'Өз өлчөмүңүз…';

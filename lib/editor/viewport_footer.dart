@@ -13,12 +13,14 @@ import 'view_angle_icon.dart';
 class ViewportFooter extends StatelessWidget {
   const ViewportFooter(
     this.editor, {
+    required this.explodedViewButton,
     required this.setRulerSnap,
     required this.editSettings,
     super.key,
   });
 
   final Editor editor;
+  final Widget explodedViewButton;
   final ValueChanged<bool> setRulerSnap;
   final VoidCallback editSettings;
 
@@ -44,6 +46,7 @@ class ViewportFooter extends StatelessWidget {
     final views = ViewportViews(
       selectedView: editor.selectedView,
       onView: editor.setView,
+      spatialAction: explodedViewButton,
       tooltip: (angle) =>
           editor.selectedView == angle && editor.activeView == null
           ? '${s.freeView} · ${angle.label}'
@@ -71,6 +74,7 @@ class ViewportFooter extends StatelessWidget {
         builder: (context, box) {
           final snapControl = _ViewportControlGroup(
             MenuChoice<SnapMode>(
+              outlined: false,
               label: '${s.snapToAnchors} · $mode',
               compactLabel: mode,
               selected: snap ? editor.snapMode : null,
@@ -171,11 +175,13 @@ class ViewportViews extends StatelessWidget {
     required this.selectedView,
     required this.onView,
     this.tooltip,
+    this.spatialAction,
     super.key,
   });
   final ViewAngle? selectedView;
   final ValueChanged<ViewAngle> onView;
   final String Function(ViewAngle)? tooltip;
+  final Widget? spatialAction;
   @override
   Widget build(BuildContext context) {
     final s = context.strings, colors = context.colors;
@@ -214,14 +220,15 @@ class ViewportViews extends StatelessWidget {
       );
     }
 
-    Widget viewGroup(List<ViewAngle> angles) => _ViewportControlGroup(
-      Wrap(
-        spacing: 2,
-        runSpacing: 2,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: angles.map(viewButton).toList(),
-      ),
-    );
+    Widget viewGroup(List<ViewAngle> angles, {Widget? trailing}) =>
+        _ViewportControlGroup(
+          Wrap(
+            spacing: 2,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [...angles.map(viewButton), ?trailing],
+          ),
+        );
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -231,7 +238,10 @@ class ViewportViews extends StatelessWidget {
         runSpacing: 4,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          viewGroup(const [ViewAngle.perspective, ViewAngle.iso]),
+          viewGroup(const [
+            ViewAngle.perspective,
+            ViewAngle.iso,
+          ], trailing: spatialAction),
           viewGroup(const [
             ViewAngle.top,
             ViewAngle.bottom,

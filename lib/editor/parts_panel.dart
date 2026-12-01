@@ -40,7 +40,6 @@ class PartsPanel extends StatefulWidget {
 
 class _PartsPanelState extends State<PartsPanel> {
   final collapsedGroups = <int?>{};
-  Object? hoveredDimensionId;
   int? lastPlainRow;
   Editor get e => widget.editor;
 
@@ -311,89 +310,72 @@ class _PartsPanelState extends State<PartsPanel> {
         '${d.clearance ? context.strings.clearance : context.strings.dimension} ${index + 1}';
     final selected = e.selectedDimension == d;
     final rowId = e.dimensionRowId(d);
-    return Semantics(
+    return Column(
       key: ObjectKey(rowId),
-      selected: selected,
-      child: MouseRegion(
-        onEnter: (_) => setState(() => hoveredDimensionId = rowId),
-        onExit: (_) {
-          if (hoveredDimensionId == rowId) {
-            setState(() => hoveredDimensionId = null);
-          }
-        },
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => e.selectDimension(d),
-          child: Container(
-            padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(
-              color: selected
-                  ? context.selectionFill
-                  : hoveredDimensionId == rowId
-                  ? context.colors.ink.withValues(alpha: .06)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(5),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _EditableTitle(
-                  title: title,
-                  showActions: selected || hoveredDimensionId == rowId,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: context.colors.ink,
-                  ),
-                  tooltip: context.strings.renameDimension,
-                  onCenter:
-                      geometry == null ||
-                          p.byId[d.a.beam]?.hidden == true ||
-                          p.byId[d.b.beam]?.hidden == true
-                      ? null
-                      : () {
-                          e.selectDimension(d);
-                          widget.centerOn([geometry.from, geometry.to]);
-                        },
-                  trailing: DeskInlineIcon(
-                    icon: PhosphorIconsRegular.x,
-                    label: context.strings.deleteDimension,
-                    onPressed: () => e.removeDimension(d),
-                  ),
-                  rename: (name) => e.updateDimension(d, d.copy(name: name)),
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DeskListRow(
+          selected: selected,
+          onPressed: () => e.selectDimension(d),
+          padding: const EdgeInsets.all(5),
+          builder: (hovered) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _EditableTitle(
+                title: title,
+                showActions: selected || hovered,
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: context.colors.ink,
                 ),
-                const SizedBox(height: controlGap),
-                if (geometry != null)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ValueBox(
-                          geometry.from.distanceTo(geometry.to),
-                          (v) =>
-                              e.updateDimension(d, d.withLength(e.project, v)),
-                          enabled: !d.locked && geometry.direction.length2 > 0,
-                        ),
+                tooltip: context.strings.renameDimension,
+                onCenter:
+                    geometry == null ||
+                        p.byId[d.a.beam]?.hidden == true ||
+                        p.byId[d.b.beam]?.hidden == true
+                    ? null
+                    : () {
+                        e.selectDimension(d);
+                        widget.centerOn([geometry.from, geometry.to]);
+                      },
+                trailing: DeskInlineIcon(
+                  icon: PhosphorIconsRegular.x,
+                  label: context.strings.deleteDimension,
+                  onPressed: () => e.removeDimension(d),
+                ),
+                rename: (name) => e.updateDimension(d, d.copy(name: name)),
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(height: controlGap),
+              if (geometry != null)
+                Row(
+                  children: [
+                    Expanded(
+                      child: ValueBox(
+                        geometry.from.distanceTo(geometry.to),
+                        (v) => e.updateDimension(d, d.withLength(e.project, v)),
+                        enabled: !d.locked && geometry.direction.length2 > 0,
                       ),
-                      const SizedBox(width: 6),
-                      dimensionLockButton(
-                        title,
-                        d.locked,
-                        () => e.updateDimension(d, d.copy(locked: !d.locked)),
-                      ),
-                    ],
-                  )
-                else
-                  Text(context.strings.noOverlappingProjection, style: mono),
-                const Divider(),
-              ],
-            ),
+                    ),
+                    const SizedBox(width: 6),
+                    dimensionLockButton(
+                      title,
+                      d.locked,
+                      () => e.updateDimension(d, d.copy(locked: !d.locked)),
+                    ),
+                  ],
+                )
+              else
+                Text(context.strings.noOverlappingProjection, style: mono),
+            ],
           ),
         ),
-      ),
+        const Divider(height: 1, indent: 5, endIndent: 5),
+      ],
     );
   }
 

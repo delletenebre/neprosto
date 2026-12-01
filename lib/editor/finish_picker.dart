@@ -27,13 +27,20 @@ class PartFinishButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final current = finish;
-    final grouped = DeskPropertyGroup.contains(context);
-    final value = Text(
-      current?.texture.material.label ?? context.strings.mixedValues,
-      overflow: TextOverflow.ellipsis,
-    );
-    return DeskButton(
-      plain: grouped,
+    return DeskPropertyButton(
+      label: context.strings.partFinish,
+      value: current?.texture.material.label ?? context.strings.mixedValues,
+      showStandaloneLabel: false,
+      preview: current == null
+          ? null
+          : Tooltip(
+              message: [
+                if (current.texture.material == PartMaterial.panel)
+                  context.strings.woodBasedPanelFullName,
+                _presetFor(current)?.label ?? hexColor(current.rgb),
+              ].join(' · '),
+              child: _Sample(current),
+            ),
       onPressed: () async {
         final chosen = await showDeskDialog<PartFinish>(
           context: context,
@@ -43,28 +50,6 @@ class PartFinishButton extends StatelessWidget {
           onChanged(chosen);
         }
       },
-      child: Row(
-        spacing: controlGap,
-        children: [
-          if (grouped) Expanded(child: Text(context.strings.partFinish)),
-          if (current != null)
-            Tooltip(
-              message: [
-                if (current.texture.material == PartMaterial.panel)
-                  context.strings.woodBasedPanelFullName,
-                _presetFor(current)?.label ?? hexColor(current.rgb),
-              ].join(' · '),
-              child: _Sample(current),
-            ),
-          if (grouped) value else Expanded(child: value),
-          Icon(
-            grouped
-                ? CupertinoIcons.chevron_right
-                : CupertinoIcons.chevron_down,
-            size: 13,
-          ),
-        ],
-      ),
     );
   }
 }

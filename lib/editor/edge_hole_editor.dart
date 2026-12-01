@@ -33,6 +33,7 @@ class _EditEdgeHoleState extends State<_EditEdgeHole> {
     final candidate = (
       edge: h.edge,
       kind: h.kind,
+      name: h.name,
       datum: datum,
       fromEnd: far,
       back: h.back,

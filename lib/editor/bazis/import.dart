@@ -376,6 +376,7 @@ Beam? _withDrill(Beam b, _Bore hole) {
   final EdgeHole h = (
     edge: edge,
     kind: EdgeHoleKind.plain,
+    name: '',
     datum: null,
     fromEnd: false,
     back: false,

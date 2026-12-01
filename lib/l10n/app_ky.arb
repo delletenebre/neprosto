@@ -46,8 +46,12 @@
       }
     }
   },
+  "editConnection": "Өзгөртүү",
+  "addConnectionHere": "Кошуу",
+  "connectionSelectToEdit": "Өзгөртүү үчүн бекиткичти же жаңы бирикме үчүн тийишкен эки тетикти тандаңыз.",
   "connectionsTool": "Бириктирүүлөр",
-  "highlightConnections": "Бирикмелерди бөлүп көрсөтүү (басып туруу)",
+  "savedFitting": "Бекиткич",
+  "highlightConnections": "Бирикмелерди бөлүп көрсөтүүнү которуу",
   "customConnectionSize": "Өз өлчөмүңүз…",
   "connectionPilotDiameter": "Багыттоочу тешиктин диаметри",
   "camHousingDiameter": "Эксцентриктин диаметри",

@@ -11,6 +11,9 @@ import 'package:material_ui/material_ui.dart';
 import 'contact.dart';
 import 'controller.dart';
 import 'connection_picker.dart';
+import 'connection_inspection.dart';
+import 'desktop.dart';
+import 'hole_dialog.dart';
 import 'drawing.dart';
 import 'dialog_motion.dart';
 import 'grid_painter.dart';
@@ -37,6 +40,8 @@ class DrawingViewport extends StatefulWidget {
 
 class DrawingViewportState extends State<DrawingViewport> {
   Editor get e => widget.editor;
+  final inspectionKey = GlobalKey<ConnectionInspectionState>();
+  InstalledConnection? pressedFitting;
   Scene? cached;
   Object? signature;
   Scene get scene => cached!;
@@ -187,6 +192,12 @@ class DrawingViewportState extends State<DrawingViewport> {
       edge: null,
       cursor: SystemMouseCursors.basic,
     );
+    if (e.tool == Tool.select &&
+        down == null &&
+        HardwareKeyboard.instance.isAltPressed &&
+        hoverPosition != null &&
+        inspectionKey.currentState?.pick(hoverPosition!) != null)
+      return idle;
     if (e.tool != Tool.select) {
       if (e.tool == Tool.ruler) {
         final pos = hoverPosition;
@@ -854,6 +865,17 @@ class DrawingViewportState extends State<DrawingViewport> {
     moveSnap = null;
     moveGuides = [];
     modifierClick = null;
+    pressedFitting = null;
+    if (buttons == kPrimaryMouseButton &&
+        !HardwareKeyboard.instance.isSpacePressed &&
+        !_freeConnection &&
+        (e.tool == Tool.connection ||
+            (e.tool == Tool.select &&
+                (e.connectionsHighlighted ||
+                    HardwareKeyboard.instance.isAltPressed)))) {
+      pressedFitting = inspectionKey.currentState?.pick(ev.localPosition);
+      if (pressedFitting != null) return;
+    }
     if (buttons != kPrimaryMouseButton || e.tool != Tool.select) return;
     selectionAtPress = e.selection;
     final part = e.single;
@@ -1041,6 +1063,12 @@ class DrawingViewportState extends State<DrawingViewport> {
   }
 
   void finish(PointerUpEvent ev) {
+    if (pressedFitting case final fitting?) {
+      pressedFitting = null;
+      if (!dragged && down != null) e.inspectConnection(fitting);
+      down = null;
+      return;
+    }
     if (down != null && !dragged && buttons == kSecondaryMouseButton) {
       final at = ev.localPosition;
       if (e.placingConnections) {
@@ -1245,6 +1273,7 @@ class DrawingViewportState extends State<DrawingViewport> {
               moveSnap = null;
               moveGuides = [];
               modifierClick = null;
+              pressedFitting = null;
               e.hover = null;
               e.message = '';
               if (before != null) {
@@ -1326,7 +1355,6 @@ class DrawingViewportState extends State<DrawingViewport> {
                       painter: painted = DrawingPainter(
                         colors: context.colors,
                         scene: scene,
-                        highlightConnections: e.connectionHighlightHeld,
                         hiddenOutlines: contact == null && e.showHiddenOutlines
                             ? e.project.beams.where((b) => b.hidden)
                             : const [],
@@ -1397,23 +1425,31 @@ class DrawingViewportState extends State<DrawingViewport> {
         return Stack(
           fit: StackFit.expand,
           children: [
-            drawing,
+            ConnectionInspection(
+              key: inspectionKey,
+              selected: e.selectedFitting,
+              scene: scene,
+              showAll: e.connectionsHighlighted || e.tool == Tool.connection,
+              project: e.project,
+              child: drawing,
+            ),
             ViewCube(scene, e.setView),
             Positioned(
               left: 14,
               right: 12,
               bottom: 13,
-              child: IgnorePointer(
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  verticalDirection: VerticalDirection.up,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    widget.axes,
-                    if (connection != null) _ConnectionReadout(connection),
-                  ],
-                ),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                verticalDirection: VerticalDirection.up,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  IgnorePointer(child: widget.axes),
+                  if (e.selectedFitting case final fitting?)
+                    _SelectedConnectionActions(e, fitting)
+                  else if (connection != null)
+                    IgnorePointer(child: _ConnectionReadout(connection)),
+                ],
               ),
             ),
           ],

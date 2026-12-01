@@ -2,6 +2,8 @@ import 'package:cupertino_ui/cupertino_ui.dart' as cu;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart'
+    show PhosphorIconsRegular;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neprosto/editor/controller.dart';
@@ -345,8 +347,6 @@ void main() {
                   )
                   .decoration!
               as BoxDecoration;
-      expect(frame(benchTab).border, isNotNull);
-      expect(frame(activeTab).border, isNotNull);
       expect(frame(benchTab).color, isNot(frame(activeTab).color));
       expect(t.getRect(benchTab).right, lessThan(t.getRect(activeTab).left));
       void expectFlatTab(Finder tab) {
@@ -357,8 +357,7 @@ void main() {
             t.widget<Material>(surface).shape! as RoundedRectangleBorder;
         expect(shape.borderRadius, BorderRadius.zero);
         final outer = t.getRect(tab), inner = t.getRect(surface);
-        final border = frame(tab).border!.dimensions.resolve(TextDirection.ltr);
-        expect(inner, border.deflateRect(outer));
+        expect(inner, outer);
       }
 
       if (defaultTargetPlatform == TargetPlatform.macOS) {
@@ -371,7 +370,7 @@ void main() {
       );
       final dot = find.descendant(
         of: bar,
-        matching: find.byIcon(cu.CupertinoIcons.circle_fill),
+        matching: find.byKey(const ValueKey('tab-dirty')),
       );
       final position = t.getRect(title);
       final folderPosition = t.getRect(folder);
@@ -390,6 +389,23 @@ void main() {
       expect(t.getCenter(close), folderPosition.center);
       expect(t.getRect(benchTab).contains(t.getTopLeft(close)), isTrue);
       expect(t.getRect(benchTab).contains(t.getBottomRight(close)), isTrue);
+      final cross = find.descendant(
+        of: close,
+        matching: find.byIcon(PhosphorIconsRegular.x),
+      );
+      expect(t.getCenter(cross), folderPosition.center);
+      final caret = find.descendant(
+        of: activeTab,
+        matching: find.byIcon(PhosphorIconsRegular.caretDown),
+      );
+      if (defaultTargetPlatform == TargetPlatform.macOS) {
+        for (final element in [title, cross, dot, caret]) {
+          expect(
+            t.getCenter(element).dy,
+            closeTo(t.getCenter(activeTab).dy, .01),
+          );
+        }
+      }
       expect(t.getRect(title), position);
       expect(dot, findsOneWidget);
       await mouse.moveTo(Offset.zero);

@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../l10n/strings.dart';
 import 'desktop.dart';
+import 'controls.dart';
 import 'drawing.dart';
 import 'model.dart';
 import 'palette.dart';
@@ -104,37 +105,25 @@ class _TemplatePickerState extends State<_TemplatePicker> {
         ),
         if (expanded && selected.category == category)
           for (final template in templatesIn(category))
-            Semantics(
+            DeskListRow(
               selected: template == selected,
-              child: DeskControl(
-                background: template == selected ? context.selectionFill : null,
-                onPressed: () => select(template),
-                padding: const EdgeInsets.fromLTRB(30, 6, 8, 6),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    template.title,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: context.colors.ink,
-                      fontWeight: template == selected
-                          ? FontWeight.w600
-                          : FontWeight.w400,
-                    ),
+              onPressed: () => select(template),
+              padding: const EdgeInsets.fromLTRB(30, 6, 8, 6),
+              builder: (_) => Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  template.title,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: context.colors.ink,
+                    fontWeight: template == selected
+                        ? FontWeight.w600
+                        : FontWeight.w400,
                   ),
                 ),
               ),
             ),
       ],
-    ],
-  );
-
-  Widget menuLabel(String title) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Flexible(child: Text(title)),
-      const SizedBox(width: 6),
-      const Icon(CupertinoIcons.chevron_up_chevron_down, size: 11),
     ],
   );
 
@@ -220,25 +209,23 @@ class _TemplatePickerState extends State<_TemplatePicker> {
                   spacing: 12,
                   runSpacing: 4,
                   children: [
-                    DeskMenu<TemplateCategory>(
-                      title: selected.category.label,
+                    MenuChoice<TemplateCategory>(
+                      label: selected.category.label,
                       selected: selected.category,
                       items: [
                         for (final category in TemplateCategory.values)
                           (category, category.label),
                       ],
                       change: (category) => select(templatesIn(category).first),
-                      child: menuLabel(selected.category.label),
                     ),
-                    DeskMenu<FurnitureTemplate>(
-                      title: selected.title,
+                    MenuChoice<FurnitureTemplate>(
+                      label: selected.title,
                       selected: selected,
                       items: [
                         for (final template in templatesIn(selected.category))
                           (template, template.title),
                       ],
                       change: select,
-                      child: menuLabel(selected.title),
                     ),
                   ],
                 ),

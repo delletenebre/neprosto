@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neprosto/editor/controller.dart';
+import 'package:neprosto/editor/connection_inspection.dart';
 import 'package:neprosto/editor/desktop.dart';
 import 'package:neprosto/editor/hole_dialog.dart';
 import 'package:neprosto/editor/model.dart';
@@ -168,7 +169,7 @@ void main() {
       await tap(find.byKey(const ValueKey(1)));
       await tap(find.byKey(const ValueKey(2)));
       expect(find.text('Alt-клик'), findsOneWidget);
-      final sizeMenu = t.widget<MenuChoice<FittingChoice?>>(
+      final sizeMenu = t.widget<MenuChoice<FittingChoice>>(
         find.byKey(const ValueKey('connection-size-plain')),
       );
       expect(
@@ -286,8 +287,7 @@ void main() {
       Finder sizeMenu(String slot) =>
           find.byKey(ValueKey('connection-size-$slot'));
       Future<void> custom(String slot) async {
-        await tap(sizeMenu(slot));
-        await tap(find.text('Свой размер…'));
+        await tap(find.byKey(ValueKey('connection-custom-$slot')));
       }
 
       Finder field(String label) => find.descendant(
@@ -424,6 +424,130 @@ void main() {
   );
 
   testWidgets(
+    'Alt inspects one installation and Alt+Z toggles all in assembled and exploded views',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(1280, 840));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      var document = cabinet;
+      for (final (f, offset) in [
+        (ConnectionFitting.screw7x50, -70.0),
+        (ConnectionFitting.dowel40, 70.0),
+      ]) {
+        final contact = connectionContacts(document.beams).first;
+        final drilling = contact.bore(
+          f,
+          contact.center + contact.along * offset,
+        );
+        expect(drilling.issue, isNull);
+        document = document.edit({
+          1,
+          2,
+        }, (part) => withDrillLayout(part, drilling.layouts[part.id]!));
+      }
+      document = Project.decode(document.encode());
+      final editor = Editor(document)..setView(ViewAngle.top);
+      expect(document.installedConnections, hasLength(2));
+      expect(
+        document.installedConnections.every((item) => item.drills.length == 2),
+        isTrue,
+      );
+      await t.pumpWidget(NeprostoApp(editor: editor));
+      await t.pumpAndSettle();
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      final label = find.byKey(const Key('connection-hover-label'));
+      final highlight = find.byKey(const Key('connection-highlight'));
+      for (final exploded in [false, true]) {
+        if (exploded) {
+          await t.sendKeyEvent(LogicalKeyboardKey.keyP);
+          await t.pumpAndSettle();
+        }
+        final canvas = find.byType(ConnectionInspection).last;
+        final scene = t.widget<ConnectionInspection>(canvas).scene;
+        final origin = t.getTopLeft(canvas);
+        Future<void> pointAt(int index) async {
+          final panel = scene.project.byId[1]!;
+          final drill = panel.edgeHoles[index].drill(panel.size);
+          final p = (drill.entry + drill.stop) * .5;
+          await mouse.moveTo(
+            origin +
+                scene.camera.project(
+                  panel.origin +
+                      panel.along * p.x +
+                      panel.across * p.y +
+                      panel.up * p.z,
+                  scene.size,
+                ),
+          );
+          await t.pumpAndSettle();
+        }
+
+        await pointAt(0);
+        expect(label, findsNothing);
+        await t.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+        await t.pumpAndSettle();
+        expect(find.text('Конфирмат · Ø7 × 50 мм'), findsOneWidget);
+        await pointAt(1);
+        expect(find.text('Шкант · Ø10 × 40 мм'), findsOneWidget);
+        await mouse.moveTo(origin + const Offset(16, 10));
+        await t.pumpAndSettle();
+        expect(label, findsNothing);
+        expect(highlight, findsNothing);
+        await t.sendKeyDownEvent(LogicalKeyboardKey.keyZ);
+        await t.pumpAndSettle();
+        expect(highlight, findsOneWidget);
+        expect(label, findsNothing);
+        await t.sendKeyRepeatEvent(LogicalKeyboardKey.keyZ);
+        await t.pumpAndSettle();
+        expect(editor.connectionsHighlighted, isTrue);
+        await t.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+        await t.sendKeyUpEvent(LogicalKeyboardKey.keyZ);
+        await t.pumpAndSettle();
+        expect(highlight, findsOneWidget);
+        expect(label, findsNothing);
+        await t.sendKeyDownEvent(LogicalKeyboardKey.altRight);
+        await t.sendKeyEvent(LogicalKeyboardKey.keyZ);
+        await t.pumpAndSettle();
+        expect(highlight, findsNothing);
+        expect(editor.connectionsHighlighted, isFalse);
+        await t.sendKeyUpEvent(LogicalKeyboardKey.altRight);
+      }
+      await mouse.removePointer();
+      expect(editor.project, same(document));
+    },
+  );
+
+  test('Recognises old fitting names and keeps saved templates and ordinary holes distinct', () {
+    final old = PanelHole.fromJson({
+      'x': 20,
+      'y': 20,
+      'diameter': 5,
+      'name': 'Confirmat',
+    });
+    final plain = PanelHole.fromJson(
+      const PanelHole(60, 60, 5, name: 'Confirmat').toJson(),
+    );
+    expect(old.connection, isTrue);
+    expect(plain.connection, isFalse);
+    const pattern = FittingTemplate('edge-pair', 'Двойная вставка', 30, 18, [
+      FittingBore(MountSurface.edge, 0, 0, 5),
+      FittingBore(MountSurface.edge, 20, 0, 5),
+    ], depth: 12);
+    final contact = connectionContacts(cabinet.beams).first;
+    final drilling = contact.bore(pattern, contact.center);
+    expect(drilling.issue, isNull);
+    final project = Project.decode(
+      Project('', [
+        withDrillLayout(shelf.copy(holes: [plain, old]), drilling.layouts[1]!),
+      ]).encode(),
+    );
+    final all = project.installedConnections;
+    expect(all.length, 2);
+    final custom = all.singleWhere((h) => h.label.contains('Двойная вставка'));
+    expect(custom.drills[1], hasLength(2));
+  });
+
+  testWidgets(
     'Non-touching parts cannot drill and cancelling setup leaves the document intact',
     (t) async {
       await t.binding.setSurfaceSize(const Size(1100, 800));
@@ -465,6 +589,7 @@ void main() {
             datum: null,
             edge: PanelEdge.near,
             kind: EdgeHoleKind.dowel,
+            name: '',
             fromEnd: false,
             back: false,
             offset: 69,

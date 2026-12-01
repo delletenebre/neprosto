@@ -53,8 +53,12 @@
       }
     }
   },
+  "editConnection": "Edit",
+  "addConnectionHere": "Add",
+  "connectionSelectToEdit": "Select a fitting to edit or two touching parts to add a connection.",
   "connectionsTool": "Connections",
-  "highlightConnections": "Highlight connections (hold)",
+  "savedFitting": "Fitting",
+  "highlightConnections": "Toggle connection highlights",
   "customConnectionSize": "Custom size…",
   "connectionPilotDiameter": "Pilot hole diameter",
   "camHousingDiameter": "Cam housing diameter",

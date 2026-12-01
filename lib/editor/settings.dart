@@ -19,6 +19,8 @@ import 'model.dart';
 import 'platform_ui.dart';
 
 import 'package:material_ui/material_ui.dart' as m;
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart'
+    show PhosphorIconsRegular;
 
 import 'grid_controls.dart';
 import 'grid_visibility.dart';
@@ -308,7 +310,7 @@ class _EditorSettingsState extends State<EditorSettings> {
       Align(
         alignment: Alignment.centerLeft,
         child: DeskButton(
-          icon: const Icon(m.Icons.library_books_outlined, size: 16),
+          icon: const Icon(PhosphorIconsRegular.books, size: 16),
           label: Text(context.strings.fittingLibrary),
           onPressed: () =>
               showFittingLibrary(context, widget.editor.fittingLibrary),
@@ -541,11 +543,14 @@ class _EditorSettingsState extends State<EditorSettings> {
                 for (final tab in SettingsPage.values)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4),
-                    child: DeskButton(
-                      plain: true,
-                      active: page == tab,
+                    child: DeskListRow(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 5,
+                      ),
+                      selected: page == tab,
                       onPressed: () => setPage(tab),
-                      child: Row(
+                      builder: (_) => Row(
                         children: [
                           Icon(
                             tab.icon,

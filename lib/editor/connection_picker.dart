@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart'
+    show PhosphorIconsRegular;
 
 import '../l10n/strings.dart';
 import 'controller.dart';
@@ -6,6 +8,7 @@ import 'controls.dart';
 import 'fitting_library_dialog.dart';
 import 'desktop.dart';
 import 'model.dart';
+import 'hole_dialog.dart';
 import 'palette.dart';
 
 typedef _Setup = ({
@@ -34,7 +37,50 @@ Future<void> chooseConnection(BuildContext context, Editor editor) async {
     }
     return;
   }
+  editor.selectedFitting = null;
   editor.beginConnection(result.fittings, result.back, result.pitch);
+}
+
+Future<void> editInstalledConnection(
+  BuildContext context,
+  Editor editor,
+) async {
+  final fitting = editor.selectedFitting;
+  if (fitting == null) return;
+  final original = editor.project, contact = editor.selectedContact;
+  final choice = fitting.choice(original, editor.fittingLibrary);
+  if (contact == null || choice == null) {
+    final id = fitting.refs.keys.first;
+    await showPanelHoles(
+      context,
+      editor,
+      original.byId[id]!,
+      initialHole: fitting.refs[id]!.first,
+    );
+    return;
+  }
+  final result = await showDeskDialog<(Project, Vector3)>(
+    context: context,
+    builder: (_) => _ConnectionPicker(
+      editor,
+      contact,
+      editing: fitting,
+      originalChoice: choice,
+    ),
+  );
+  if (result != null &&
+      identical(editor.project, original) &&
+      identical(editor.selectedFitting, fitting)) {
+    editor.commit(result.$1);
+    final replacement = result.$1.installedConnections
+        .where(
+          (f) =>
+              f.drills.keys.every(editor.selection.contains) &&
+              f.position.distanceToSquared(result.$2) < 1e-8,
+        )
+        .firstOrNull;
+    if (replacement != null) editor.inspectConnection(replacement);
+  }
 }
 
 void pickConnectionPart(BuildContext context, Editor editor, int id) {
@@ -55,7 +101,14 @@ void pickConnectionPart(BuildContext context, Editor editor, int id) {
 }
 
 class _ConnectionPicker extends StatefulWidget {
-  const _ConnectionPicker(this.editor, this.contact);
+  const _ConnectionPicker(
+    this.editor,
+    this.contact, {
+    this.editing,
+    this.originalChoice,
+  });
+  final InstalledConnection? editing;
+  final FittingChoice? originalChoice;
   final Editor editor;
   final PartContact contact;
   @override
@@ -75,7 +128,8 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
     for (final click in ConnectionClick.values) click: initial(click),
   };
   FittingChoice initial(ConnectionClick click) {
-    final previous = widget.editor.connectionFittings[click]!;
+    final previous =
+        widget.originalChoice ?? widget.editor.connectionFittings[click]!;
     if (previous is ConnectionFitting && widget.contact.supports(previous)) {
       return previous;
     }
@@ -95,13 +149,44 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
         previous;
   }
 
-  late bool back = widget.editor.connectionBack;
+  late bool back = switch (widget.editing) {
+    final f? when f.camPart != null =>
+      widget
+          .editor
+          .project
+          .byId[f.camPart!]!
+          .holes[f.refs[f.camPart!]!.first.$2]
+          .back,
+    final f? when f.kind == EdgeHoleKind.pocket =>
+      widget
+          .editor
+          .project
+          .byId[f.refs.keys.first]!
+          .edgeHoles[f.refs.values.first.first.$2]
+          .back,
+    _ => widget.editor.connectionBack,
+  };
+  late final startDistance = widget.editing == null
+      ? 0.0
+      : widget.editor.connectionDatum != null
+      ? (widget.editing!.position - widget.editor.connectionDatum!).dot(
+          widget.contact.along,
+        )
+      : -(widget.contact
+                .limits(widget.editing!.position, widget.contact.along)
+                ?.$1 ??
+            0);
+  late final position = LengthEditingController((
+    unit: widget.editor.displayUnit,
+    increment: null,
+  ), startDistance);
   late final pitch = LengthEditingController((
     unit: widget.editor.displayUnit,
     increment: null,
   ), widget.editor.connectionRuler.pitch);
   @override
   void dispose() {
+    position.dispose();
     pitch.dispose();
     super.dispose();
   }
@@ -116,74 +201,165 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
         fitting,
         widget.contact,
         widget.editor.displayUnit,
-        click,
+        widget.editing == null ? click : null,
       ),
     );
     if (result != null && mounted) setState(() => choices[click] = result);
   }
 
-  Widget slot(ConnectionClick click) {
+  void selectKind(ConnectionClick click, ConnectionKind kind) {
+    if (kind == choices[click]!.kind) return;
+    final options = available.where((f) => f.kind == kind);
+    final preset =
+        options.where(defaultFittings.values.contains).firstOrNull ??
+        options.firstOrNull;
+    if (preset != null) {
+      setState(() => choices[click] = preset);
+    } else {
+      editSize(click, defaultFittings.values.firstWhere((f) => f.kind == kind));
+    }
+  }
+
+  Widget assignments() => LayoutBuilder(
+    builder: (context, box) {
+      final scale = MediaQuery.textScalerOf(context).scale(12.5) / 12.5;
+      final width = (box.maxWidth - 20) / scale;
+      return DeskPropertyGroup(
+        rows: [
+          for (final click in widget.editing == null ? ConnectionClick.values : const [ConnectionClick.plain])
+            slot(click, width: width, scale: scale),
+        ],
+      );
+    },
+  );
+
+  Widget slot(
+    ConnectionClick click, {
+    required double width,
+    required double scale,
+  }) {
+    final s = context.strings;
     final fitting = choices[click]!;
-    final sizes = available.where((f) => f.kind == fitting.kind);
+    final sizes = available.where((f) => f.kind == fitting.kind).toList();
+    final rowLabel = widget.editing == null ? click.label : s.savedFitting;
+    final gesture = Text(
+      rowLabel,
+      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+    );
+    final kindMenu = MenuChoice<ConnectionKind>(
+      key: ValueKey('connection-kind-${click.name}'),
+      title: '$rowLabel · ${fitting.kind.label}',
+      label: fitting.kind.label,
+      selected: fitting.kind,
+      items: [for (final kind in kinds) (kind, kind.label)],
+      change: (kind) => selectKind(click, kind),
+    );
     final custom =
         fitting is ConnectionFitting &&
-        widget.contact.allowsCustomSize(fitting.kind);
-    final customEntry = sizes.contains(fitting) ? null : fitting;
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 8,
-      runSpacing: 4,
-      children: [
-        SizedBox(width: 90, child: Text(click.label)),
-        MenuChoice<ConnectionKind>(
-          key: ValueKey('connection-kind-${click.name}'),
-          label: fitting.kind.label,
-          selected: fitting.kind,
-          items: [for (final kind in kinds) (kind, kind.label)],
-          change: (kind) {
-            if (kind == fitting.kind) return;
-            final options = available.where((f) => f.kind == kind);
-            final preset =
-                options.where(defaultFittings.values.contains).firstOrNull ??
-                options.firstOrNull;
-            if (preset != null) {
-              setState(() => choices[click] = preset);
-            } else {
-              editSize(
-                click,
-                defaultFittings.values.firstWhere((f) => f.kind == kind),
-              );
-            }
-          },
-        ),
-        if (custom || fitting.kind == ConnectionKind.saved || sizes.length > 1)
-          MenuChoice<FittingChoice?>(
+            widget.contact.allowsCustomSize(fitting.kind)
+        ? DeskButton(
+            key: ValueKey('connection-custom-${click.name}'),
+            onPressed: () => editSize(click, fitting),
+            child: Text(s.customConnectionSize),
+          )
+        : null;
+    final showSize = custom != null || fitting.kind == ConnectionKind.saved;
+    final canChooseSize = sizes.any((item) => item != fitting);
+    final size = !showSize
+        ? null
+        : canChooseSize
+        ? MenuChoice<FittingChoice>(
             key: ValueKey('connection-size-${click.name}'),
+            title: '$rowLabel · ${fitting.sizeLabel}',
             label: fitting.sizeLabel,
             selected: fitting,
-            items: [
-              for (final f in sizes) (f, f.sizeLabel),
-              if (custom) (customEntry, context.strings.customConnectionSize),
+            items: [for (final item in sizes) (item, item.sizeLabel)],
+            change: (item) => setState(() => choices[click] = item),
+          )
+        : Text(
+            fitting.sizeLabel,
+            style: TextStyle(fontSize: 12.5, color: context.colors.muted),
+          );
+    final fields = width < 275 && size != null
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: controlGap,
+            children: [kindMenu, size],
+          )
+        : Row(
+            spacing: controlGap,
+            children: [
+              Expanded(child: kindMenu),
+              if (size != null) Expanded(child: size),
             ],
-            change: (f) {
-              if (custom && f == customEntry) {
-                editSize(click, fitting);
-              } else if (f != null) {
-                setState(() => choices[click] = f);
-              }
-            },
-          ),
-      ],
+          );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      child: width >= 480
+          ? Row(
+              spacing: 8,
+              children: [
+                SizedBox(width: 75 * scale, child: gesture),
+                Expanded(child: fields),
+                SizedBox(width: 105 * scale, child: custom),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: controlGap,
+              children: [
+                Row(
+                  spacing: controlGap,
+                  children: [
+                    Expanded(child: gesture),
+                    ?custom,
+                  ],
+                ),
+                fields,
+              ],
+            ),
     );
+  }
+
+  Future<void> openLibrary() async {
+    if (!await showFittingLibrary(context, widget.editor.fittingLibrary) ||
+        !mounted) {
+      return;
+    }
+    setState(() {
+      for (final click in ConnectionClick.values) {
+        final old = choices[click];
+        if (old is FittingTemplate) {
+          choices[click] =
+              available
+                  .whereType<FittingTemplate>()
+                  .where((t) => t.id == old.id)
+                  .firstOrNull ??
+              initial(click);
+        }
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final s = context.strings;
     final step = pitch.millimeters;
+    final editing = widget.editing, distance = position.millimeters;
+    final replacement = editing != null && distance != null
+        ? widget.editor.fittingReplacement(
+            editing,
+            choices[ConnectionClick.plain]!,
+            back,
+            distance - startDistance,
+          )
+        : null;
+    final active = editing == null
+        ? choices.values
+        : [choices[ConnectionClick.plain]!];
     return DeskDialog(
-      maxWidth: 475,
-      title: Text(s.connectionsTool),
+      maxWidth: 590,
+      title: Text(editing == null ? s.connectionsTool : s.editConnection),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -193,37 +369,7 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
             '${widget.contact.part.name} · ${widget.contact.mate.name}',
             style: TextStyle(color: context.colors.muted, fontSize: 12),
           ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: DeskButton(
-              icon: const Icon(Icons.library_books_outlined, size: 16),
-              label: Text(s.fittingLibrary),
-              onPressed: () async {
-                if (await showFittingLibrary(
-                      context,
-                      widget.editor.fittingLibrary,
-                    ) &&
-                    mounted) {
-                  setState(() {
-                    for (final click in ConnectionClick.values) {
-                      final old = choices[click];
-                      if (old is FittingTemplate) {
-                        choices[click] =
-                            available
-                                .whereType<FittingTemplate>()
-                                .where((t) => t.id == old.id)
-                                .firstOrNull ??
-                            initial(click);
-                      }
-                    }
-                  });
-                }
-              },
-            ),
-          ),
-          if (choices.values.whereType<FittingTemplate>().any(
-            (t) => t.needsDepth,
-          ))
+          if (active.whereType<FittingTemplate>().any((t) => t.needsDepth))
             Text(
               s.fittingDepthNeeded,
               style: TextStyle(color: context.colors.muted),
@@ -231,31 +377,47 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
           if (kinds.isEmpty)
             Text(s.connectionLayoutUnavailable)
           else ...[
-            for (final click in ConnectionClick.values) slot(click),
-            if (!choices.values.every(widget.contact.supports))
+            assignments(),
+            if (replacement?.issue case final issue?)
+              Text(issue, style: TextStyle(color: context.colors.danger)),
+            if (!active.every(widget.contact.supports))
               Text(
                 s.connectionSizeDoesNotFit,
                 style: TextStyle(color: context.colors.danger),
               ),
-            if (choices.values.any(
+            if (active.any(
               (f) =>
                   f.kind == ConnectionKind.minifix ||
                   f.kind == ConnectionKind.pocket,
             ))
-              DeskSegments(back, {
-                false: s.faceA,
-                true: s.faceB,
-              }, (v) => setState(() => back = v)),
+              Row(
+                spacing: 12,
+                children: [
+                  Expanded(child: Text(s.drillingFace)),
+                  Flexible(
+                    child: DeskSegments(back, {
+                      false: s.faceA,
+                      true: s.faceB,
+                    }, (v) => setState(() => back = v)),
+                  ),
+                ],
+              ),
             Row(
               spacing: 12,
               children: [
-                Expanded(child: Text(s.markPitch)),
+                Expanded(
+                  child: Text(editing == null ? s.markPitch : s.baseDistance),
+                ),
                 SizedBox(
                   width: 85,
                   child: DraftLengthField(
-                    pitch,
+                    editing == null ? pitch : position,
                     () => setState(() {}),
-                    key: const ValueKey('connection-tool-pitch'),
+                    key: ValueKey(
+                      editing == null
+                          ? 'connection-tool-pitch'
+                          : 'connection-edit-position',
+                    ),
                   ),
                 ),
               ],
@@ -263,31 +425,48 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
           ],
         ],
       ),
+      leadingAction: DeskButton(
+        icon: const Icon(PhosphorIconsRegular.books, size: 15),
+        label: Text(s.fittingLibrary),
+        onPressed: openLibrary,
+      ),
       actions: [
         DeskButton(
           plain: true,
           onPressed: () => Navigator.pop(context),
           child: Text(s.cancel),
         ),
-        DeskButton(
-          primary: true,
-          onPressed:
-              kinds.isEmpty ||
-                  !choices.values.every(widget.contact.supports) ||
-                  choices.values.whereType<FittingTemplate>().any(
-                    (t) => t.needsDepth,
-                  ) ||
-                  step == null ||
-                  step < .001 ||
-                  step > 1e8
-              ? null
-              : () => Navigator.pop(context, (
-                  fittings: choices,
-                  back: back,
-                  pitch: step,
-                )),
-          child: Text(s.placeOnDrawing),
-        ),
+        if (editing != null)
+          DeskButton(
+            primary: true,
+            onPressed: replacement?.project == null
+                ? null
+                : () => Navigator.pop(context, (
+                    replacement!.project!,
+                    replacement.point!,
+                  )),
+            child: Text(s.apply),
+          )
+        else
+          DeskButton(
+            primary: true,
+            onPressed:
+                kinds.isEmpty ||
+                    !choices.values.every(widget.contact.supports) ||
+                    choices.values.whereType<FittingTemplate>().any(
+                      (t) => t.needsDepth,
+                    ) ||
+                    step == null ||
+                    step < .001 ||
+                    step > 1e8
+                ? null
+                : () => Navigator.pop(context, (
+                    fittings: choices,
+                    back: back,
+                    pitch: step,
+                  )),
+            child: Text(s.placeOnDrawing),
+          ),
       ],
     );
   }
@@ -303,7 +482,7 @@ class _ConnectionSizeDialog extends StatefulWidget {
   final ConnectionFitting fitting;
   final PartContact contact;
   final LengthUnit unit;
-  final ConnectionClick click;
+  final ConnectionClick? click;
   @override
   State<_ConnectionSizeDialog> createState() => _ConnectionSizeDialogState();
 }
@@ -369,7 +548,7 @@ class _ConnectionSizeDialogState extends State<_ConnectionSizeDialog> {
     final cam = base.kind == ConnectionKind.minifix;
     return DeskDialog(
       maxWidth: 370,
-      title: Text('${base.familyLabel} · ${widget.click.label}'),
+      title: Text([base.familyLabel, ?widget.click?.label].join(' · ')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

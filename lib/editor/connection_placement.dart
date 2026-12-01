@@ -237,3 +237,59 @@ class _ConnectionReadout extends StatelessWidget {
     );
   }
 }
+
+class _SelectedConnectionActions extends StatelessWidget {
+  const _SelectedConnectionActions(this.editor, this.fitting);
+  final Editor editor;
+  final InstalledConnection fitting;
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: context.colors.field,
+        border: Border.all(color: context.colors.line),
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 5,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              fitting.label,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            DeskButton(
+              onPressed: () => editInstalledConnection(context, editor),
+              child: Text(s.editConnection),
+            ),
+            DeskButton(
+              plain: true,
+              onPressed: editor.deleteFitting,
+              child: Text(s.delete),
+            ),
+            DeskButton(
+              plain: true,
+              onPressed: () {
+                if (editor.selectedContact != null) {
+                  chooseConnection(context, editor);
+                } else {
+                  showPanelHoles(
+                    context,
+                    editor,
+                    editor.project.byId[fitting.refs.keys.first]!,
+                    spatial: true,
+                  );
+                }
+              },
+              child: Text(s.addConnectionHere),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

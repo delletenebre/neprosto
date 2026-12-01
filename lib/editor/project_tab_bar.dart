@@ -104,16 +104,18 @@ class _ProjectTabBarState extends State<ProjectTabBar> {
             : FontWeight.w500,
       ),
     );
+    const slotWidth = 29.0;
+    final inset = macControls ? 5.0 : 0.0;
     final content = Padding(
       padding: macControls
-          ? const EdgeInsetsDirectional.only(start: 3, end: 11)
+          ? EdgeInsets.symmetric(horizontal: inset)
           : const EdgeInsetsDirectional.only(end: 8),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: controlGap,
         children: [
           SizedBox(
-            width: 29,
+            width: slotWidth,
             height: 28,
             child: showClose
                 ? null
@@ -132,14 +134,31 @@ class _ProjectTabBarState extends State<ProjectTabBar> {
             )
           else
             Expanded(child: label),
-          if (tab.dirty)
-            Icon(
-              CupertinoIcons.circle_fill,
-              size: 5,
-              color: context.colors.accent,
+          SizedBox(
+            width: macControls ? slotWidth : null,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 4,
+              children: [
+                if (tab.dirty)
+                  DecoratedBox(
+                    key: const ValueKey('tab-dirty'),
+                    decoration: BoxDecoration(
+                      color: context.colors.accent,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const SizedBox.square(dimension: 5),
+                  ),
+                if (selected)
+                  Icon(
+                    PhosphorIconsRegular.caretDown,
+                    size: 12,
+                    color: foreground,
+                  ),
+              ],
             ),
-          if (selected)
-            Icon(CupertinoIcons.chevron_down, size: 11, color: foreground),
+          ),
         ],
       ),
     );
@@ -154,7 +173,17 @@ class _ProjectTabBarState extends State<ProjectTabBar> {
             ? (selected ? context.colors.panel : context.colors.chrome)
             : (selected ? context.colors.pale : context.colors.panel),
         border: macControls
-            ? BorderDirectional(
+            ? null
+            : Border.all(
+                color: selected ? context.colors.accent : context.colors.line,
+              ),
+        borderRadius: macControls ? null : BorderRadius.circular(7),
+      ),
+      // The active underline is paint only so switching tabs keeps the
+      // title, close button and status indicators on the same centreline.
+      foregroundDecoration: macControls
+          ? BoxDecoration(
+              border: BorderDirectional(
                 end: BorderSide(color: context.colors.line, width: .7),
                 bottom: BorderSide(
                   color: selected
@@ -162,12 +191,9 @@ class _ProjectTabBarState extends State<ProjectTabBar> {
                       : context.colors.line,
                   width: selected ? 2 : .7,
                 ),
-              )
-            : Border.all(
-                color: selected ? context.colors.accent : context.colors.line,
               ),
-        borderRadius: macControls ? null : BorderRadius.circular(7),
-      ),
+            )
+          : null,
       child: Stack(
         fit: macControls ? StackFit.expand : StackFit.loose,
         alignment: AlignmentDirectional.centerStart,
@@ -198,11 +224,16 @@ class _ProjectTabBarState extends State<ProjectTabBar> {
           ),
           if (showClose)
             PositionedDirectional(
-              start: macControls ? 3 : 0,
-              child: DeskInlineIcon(
-                icon: PhosphorIconsRegular.x,
-                label: context.strings.closeProjectTab(name),
-                onPressed: () => widget.close(tab),
+              start: inset,
+              top: 0,
+              bottom: 0,
+              width: slotWidth,
+              child: Center(
+                child: DeskInlineIcon(
+                  icon: PhosphorIconsRegular.x,
+                  label: context.strings.closeProjectTab(name),
+                  onPressed: () => widget.close(tab),
+                ),
               ),
             ),
         ],

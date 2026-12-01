@@ -148,10 +148,23 @@ class AppLocalizationsEn extends AppLocalizations {
       '0 marks the placement point. X runs right and Y down. Click a hole to edit it.';
 
   @override
+  String get editConnection => 'Edit';
+
+  @override
+  String get addConnectionHere => 'Add';
+
+  @override
+  String get connectionSelectToEdit =>
+      'Select a fitting to edit or two touching parts to add a connection.';
+
+  @override
   String get connectionsTool => 'Connections';
 
   @override
-  String get highlightConnections => 'Highlight connections (hold)';
+  String get savedFitting => 'Fitting';
+
+  @override
+  String get highlightConnections => 'Toggle connection highlights';
 
   @override
   String get customConnectionSize => 'Custom size…';

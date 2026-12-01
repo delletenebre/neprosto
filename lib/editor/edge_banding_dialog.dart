@@ -124,21 +124,15 @@ class EdgeBandingButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final band = part.banding;
-    final grouped = DeskPropertyGroup.contains(context);
-    final label = Expanded(
-      child: Text(context.strings.edgeBanding, overflow: TextOverflow.ellipsis),
-    );
-    return DeskButton(
-      plain: grouped,
+    return DeskPropertyButton(
+      label: context.strings.edgeBanding,
       onPressed: onPressed,
-      child: Row(
-        spacing: controlGap,
-        children: [
-          if (grouped) label,
-          if (band.edges.isEmpty)
-            const Icon(PhosphorIconsRegular.boundingBox, size: 15)
-          else
-            Container(
+      value: band.edges.isEmpty
+          ? '0/4'
+          : '${unit.format(band.thickness)} ${unit.symbol} · ${band.edges.length}/4',
+      preview: band.edges.isEmpty
+          ? null
+          : Container(
               width: 16,
               height: 12,
               decoration: BoxDecoration(
@@ -147,20 +141,6 @@ class EdgeBandingButton extends StatelessWidget {
                 border: Border.all(color: context.colors.line),
               ),
             ),
-          if (!grouped) label,
-          if (band.edges.isNotEmpty)
-            Text(
-              '${unit.format(band.thickness)} ${unit.symbol} · ${band.edges.length}/4',
-              style: TextStyle(fontSize: 12, color: context.colors.muted),
-            ),
-          Icon(
-            grouped
-                ? PhosphorIconsRegular.caretRight
-                : PhosphorIconsRegular.caretDown,
-            size: 13,
-          ),
-        ],
-      ),
     );
   }
 }
@@ -341,15 +321,6 @@ class _BandingDialogState extends State<_BandingDialog> {
                                 ? TextStyle(
                                     fontSize: 13,
                                     color: context.colors.muted,
-                                  )
-                                : null,
-                            cupertinoDecoration: automaticWidth
-                                ? BoxDecoration(
-                                    color: context.colors.chrome,
-                                    border: Border.all(
-                                      color: context.colors.line,
-                                    ),
-                                    borderRadius: BorderRadius.circular(5),
                                   )
                                 : null,
                             onChanged: (_) => setState(width.edited),

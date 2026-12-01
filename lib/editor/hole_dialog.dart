@@ -45,11 +45,13 @@ typedef _HoleEdits = ({
 Future<void> showPanelHoles(
   BuildContext context,
   Editor editor,
-  Beam part,
-) async {
+  Beam part, {
+  HoleRef? initialHole,
+  bool spatial = false,
+}) async {
   final holes = await showDeskDialog<_HoleEdits>(
     context: context,
-    builder: (_) => _HoleDialog(part, editor),
+    builder: (_) => _HoleDialog(part, editor, initialHole, spatial),
   );
   if (holes != null &&
       context.mounted &&
@@ -270,9 +272,12 @@ class _HoleDraft {
 enum _HoleMode { faces, spatial }
 
 class _HoleDialog extends StatefulWidget {
-  _HoleDialog(this.part, this.editor) : input = editor.lengthInput;
+  _HoleDialog(this.part, this.editor, this.initialHole, this.spatial)
+    : input = editor.lengthInput;
   final Beam part;
   final Editor editor;
+  final HoleRef? initialHole;
+  final bool spatial;
   final LengthInput input;
   @override
   State<_HoleDialog> createState() => _HoleDialogState();
@@ -526,6 +531,13 @@ class _HoleDialogState extends State<_HoleDialog> {
   @override
   void initState() {
     super.initState();
+    if (widget.spatial) mode = _HoleMode.spatial;
+    if (widget.initialHole case final ref?) {
+      if (ref.$1 == HoleKind.face)
+        selectHole(ref.$2);
+      else
+        selectEdgeHole(ref);
+    }
     lastEdit = _HoleSnapshot(this);
     FocusManager.instance.addListener(endSequence);
     HardwareKeyboard.instance.addHandler(groupShortcut);
@@ -1594,6 +1606,7 @@ class _HoleDialogState extends State<_HoleDialog> {
             : (
                 edge: side,
                 kind: EdgeHoleKind.plain,
+                name: '',
                 datum: null,
                 fromEnd: false,
                 back: false,
@@ -2129,17 +2142,13 @@ class _HoleDialogState extends State<_HoleDialog> {
         icon: const Icon(Icons.add),
         label: Text(context.strings.addHole),
       ),
-      DeskMenu<PanelEdge>(
-        title: context.strings.addEdgeBore,
+      MenuChoice<PanelEdge>(
+        label: context.strings.addEdgeBore,
         items: [
           for (final e in PanelEdge.values)
             (e, _drillSideLabel(widget.part, e.faceIndex)),
         ],
         change: (side) => editStandalone(side),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 5),
-          child: Text(context.strings.addEdgeBore),
-        ),
       ),
       DeskButton(
         plain: true,

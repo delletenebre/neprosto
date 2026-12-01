@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../l10n/strings.dart';
 import 'canvas_navigation.dart';
 import 'controller.dart';
+import 'connection_inspection.dart';
 import 'desktop.dart';
 import 'drawing.dart';
 import 'hotkeys.dart';
@@ -26,7 +27,7 @@ Future<void> showExplodedView(BuildContext context, Editor editor) {
       parts: parts,
       selection: selection,
       camera: camera,
-      hotkeys: editor.hotkeys,
+      editor: editor,
     ),
   );
 }
@@ -76,13 +77,13 @@ class _ExplodedView extends StatefulWidget {
     required this.parts,
     required this.selection,
     required this.camera,
-    required this.hotkeys,
+    required this.editor,
   });
 
   final Project parts;
   final Set<int> selection;
   final Camera camera;
-  final EditorHotkeys hotkeys;
+  final Editor editor;
 
   @override
   State<_ExplodedView> createState() => _ExplodedViewState();
@@ -91,6 +92,7 @@ class _ExplodedView extends StatefulWidget {
 class _ExplodedViewState extends State<_ExplodedView> {
   late final offsets = _explodedOffsets(widget.parts, widget.selection);
   late final exploded = frame(1);
+  final inspectionKey = GlobalKey<ConnectionInspectionState>();
   Size? framedSize;
   Vector3? pivot;
   Camera get camera => widget.camera;
@@ -108,6 +110,73 @@ class _ExplodedViewState extends State<_ExplodedView> {
     widget.parts.unit,
   );
 
+  Widget canvas(Size size, double t) {
+    final scene = Scene(t == 1 ? exploded : frame(t), camera.copy(), size);
+    return ColoredBox(
+      color: context.colors.paper,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ConnectionInspection(
+            key: inspectionKey,
+            scene: scene,
+            project: widget.editor.project,
+            showAll: widget.editor.connectionsHighlighted,
+            child: CanvasNavigation(
+              orbitOnPrimaryDrag: true,
+              beginOrbit: (at) {
+                final face = scene.hit(at);
+                pivot = face == null ? null : scene.pointOnFace(at, face);
+              },
+              orbit: (delta) =>
+                  setState(() => camera.orbit(delta, pivot ?? camera.target)),
+              pan: (delta) => setState(() => camera.pan += delta),
+              zoom: (factor, at) =>
+                  setState(() => camera.zoom(factor, at, size)),
+              child: MouseRegion(
+                cursor: SystemMouseCursors.grab,
+                child: GestureDetector(
+                  onTapUp: (tap) {
+                    if (!widget.editor.connectionsHighlighted &&
+                        !HardwareKeyboard.instance.isAltPressed)
+                      return;
+                    final fitting = inspectionKey.currentState?.pick(
+                      tap.localPosition,
+                    );
+                    if (fitting == null) return;
+                    Navigator.of(context).pop();
+                    widget.editor.inspectConnection(fitting);
+                  },
+                  child: CustomPaint(
+                    painter: _ExplodedGuides(
+                      scene,
+                      widget.parts,
+                      offsets.keys,
+                      context.colors.line,
+                    ),
+                    foregroundPainter: DrawingPainter(
+                      colors: context.colors,
+                      scene: scene,
+                      selection: widget.selection,
+                      dimensions: false,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          ViewCube(
+            scene,
+            (view) => setState(() {
+              camera.view(view);
+              framedSize = null;
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.strings;
@@ -116,7 +185,10 @@ class _ExplodedViewState extends State<_ExplodedView> {
         if (event is KeyDownEvent && !event.synthesized) {
           final chord = chordFor(event);
           if (chord != null) {
-            switch (widget.hotkeys.commandFor(chord)) {
+            switch (widget.editor.hotkeys.commandFor(chord)) {
+              case Command.highlightConnections:
+                setState(widget.editor.toggleConnectionHighlights);
+                return KeyEventResult.handled;
               case Command.explodedView:
                 Navigator.of(context).pop();
                 return KeyEventResult.handled;
@@ -151,58 +223,7 @@ class _ExplodedViewState extends State<_ExplodedView> {
                     final t = MediaQuery.disableAnimationsOf(context)
                         ? 1.0
                         : Curves.easeInOutCubic.transform(animation.value);
-                    final scene = Scene(
-                      t == 1 ? exploded : frame(t),
-                      camera.copy(),
-                      size,
-                    );
-                    return ColoredBox(
-                      color: context.colors.paper,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          CanvasNavigation(
-                            orbitOnPrimaryDrag: true,
-                            beginOrbit: (at) {
-                              final face = scene.hit(at);
-                              pivot = face == null
-                                  ? null
-                                  : scene.pointOnFace(at, face);
-                            },
-                            orbit: (delta) => setState(
-                              () => camera.orbit(delta, pivot ?? camera.target),
-                            ),
-                            pan: (delta) => setState(() => camera.pan += delta),
-                            zoom: (factor, at) =>
-                                setState(() => camera.zoom(factor, at, size)),
-                            child: MouseRegion(
-                              cursor: SystemMouseCursors.grab,
-                              child: CustomPaint(
-                                painter: _ExplodedGuides(
-                                  scene,
-                                  widget.parts,
-                                  offsets.keys,
-                                  context.colors.line,
-                                ),
-                                foregroundPainter: DrawingPainter(
-                                  colors: context.colors,
-                                  scene: scene,
-                                  selection: widget.selection,
-                                  dimensions: false,
-                                ),
-                              ),
-                            ),
-                          ),
-                          ViewCube(
-                            scene,
-                            (view) => setState(() {
-                              camera.view(view);
-                              framedSize = null;
-                            }),
-                          ),
-                        ],
-                      ),
-                    );
+                    return canvas(size, t);
                   },
                 );
               },

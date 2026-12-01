@@ -100,7 +100,7 @@ class DrawingPainter extends CustomPainter {
   final SceneFace? activeFace;
   final RulerTarget? rulerTarget;
   final bool showRise, dimensions, dimensionsVisible;
-  final bool showAllStockSizes, highlightConnections;
+  final bool showAllStockSizes;
   final Set<int> overlaps;
   final Set<int> moveHighlight;
   final int? resizePart;
@@ -134,7 +134,6 @@ class DrawingPainter extends CustomPainter {
     required this.dimensions,
     this.dimensionsVisible = true,
     this.showAllStockSizes = false,
-    this.highlightConnections = false,
     this.overlaps = const {},
     this.moveHighlight = const {},
     this.resizePart,
@@ -180,7 +179,6 @@ class DrawingPainter extends CustomPainter {
       }
       if (clip != null) c.restore();
     }
-    if (highlightConnections) _drawConnections(c);
     if (hiddenOutlines.isNotEmpty) {
       final pen = Paint()
         ..color = colors.muted.withValues(alpha: .48)
@@ -355,36 +353,6 @@ class DrawingPainter extends CustomPainter {
       _drawPositionAxis(c, guide.axis, guide.origin);
     }
     c.restore();
-  }
-
-  void _drawConnections(Canvas canvas) {
-    final outline = Paint()
-      ..color = EditorPalette.onHighlight
-      ..strokeCap = StrokeCap.round;
-    final fill = Paint()
-      ..color = EditorPalette.highlight
-      ..strokeCap = StrokeCap.round;
-    for (final part in scene.project.beams) {
-      Vector3 world(Vector3 p) =>
-          part.origin + part.along * p.x + part.across * p.y + part.up * p.z;
-      for (final drill in part.connectionDrills) {
-        final entry = world(drill.entry),
-            a = project(entry),
-            b = project(world(drill.stop));
-        final width =
-            (drill.diameter *
-                    scene.camera.scale *
-                    scene.camera.projectionFactor(entry))
-                .clamp(4.0, 18.0);
-        if ((a - b).distanceSquared < 1) {
-          canvas.drawCircle(a, width / 2 + 1, outline);
-          canvas.drawCircle(a, width / 2, fill);
-        } else {
-          canvas.drawLine(a, b, outline..strokeWidth = width + 2);
-          canvas.drawLine(a, b, fill..strokeWidth = width);
-        }
-      }
-    }
   }
 
   void _highlightFace(Canvas c, SceneFace face) {

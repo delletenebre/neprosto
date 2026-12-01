@@ -33,6 +33,7 @@ void main() {
         (
           edge: PanelEdge.near,
           kind: EdgeHoleKind.plain,
+          name: '',
           datum: null,
           fromEnd: false,
           back: false,
