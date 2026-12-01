@@ -40,3 +40,7 @@
 | macOS 13 и новее, Intel и Apple Silicon | Открыть DMG и перетащить NeProSto в «Программы». |
 | Windows 10/11, x64 | Распаковать весь ZIP и запустить `NeProSto.exe`. |
 | Linux x64 с GTK 3 | Распаковать `.tar.gz` и запустить `./NeProSto/neprosto`. Сборка выполняется на Ubuntu 22.04. |
+
+Номер версии справа в нижнем баре открывает проверку обновлений. Веб-версия сохраняет открытые проекты и перезагружается после развёртывания новой сборки. Windows и macOS открывают системный установщик, а релизы macOS без установщика открывают DMG. На Linux обновляется распакованная папка NeProSto, если её родительский каталог доступен для записи.
+
+Для выпуска установщика macOS добавьте сертификат и закрытый ключ Developer ID Installer в архив `MACOS_CERTIFICATE_BASE64` вместе с Developer ID Application и задайте полное имя сертификата в переменной GitHub Actions `MACOS_INSTALLER_IDENTITY`. Нотаризация использует те же учётные данные Apple, что и для DMG. [Сертификаты Developer ID](https://developer.apple.com/help/account/certificates/create-developer-id-certificates)

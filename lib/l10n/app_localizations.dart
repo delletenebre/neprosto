@@ -101,6 +101,114 @@ abstract class AppLocalizations {
     Locale('ru'),
   ];
 
+  /// No description provided for @appUpdates.
+  ///
+  /// In ru, this message translates to:
+  /// **'Версия и обновления'**
+  String get appUpdates;
+
+  /// No description provided for @updateInstalledVersion.
+  ///
+  /// In ru, this message translates to:
+  /// **'Текущая версия {version}'**
+  String updateInstalledVersion(String version);
+
+  /// No description provided for @updateAvailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Доступна версия {version}. Открытые проекты восстановятся после обновления.'**
+  String updateAvailable(String version);
+
+  /// No description provided for @updateWaitingForWeb.
+  ///
+  /// In ru, this message translates to:
+  /// **'Версия {version} уже на GitHub. Веб-сборка ещё развёртывается.'**
+  String updateWaitingForWeb(String version);
+
+  /// No description provided for @updateManual.
+  ///
+  /// In ru, this message translates to:
+  /// **'Версию {version} можно установить со страницы релиза.'**
+  String updateManual(String version);
+
+  /// No description provided for @updateDiskImage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Доступна версия {version}. После загрузки образа перенесите NeProSto в папку «Программы».'**
+  String updateDiskImage(String version);
+
+  /// No description provided for @updateOpenDiskImage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Загрузить образ'**
+  String get updateOpenDiskImage;
+
+  /// No description provided for @updateChecking.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверяем обновления…'**
+  String get updateChecking;
+
+  /// No description provided for @updateCheckFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось проверить обновления.'**
+  String get updateCheckFailed;
+
+  /// No description provided for @updateInstallFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось применить обновление.'**
+  String get updateInstallFailed;
+
+  /// No description provided for @updateCurrent.
+  ///
+  /// In ru, this message translates to:
+  /// **'У вас последняя версия.'**
+  String get updateCurrent;
+
+  /// No description provided for @updateDevelopmentBuild.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сборка для разработки.'**
+  String get updateDevelopmentBuild;
+
+  /// No description provided for @updateDownloading.
+  ///
+  /// In ru, this message translates to:
+  /// **'Загружаем и проверяем обновление…'**
+  String get updateDownloading;
+
+  /// No description provided for @updateReloading.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохраняем проекты и перезагружаем страницу…'**
+  String get updateReloading;
+
+  /// No description provided for @updateCheck.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверить снова'**
+  String get updateCheck;
+
+  /// No description provided for @updateReload.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновить страницу'**
+  String get updateReload;
+
+  /// No description provided for @updateInstall.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скачать и установить'**
+  String get updateInstall;
+
+  /// No description provided for @updateOpenRelease.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть релиз'**
+  String get updateOpenRelease;
+
   /// No description provided for @hideFittings.
   ///
   /// In ru, this message translates to:

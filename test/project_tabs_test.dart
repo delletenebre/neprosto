@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cupertino_ui/cupertino_ui.dart' as cu;
@@ -118,10 +119,15 @@ void main() {
     const path = '/projects/shelf.neprosto';
     var name = 'Полка';
     var reads = 0;
+    var damaged = false;
     var expectBookmark = false;
     List<String>? paths;
+    var pickerRequests = 0;
+    final firstPick = Completer<List<String>?>();
     messenger.setMockMethodCallHandler(picker, (call) async {
       expect(call.method, 'openFile');
+      pickerRequests++;
+      if (pickerRequests == 1) return firstPick.future;
       return paths;
     });
     messenger.setMockMethodCallHandler(files, (call) async {
@@ -133,7 +139,7 @@ void main() {
       return {
         'path': path,
         'bookmark': 'scope',
-        'bytes': utf8.encode(Project(name, []).encode()),
+        'bytes': utf8.encode(damaged ? '{' : Project(name, []).encode()),
       };
     });
     addTearDown(() => messenger.setMockMethodCallHandler(picker, null));
@@ -152,15 +158,26 @@ void main() {
     await tap(plus);
     expect(find.text('Пока нет недавних проектов'), findsOneWidget);
     expect(find.text('Создать проект'), findsOneWidget);
-    await tap(find.text('Открыть проект…'));
+    final open = find.text('Открыть проект…');
+    await tap(open);
+    await tap(open);
+    expect(pickerRequests, 1);
+    firstPick.complete(null);
+    await t.pumpAndSettle();
     expect(tabs.value, same(original));
-    expect(original.editor.message, isNot(editorStrings.openProjectError));
+    expect(find.text(editorStrings.recentProjects), findsOneWidget);
+    expect(find.text(editorStrings.openProjectError), findsNothing);
     paths = [path];
-    await tap(plus);
-    await tap(find.text('Открыть проект…'));
+    damaged = true;
+    await tap(open);
+    expect(tabs.items.single, same(original));
+    expect(find.text(editorStrings.openProjectError), findsOneWidget);
+    damaged = false;
+    await tap(open);
+    expect(find.text(editorStrings.recentProjects), findsNothing);
     final opened = tabs.value!;
     expect(opened.file!.path, path);
-    expect(reads, 1);
+    expect(reads, 2);
     opened.editor.commit(opened.committed.copy(name: 'Правки'));
     tabs.select(original);
     await t.pumpAndSettle();
@@ -169,7 +186,7 @@ void main() {
     expect(tabs.value, same(opened));
     expect(tabs.value!.committed.name, 'Правки');
     expect(tabs.items, hasLength(2));
-    expect(reads, 1);
+    expect(reads, 2);
     tabs.close(opened);
     await t.pumpAndSettle();
     name = 'Полка с диска';
@@ -177,7 +194,7 @@ void main() {
     await tap(plus);
     await tap(find.text(path));
     expect(tabs.value!.committed.name, name);
-    expect(reads, 2);
+    expect(reads, 3);
     expect(tabs.recent, hasLength(1));
     final restored = ProjectTabs.decode(tabs.encode())
       ..restoreRecent(prefs.values[ProjectTabs.recentKey] as String);
@@ -189,7 +206,9 @@ void main() {
     await tap(plus);
     await tap(find.text(path));
     expect(tabs.items.single, same(original));
-    expect(original.editor.message, editorStrings.openProjectError);
+    expect(find.text(editorStrings.recentProjects), findsOneWidget);
+    expect(find.text(editorStrings.openProjectError), findsOneWidget);
+    await tap(find.text(editorStrings.cancel));
 
     tabs.close(original);
     await t.pumpAndSettle();

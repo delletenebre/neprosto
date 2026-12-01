@@ -12,6 +12,70 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get appUpdates => 'Версия и обновления';
+
+  @override
+  String updateInstalledVersion(String version) {
+    return 'Текущая версия $version';
+  }
+
+  @override
+  String updateAvailable(String version) {
+    return 'Доступна версия $version. Открытые проекты восстановятся после обновления.';
+  }
+
+  @override
+  String updateWaitingForWeb(String version) {
+    return 'Версия $version уже на GitHub. Веб-сборка ещё развёртывается.';
+  }
+
+  @override
+  String updateManual(String version) {
+    return 'Версию $version можно установить со страницы релиза.';
+  }
+
+  @override
+  String updateDiskImage(String version) {
+    return 'Доступна версия $version. После загрузки образа перенесите NeProSto в папку «Программы».';
+  }
+
+  @override
+  String get updateOpenDiskImage => 'Загрузить образ';
+
+  @override
+  String get updateChecking => 'Проверяем обновления…';
+
+  @override
+  String get updateCheckFailed => 'Не удалось проверить обновления.';
+
+  @override
+  String get updateInstallFailed => 'Не удалось применить обновление.';
+
+  @override
+  String get updateCurrent => 'У вас последняя версия.';
+
+  @override
+  String get updateDevelopmentBuild => 'Сборка для разработки.';
+
+  @override
+  String get updateDownloading => 'Загружаем и проверяем обновление…';
+
+  @override
+  String get updateReloading => 'Сохраняем проекты и перезагружаем страницу…';
+
+  @override
+  String get updateCheck => 'Проверить снова';
+
+  @override
+  String get updateReload => 'Обновить страницу';
+
+  @override
+  String get updateInstall => 'Скачать и установить';
+
+  @override
+  String get updateOpenRelease => 'Открыть релиз';
+
+  @override
   String get hideFittings => 'Скрыть соединения';
 
   @override

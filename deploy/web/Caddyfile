@@ -1,0 +1,6 @@
+:80 {
+	root * /usr/share/caddy
+	encode zstd gzip
+	header Cache-Control "no-cache"
+	file_server
+}

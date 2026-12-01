@@ -10,6 +10,8 @@ import 'package:flutter/services.dart';
 import 'bazis/binary.dart';
 import 'bazis/model.dart';
 import 'drawing.dart';
+import 'file_picker_activation.dart'
+    if (dart.library.js_interop) 'file_picker_activation_web.dart';
 import 'model.dart';
 import 'palette.dart';
 import 'scene.dart';
@@ -47,6 +49,10 @@ class ProjectFile {
 Future<({Project project, ProjectFile? file, int omitted})?> openProject({
   Future<Project?> Function(Project)? confirmPro100Bands,
 }) async {
+  // A blocked input.click() emits neither a selection nor a cancellation.
+  if (!canShowFilePicker) {
+    throw StateError('Opening a file requires a user gesture');
+  }
   final input = await openFile(
     acceptedTypeGroups: [
       projectType,
@@ -77,6 +83,17 @@ bool _isPro100(String name) =>
 class Pro100ImportFailure implements Exception {
   const Pro100ImportFailure(this.filename, this.message);
   final String filename, message;
+}
+
+String projectOpenErrorMessage(Object error) {
+  if (error is Pro100ImportFailure) {
+    return '${error.filename}\n${error.message}';
+  }
+  if (error is FormatException &&
+      error.message == editorStrings.bazisNoPanels) {
+    return error.message;
+  }
+  return editorStrings.openProjectError;
 }
 
 Future<({Project project, ProjectFile file, int omitted})?> readProjectFile(

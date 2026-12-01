@@ -12,6 +12,70 @@ class AppLocalizationsKy extends AppLocalizations {
   AppLocalizationsKy([String locale = 'ky']) : super(locale);
 
   @override
+  String get appUpdates => 'Версия жана жаңыртуулар';
+
+  @override
+  String updateInstalledVersion(String version) {
+    return 'Учурдагы версия $version';
+  }
+
+  @override
+  String updateAvailable(String version) {
+    return '$version версиясы жеткиликтүү. Жаңыртуудан кийин ачык долбоорлор калыбына келтирилет.';
+  }
+
+  @override
+  String updateWaitingForWeb(String version) {
+    return '$version версиясы GitHub\'да чыкты. Веб-версия азыр жайгаштырылып жатат.';
+  }
+
+  @override
+  String updateManual(String version) {
+    return '$version версиясын релиз барагынан орното аласыз.';
+  }
+
+  @override
+  String updateDiskImage(String version) {
+    return '$version версиясы жеткиликтүү. Диск образы жүктөлгөндөн кийин NeProSto колдонмосун «Программалар» папкасына көчүрүңүз.';
+  }
+
+  @override
+  String get updateOpenDiskImage => 'Диск образын жүктөө';
+
+  @override
+  String get updateChecking => 'Жаңыртуулар текшерилүүдө…';
+
+  @override
+  String get updateCheckFailed => 'Жаңыртууларды текшерүү мүмкүн болгон жок.';
+
+  @override
+  String get updateInstallFailed => 'Жаңыртууну колдонуу мүмкүн болгон жок.';
+
+  @override
+  String get updateCurrent => 'Сизде акыркы версия орнотулган.';
+
+  @override
+  String get updateDevelopmentBuild => 'Иштеп чыгуу үчүн жыйнак.';
+
+  @override
+  String get updateDownloading => 'Жаңыртуу жүктөлүп, текшерилүүдө…';
+
+  @override
+  String get updateReloading => 'Долбоорлор сакталып, барак кайра жүктөлүүдө…';
+
+  @override
+  String get updateCheck => 'Кайра текшерүү';
+
+  @override
+  String get updateReload => 'Баракты жаңыртуу';
+
+  @override
+  String get updateInstall => 'Жүктөп алуу жана орнотуу';
+
+  @override
+  String get updateOpenRelease => 'Релизди ачуу';
+
+  @override
   String get hideFittings => 'Бирикмелерди жашыруу';
 
   @override

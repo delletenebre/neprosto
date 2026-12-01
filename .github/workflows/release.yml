@@ -43,6 +43,10 @@ jobs:
             exit 1
           fi
           echo "APP_VERSION=${BASH_REMATCH[1]}" >> "$GITHUB_ENV"
+          echo "APP_RELEASE=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          build="${GITHUB_REF_NAME#*+}"
+          if [[ "$GITHUB_REF_NAME" != *+* || ! "$build" =~ ^[0-9]+$ ]]; then build=1; fi
+          echo "APP_BUILD_NUMBER=$build" >> "$GITHUB_ENV"
           echo "ASSET_PREFIX=NeProSto-${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
           mkdir -p dist
 
@@ -67,12 +71,15 @@ jobs:
           HAS_APPLE_ID: ${{ secrets.APPLE_NOTARY_ID != '' }}
           HAS_NOTARY_PASSWORD: ${{ secrets.APPLE_NOTARY_PASSWORD != '' }}
         run: |
-          if [[ "$HAS_CERT" != "$HAS_CERT_PASSWORD" || "$HAS_CERT" != "$HAS_APPLE_ID" || "$HAS_CERT" != "$HAS_NOTARY_PASSWORD" ]]; then
-            echo "::error::Configure all four Apple signing secrets listed in README.md"
-            exit 1
-          fi
+          for configured in "$HAS_CERT_PASSWORD" "$HAS_APPLE_ID" "$HAS_NOTARY_PASSWORD"; do
+            if [[ "$HAS_CERT" != "$configured" ]]; then
+              echo "::error::Configure MACOS_CERTIFICATE_BASE64, MACOS_CERTIFICATE_PASSWORD, APPLE_NOTARY_ID and APPLE_NOTARY_PASSWORD together"
+              exit 1
+            fi
+          done
           echo "sign=$HAS_CERT" >> "$GITHUB_OUTPUT"
-          flutter build macos --release --no-pub --build-name "$APP_VERSION"
+          flutter build macos --release --no-pub --build-name "$APP_VERSION" \
+            --build-number "$APP_BUILD_NUMBER" --dart-define="NEPROSTO_VERSION=$APP_RELEASE"
 
       - name: Import Developer ID certificate into a temporary keychain
         if: steps.macos.outputs.sign == 'true'
@@ -81,33 +88,45 @@ jobs:
           p12-file-base64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
           p12-password: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
 
-      - name: Package macOS disk image
+      - name: Package macOS disk image and update installer
         if: matrix.platform == 'macOS'
         env:
           MACOS_SIGN_IDENTITY: ${{ steps.macos.outputs.sign == 'true' && 'Developer ID Application:' || '' }}
+          MACOS_INSTALLER_IDENTITY: ${{ steps.macos.outputs.sign == 'true' && vars.MACOS_INSTALLER_IDENTITY || '' }}
           APPLE_NOTARY_ID: ${{ secrets.APPLE_NOTARY_ID }}
           APPLE_NOTARY_PASSWORD: ${{ secrets.APPLE_NOTARY_PASSWORD }}
         run: |
           ./tool/package_macos.sh
           mv "build/release/NeProSto-$APP_VERSION-macOS.dmg" "dist/$ASSET_PREFIX-macOS.dmg"
+          if [[ -n "$MACOS_INSTALLER_IDENTITY" ]]; then
+            mv "build/release/NeProSto-$APP_VERSION-macOS.pkg" "dist/$ASSET_PREFIX-macOS.pkg"
+          fi
 
       - name: Package Windows x64 application
         if: matrix.platform == 'Windows'
         run: |
-          flutter build windows --release --no-pub --verbose --build-name "$APP_VERSION"
-          cd build/windows/x64/runner/Release
-          test -s NeProSto.exe
-          test -s flutter_windows.dll
-          test -s data/app.so
-          test -s vcruntime140.dll
-          7z a -tzip "$GITHUB_WORKSPACE/dist/$ASSET_PREFIX-Windows-x64.zip" .
+          flutter build windows --release --no-pub --verbose --build-name "$APP_VERSION" \
+            --build-number "$APP_BUILD_NUMBER" --dart-define="NEPROSTO_VERSION=$APP_RELEASE"
+          (
+            cd build/windows/x64/runner/Release
+            test -s NeProSto.exe
+            test -s flutter_windows.dll
+            test -s data/app.so
+            test -s vcruntime140.dll
+            7z a -tzip "$GITHUB_WORKSPACE/dist/$ASSET_PREFIX-Windows-x64.zip" .
+          )
+          inno="$(cygpath -u "$(printenv 'ProgramFiles(x86)')")/Inno Setup 6/ISCC.exe"
+          MSYS2_ARG_CONV_EXCL='*' "$inno" "/DAppVersion=$APP_RELEASE" \
+            "/DReleaseName=$ASSET_PREFIX" "$(cygpath -w tool/neprosto.iss)"
+          test -s "dist/$ASSET_PREFIX-Windows-x64-Setup.exe"
 
       - name: Package Linux x64 application
         if: matrix.platform == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libstdc++-12-dev
-          flutter build linux --release --no-pub --build-name "$APP_VERSION"
+          flutter build linux --release --no-pub --build-name "$APP_VERSION" \
+            --build-number "$APP_BUILD_NUMBER" --dart-define="NEPROSTO_VERSION=$APP_RELEASE"
           test -x build/linux/x64/release/bundle/neprosto
           mv build/linux/x64/release/bundle "$RUNNER_TEMP/NeProSto"
           tar -czf "dist/$ASSET_PREFIX-Linux-x64.tar.gz" -C "$RUNNER_TEMP" NeProSto
@@ -115,9 +134,14 @@ jobs:
       - name: Package WebAssembly site
         if: matrix.platform == 'WebAssembly'
         run: |
-          flutter build web --wasm --release --no-pub --no-web-resources-cdn --build-name "$APP_VERSION"
+          flutter build web --wasm --release --no-pub --no-web-resources-cdn \
+            --web-content-hash --pwa-strategy=none --build-name "$APP_VERSION" \
+            --build-number "$APP_BUILD_NUMBER" --dart-define="NEPROSTO_VERSION=$APP_RELEASE"
+          printf '{"version":"%s"}\n' "$APP_RELEASE" > build/web/neprosto-release.json
+          cp deploy/web/flutter_service_worker.js build/web/
           cd build/web
-          test -s main.dart.wasm
+          test -s precache_manifest.json
+          compgen -G 'main.dart.*.wasm' >/dev/null
           zip -qrX "$GITHUB_WORKSPACE/dist/$ASSET_PREFIX-web.zip" . -x '.*' '*/.*'
 
       - uses: actions/upload-artifact@v7
@@ -167,11 +191,7 @@ jobs:
           generate_release_notes: true
           prerelease: ${{ steps.web.outputs.prerelease == 'true' }}
           fail_on_unmatched_files: true
-          files: |
-            dist/*-macOS.dmg
-            dist/*-Windows-x64.zip
-            dist/*-Linux-x64.tar.gz
-            dist/*-web.zip
+          files: dist/*
 
       - name: Publish versioned web image
         shell: bash
@@ -180,16 +200,19 @@ jobs:
           WEB_IMAGE: ${{ steps.web.outputs.image }}
           WEB_VERSION: ${{ steps.web.outputs.version }}
         run: |
-          unzip -q "dist/NeProSto-${GITHUB_REF_NAME#v}-web.zip" -d "$RUNNER_TEMP/site"
-          test -s "$RUNNER_TEMP/site/index.html"
-          test -s "$RUNNER_TEMP/site/main.dart.wasm"
+          build_context="$RUNNER_TEMP/web-image"
+          mkdir -p "$build_context/site"
+          unzip -q "dist/NeProSto-${GITHUB_REF_NAME#v}-web.zip" -d "$build_context/site"
+          test -s "$build_context/site/index.html"
+          test -s "$build_context/site/neprosto-release.json"
+          cp deploy/web/Caddyfile "$build_context/"
           echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker buildx create --driver docker-container --use
           docker buildx build --platform linux/amd64,linux/arm64 --push \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --label "org.opencontainers.image.version=$GITHUB_REF_NAME" \
-            --tag "$WEB_IMAGE:$WEB_VERSION" --file deploy/web/Dockerfile "$RUNNER_TEMP/site"
+            --tag "$WEB_IMAGE:$WEB_VERSION" --file deploy/web/Dockerfile "$build_context"
 
   stable:
     name: Update stable web image

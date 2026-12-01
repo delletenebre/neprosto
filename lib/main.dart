@@ -26,6 +26,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'editor/controller.dart';
 import 'editor/connection_picker.dart';
 import 'editor/hotkeys.dart';
+import 'editor/file_picker_activation.dart'
+    if (dart.library.js_interop) 'editor/file_picker_activation_web.dart';
 import 'editor/grid_controls.dart';
 import 'editor/grid_visibility.dart';
 import 'editor/settings.dart';
@@ -46,6 +48,7 @@ import 'editor/project_tab_bar.dart';
 import 'editor/scene.dart';
 import 'editor/step.dart';
 import 'editor/storage.dart';
+import 'editor/update_dialog.dart';
 import 'editor/viewport.dart';
 import 'editor/viewport_footer.dart';
 import 'editor/work_plane_picker.dart';
@@ -620,6 +623,19 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     });
   }
 
+  Future<void> saveSessionForUpdate() async {
+    if (autosaving case final pending?) await pending;
+    if (!mounted || fileBusy || widget.preferences == null) {
+      throw StateError('The project session cannot be saved');
+    }
+    for (final tab in tabs.items) {
+      tab.draft = tab.committed;
+    }
+    cache();
+    await writes;
+    if (retryDraft) throw StateError('The project session could not be saved');
+  }
+
   void scheduleAutosave() {
     autosaveTimer?.cancel();
     if (!autosave) return;
@@ -1103,6 +1119,49 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   Future<Project?> _importBands(Project project) async =>
       mounted ? choosePro100BandThickness(context, project) : null;
 
+  Future<bool> _openDocument(RecentProject? recent) async {
+    if (recent != null) {
+      final existing = tabs.forDocument(recent.id);
+      if (existing != null) {
+        tabs.select(existing);
+        tabs.remember(recent);
+        return true;
+      }
+      if (recent.file == null) {
+        tabs.openDocument(recent.snapshot!, recentId: recent.id);
+        return true;
+      }
+    }
+    final input = recent == null
+        ? await openProject(confirmPro100Bands: _importBands)
+        : await readProjectFile(recent.file!, confirmPro100Bands: _importBands);
+    if (!mounted || input == null) return false;
+    if (input.omitted > 0) {
+      final accepted = await showDeskDialog<bool>(
+        context: context,
+        builder: (ctx) => DeskDialog(
+          title: Text(input.project.name),
+          content: Text(ctx.strings.bazisOmitted(input.omitted)),
+          actions: [
+            DeskButton(
+              plain: true,
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(ctx.strings.cancel),
+            ),
+            DeskButton(
+              primary: true,
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(ctx.strings.open),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || accepted != true) return false;
+    }
+    tabs.openDocument(input.project, source: input.file, recentId: recent?.id);
+    return true;
+  }
+
   Future<void> file(
     String action, {
     ProjectTab? tab,
@@ -1125,15 +1184,19 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 ? null
                 : GlobalObjectKey(document).currentContext,
           );
-      if (action == 'addTab') {
+      if (action == 'addTab' || (action == 'open' && !canShowFilePicker)) {
         final choice = await chooseProjectForTab(
           context,
           tabs.recent,
+          onOpen: _openDocument,
           source: source,
         );
         if (!mounted || choice == null) return;
-        action = choice.action;
-        recent = choice.recent;
+        if (choice == ProjectTabChoice.opened) {
+          cache();
+          return;
+        }
+        action = 'new';
       }
       switch (action) {
         case 'projectSettings':
@@ -1202,38 +1265,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             return;
           }
           tabs.close(document);
-        case 'open':
-          final input = await openProject(confirmPro100Bands: _importBands);
-          if (!mounted || input == null) return;
-          tabs.openDocument(input.project, source: input.file);
-          if (input.omitted > 0) {
-            e.message = context.strings.bazisOmitted(input.omitted);
-            e.refresh();
-          }
-        case 'recent':
-          final entry = recent!;
-          final existing = tabs.forDocument(entry.id);
-          if (existing != null) {
-            tabs.select(existing);
-            tabs.remember(entry);
-          } else if (entry.file case final file?) {
-            final input = await readProjectFile(
-              file,
-              confirmPro100Bands: _importBands,
-            );
-            if (!mounted || input == null) return;
-            tabs.openDocument(
-              input.project,
-              source: input.file,
-              recentId: entry.id,
-            );
-            if (input.omitted > 0) {
-              e.message = context.strings.bazisOmitted(input.omitted);
-              e.refresh();
-            }
-          } else {
-            tabs.openDocument(entry.snapshot!, recentId: entry.id);
-          }
+        case 'open' || 'recent':
+          if (!await _openDocument(recent)) return;
         case 'new' || 'blank':
           final choice = action == 'blank'
               ? (template: null, unit: e.displayUnit)
@@ -1279,10 +1312,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     } catch (error) {
       if (!mounted) return;
       e.message = action == 'open' || action == 'recent'
-          ? (error is FormatException &&
-                    error.message == context.strings.bazisNoPanels
-                ? error.message
-                : context.strings.openProjectError)
+          ? projectOpenErrorMessage(error)
           : context.strings.saveProjectError;
       e.refresh();
     } finally {
@@ -1472,6 +1502,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               ],
             ),
           ),
+          statusBar(hasProject: false),
         ],
       ),
     );
@@ -1864,13 +1895,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     ],
   );
 
-  Widget statusBar() {
+  Widget statusBar({bool hasProject = true}) {
     final colors = context.colors;
     final message = hint;
     final style = TextStyle(fontSize: 11, color: colors.muted);
     return Container(
       constraints: const BoxConstraints(minHeight: 27),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 1),
       decoration: BoxDecoration(
         color: colors.chrome,
         border: Border(top: BorderSide(color: colors.line, width: .7)),
@@ -1878,35 +1909,46 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       child: Row(
         spacing: 7,
         children: [
-          Icon(cu.CupertinoIcons.info_circle, size: 13, color: colors.muted),
-          Expanded(
-            child: Tooltip(
-              message: message,
-              excludeFromSemantics: true,
-              child: Text(
-                message,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: style,
+          if (hasProject) ...[
+            Icon(cu.CupertinoIcons.info_circle, size: 13, color: colors.muted),
+            Expanded(
+              child: Tooltip(
+                message: message,
+                excludeFromSemantics: true,
+                child: Text(
+                  message,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: style,
+                ),
               ),
             ),
-          ),
-          if (e.overlaps.isNotEmpty) ...[
-            Icon(
-              cu.CupertinoIcons.exclamationmark_triangle,
-              size: 13,
-              color: colors.danger,
-            ),
+            if (e.overlaps.isNotEmpty) ...[
+              Icon(
+                cu.CupertinoIcons.exclamationmark_triangle,
+                size: 13,
+                color: colors.danger,
+              ),
+              Text(
+                context.strings.intersectionsLabel(e.overlaps.length),
+                style: style.copyWith(color: colors.danger),
+              ),
+              SizedBox(
+                height: 13,
+                child: VerticalDivider(width: 8, color: colors.line),
+              ),
+            ],
             Text(
-              context.strings.intersectionsLabel(e.overlaps.length),
-              style: style.copyWith(color: colors.danger),
+              context.strings.partCount(e.project.beams.length),
+              style: style,
             ),
             SizedBox(
               height: 13,
               child: VerticalDivider(width: 8, color: colors.line),
             ),
-          ],
-          Text(context.strings.partCount(e.project.beams.length), style: style),
+          ] else
+            const Spacer(),
+          VersionButton(saveSession: saveSessionForUpdate),
         ],
       ),
     );

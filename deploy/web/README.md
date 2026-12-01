@@ -51,15 +51,16 @@ sudo docker --config "$PWD/registry" login ghcr.io -u ВАШ_ЛОГИН_GITHUB
 sudo docker --config "$PWD/registry" compose up -d
 ```
 
-Проверьте запуск. Подставьте адрес и порт, выбранные в шаге 2. Для файла WebAssembly ожидаются `200 OK` и `Content-Type: application/wasm`.
+Проверьте запуск. Подставьте адрес и порт, выбранные в шаге 2. Манифест сайта показывает развёрнутую версию. Заголовок `Cache-Control: no-cache` позволяет браузеру перепроверять файлы сайта после обновления.
 
 ```sh
 sudo docker compose ps
 sudo docker compose logs --tail 20 updater
-curl -fsSI http://127.0.0.1:8095/main.dart.wasm
+curl -fsS http://127.0.0.1:8095/neprosto-release.json
+curl -fsSI http://127.0.0.1:8095/flutter_bootstrap.js
 ```
 
-Внешний прокси должен направлять запросы на upstream из таблицы. Откройте сайт по HTTPS в корне своего домена. Для автообновления серверу нужен исходящий HTTPS-доступ к GHCR. Watchtower имеет доступ к Docker Engine через сокет. Его фильтр выбирает помеченный контейнер сайта в этом Compose-проекте. [Выбор контейнеров Watchtower](https://watchtower.nickfedor.com/v1.24.3/getting-started/container-selection/)
+Внешний прокси должен направлять запросы на upstream из таблицы и сохранять правила перепроверки кэша от Caddy. Откройте сайт по HTTPS в корне своего домена. Кнопка версии в нижнем баре предложит перезагрузку, когда новая веб-сборка уже доступна по этому адресу. Для автообновления серверу нужен исходящий HTTPS-доступ к GHCR. Watchtower имеет доступ к Docker Engine через сокет. Его фильтр выбирает помеченный контейнер сайта в этом Compose-проекте. [Выбор контейнеров Watchtower](https://watchtower.nickfedor.com/v1.24.3/getting-started/container-selection/)
 
 ## Следующие релизы, смена порта и откат
 

@@ -12,6 +12,70 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get appUpdates => 'Version and updates';
+
+  @override
+  String updateInstalledVersion(String version) {
+    return 'Current version $version';
+  }
+
+  @override
+  String updateAvailable(String version) {
+    return 'Version $version is available. Open projects will be restored after updating.';
+  }
+
+  @override
+  String updateWaitingForWeb(String version) {
+    return 'Version $version is on GitHub. The web build is still being deployed.';
+  }
+
+  @override
+  String updateManual(String version) {
+    return 'You can install version $version from its release page.';
+  }
+
+  @override
+  String updateDiskImage(String version) {
+    return 'Version $version is available. After downloading the disk image, move NeProSto to Applications.';
+  }
+
+  @override
+  String get updateOpenDiskImage => 'Download disk image';
+
+  @override
+  String get updateChecking => 'Checking for updates…';
+
+  @override
+  String get updateCheckFailed => 'Could not check for updates.';
+
+  @override
+  String get updateInstallFailed => 'Could not apply the update.';
+
+  @override
+  String get updateCurrent => 'You have the latest version.';
+
+  @override
+  String get updateDevelopmentBuild => 'Development build.';
+
+  @override
+  String get updateDownloading => 'Downloading and verifying the update…';
+
+  @override
+  String get updateReloading => 'Saving projects and reloading…';
+
+  @override
+  String get updateCheck => 'Check again';
+
+  @override
+  String get updateReload => 'Reload to update';
+
+  @override
+  String get updateInstall => 'Download and install';
+
+  @override
+  String get updateOpenRelease => 'Open release';
+
+  @override
   String get hideFittings => 'Hide connections';
 
   @override
