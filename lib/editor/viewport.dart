@@ -28,7 +28,8 @@ import 'view_cube.dart';
 part 'connection_placement.dart';
 
 class DrawingViewport extends StatefulWidget {
-  const DrawingViewport(this.editor, {super.key});
+  const DrawingViewport(this.editor, {super.key, required this.axes});
+  final Widget axes;
   final Editor editor;
   @override
   State<DrawingViewport> createState() => DrawingViewportState();
@@ -1325,6 +1326,7 @@ class DrawingViewportState extends State<DrawingViewport> {
                       painter: painted = DrawingPainter(
                         colors: context.colors,
                         scene: scene,
+                        highlightConnections: e.connectionHighlightHeld,
                         hiddenOutlines: contact == null && e.showHiddenOutlines
                             ? e.project.beams.where((b) => b.hidden)
                             : const [],
@@ -1378,7 +1380,7 @@ class DrawingViewportState extends State<DrawingViewport> {
                       ),
                     ),
                   ),
-                  if (connection != null) ...[
+                  if (connection != null)
                     IgnorePointer(
                       child: CustomPaint(
                         painter: _ConnectionScalePainter(
@@ -1387,18 +1389,6 @@ class DrawingViewportState extends State<DrawingViewport> {
                         ),
                       ),
                     ),
-                    Positioned(
-                      left: 12,
-                      right: 12,
-                      bottom: 12,
-                      child: IgnorePointer(
-                        child: Align(
-                          alignment: Alignment.bottomLeft,
-                          child: _ConnectionReadout(connection),
-                        ),
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -1406,7 +1396,27 @@ class DrawingViewportState extends State<DrawingViewport> {
         );
         return Stack(
           fit: StackFit.expand,
-          children: [drawing, ViewCube(scene, e.setView)],
+          children: [
+            drawing,
+            ViewCube(scene, e.setView),
+            Positioned(
+              left: 14,
+              right: 12,
+              bottom: 13,
+              child: IgnorePointer(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  verticalDirection: VerticalDirection.up,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    widget.axes,
+                    if (connection != null) _ConnectionReadout(connection),
+                  ],
+                ),
+              ),
+            ),
+          ],
         );
       },
     );

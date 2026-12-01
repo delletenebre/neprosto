@@ -109,6 +109,16 @@
                                     <action selector="workspaceCommand:" target="Voe-Tx-rLC" id="np-act-cleanBazis"/>
                                 </connections>
                             </menuItem>
+                            <menuItem title="Export PRO100 project (.sto)…" identifier="np.exportPro100" id="np-mi-exportPro100">
+                                <connections>
+                                    <action selector="workspaceCommand:" target="Voe-Tx-rLC" id="np-act-exportPro100"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Export PRO100 furniture (.meb)…" identifier="np.exportPro100Library" id="np-mi-exportPro100Library">
+                                <connections>
+                                    <action selector="workspaceCommand:" target="Voe-Tx-rLC" id="np-act-exportPro100Library"/>
+                                </connections>
+                            </menuItem>
                             <menuItem isSeparatorItem="YES" id="np-sep-2"/>
                             <menuItem title="Rename…" identifier="np.rename" id="np-mi-rename">
                                 <connections>

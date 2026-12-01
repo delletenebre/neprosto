@@ -9,6 +9,7 @@ import 'package:neprosto/editor/model.dart';
 import 'package:neprosto/editor/part_finish.dart';
 import 'package:neprosto/editor/controls.dart';
 import 'package:neprosto/editor/scene.dart';
+import 'package:neprosto/editor/viewport.dart';
 import 'package:neprosto/main.dart';
 
 void main() {
@@ -41,7 +42,7 @@ void main() {
       for (final back in [false, true]) {
         final point = contact.rowCenter(f, back) + contact.along * 15;
         final drill = contact.bore(f, point, back: back);
-        expect(drill.issue, isNull, reason: f.name);
+        expect(drill.issue, isNull, reason: f.label);
         final project = rotated.edit({
           1,
           2,
@@ -51,7 +52,7 @@ void main() {
         expect(
           loaded.marks.single.distanceTo(point),
           lessThan(1e-6),
-          reason: f.name,
+          reason: f.label,
         );
         expect(loaded.bore(f, point, back: back).issue, isNotNull);
         final first = drill.layouts[1]!, second = drill.layouts[2]!;
@@ -167,7 +168,7 @@ void main() {
       await tap(find.byKey(const ValueKey(1)));
       await tap(find.byKey(const ValueKey(2)));
       expect(find.text('Alt-клик'), findsOneWidget);
-      final sizeMenu = t.widget<MenuChoice<FittingChoice>>(
+      final sizeMenu = t.widget<MenuChoice<FittingChoice?>>(
         find.byKey(const ValueKey('connection-size-plain')),
       );
       expect(
@@ -234,6 +235,11 @@ void main() {
       expect(find.text('Расстояние от базы · 75 мм'), findsOneWidget);
       expect(find.text('До ближайшего соединения · 21.7 мм'), findsOneWidget);
       expect(find.text('От краёв стыка · 225 мм / 135 мм'), findsOneWidget);
+      final axes = find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is AxesPainter,
+      );
+      final card = find.byKey(const ValueKey('connection-readout'));
+      expect(t.getRect(axes).right, lessThan(t.getRect(card).left));
       await place(229);
       expect(editor.project.byId[1]!.edgeHoles.last.offset, closeTo(225, 1e-6));
       editor.undo();
@@ -256,6 +262,164 @@ void main() {
       expect(editor.camera.target, oldCamera.target);
       expect(editor.camera.scale, oldCamera.scale);
       expect(editor.activeView, ViewAngle.top);
+    },
+  );
+
+  testWidgets(
+    'Custom dimensions drive all three fittings and survive reopening the picker',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(1280, 820));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final editor = Editor(cabinet)
+        ..select(1)
+        ..select(2, multi: true);
+      await t.pumpWidget(NeprostoApp(editor: editor));
+      await t.pumpAndSettle();
+      Future<void> tap(Finder f) async {
+        await t.ensureVisible(f);
+        await t.tap(f);
+        await t.pumpAndSettle();
+      }
+
+      final open = find.widgetWithText(DeskButton, 'Соединения');
+      final apply = find.widgetWithText(DeskButton, 'Применить');
+      Finder sizeMenu(String slot) =>
+          find.byKey(ValueKey('connection-size-$slot'));
+      Future<void> custom(String slot) async {
+        await tap(sizeMenu(slot));
+        await tap(find.text('Свой размер…'));
+      }
+
+      Finder field(String label) => find.descendant(
+        of: find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.label == label,
+        ),
+        matching: find.byType(EditableText),
+      );
+      Future<void> enter(String label, String value) async {
+        await t.enterText(field(label), value);
+        await t.pumpAndSettle();
+      }
+
+      await tap(open);
+      await custom('plain');
+      await enter('Диаметр', '6,3');
+      await enter('Длина', '62');
+      await enter('Диаметр направляющего отверстия', '7');
+      expect(t.widget<DeskButton>(apply).onPressed, isNull);
+      await enter('Диаметр направляющего отверстия', '4,2');
+      await tap(apply);
+      expect(find.text('6.3 × 62 мм'), findsOneWidget);
+      await custom('alt');
+      await enter('Диаметр', '8,5');
+      await enter('Длина', '5');
+      expect(t.widget<DeskButton>(apply).onPressed, isNull);
+      await enter('Длина', '43');
+      await tap(apply);
+      await tap(sizeMenu('shift'));
+      await tap(find.text('Maxifix Ø35 · 35 мм'));
+      await custom('shift');
+      await enter('Диаметр эксцентрика', '30');
+      await enter('От торца до центра эксцентрика', '41');
+      await tap(apply);
+      await tap(find.text('Разместить на схеме'));
+      final contact = editor.selectedContact!;
+      for (final slot in ConnectionClick.values) {
+        final fitting = editor.connectionFittings[slot]!;
+        final drilled = contact.bore(
+          fitting,
+          contact.rowCenter(fitting, true),
+          back: true,
+        );
+        expect(drilled.issue, isNull);
+        final part = drilled.layouts[shelf.id]!,
+            mate = drilled.layouts[side.id]!;
+        switch (slot) {
+          case ConnectionClick.plain:
+            expect(part.edges.single.diameter, 4.2);
+            expect(part.edges.single.depth, 43);
+            expect(mate.faces.single.diameter, 6.3);
+          case ConnectionClick.alt:
+            expect(part.edges.single.diameter, 8.5);
+            expect(mate.faces.single.diameter, 8.5);
+            expect(part.edges.single.depth! + mate.faces.single.depth!, 45);
+          case ConnectionClick.shift:
+            final cam = part.faces.single;
+            expect(cam.diameter, 30);
+            expect(cam.boringEdge!.centerInset(cam, shelf.size), 41);
+            expect(cam.boltBore!.diameter, 9);
+            expect(mate.faces.single.diameter, 8);
+        }
+      }
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      await tap(open);
+      expect(find.text('8.5 × 43 мм'), findsOneWidget);
+      await custom('plain');
+      expect(t.widget<EditableText>(field('Диаметр')).controller.text, '6.3');
+      await enter('Диаметр', '7');
+      await tap(find.widgetWithText(DeskButton, 'Отмена').last);
+      expect(find.text('6.3 × 62 мм'), findsOneWidget);
+      await tap(sizeMenu('plain'));
+      await tap(find.text('7 × 50 мм'));
+      expect(find.text('7 × 50 мм'), findsOneWidget);
+      await tap(find.widgetWithText(DeskButton, 'Отмена'));
+      expect(
+        editor.connectionFittings[ConnectionClick.plain]!.sizeLabel,
+        '6.3 × 62 мм',
+      );
+    },
+  );
+
+  testWidgets(
+    'On a narrow canvas the connection readout wraps above the axes',
+    (t) async {
+      final editor = Editor(cabinet)
+        ..select(1)
+        ..select(2, multi: true)
+        ..beginConnection(defaultFittings, false, 32);
+      await t.pumpWidget(
+        MaterialApp(
+          home: Material(
+            child: Center(
+              child: SizedBox(
+                width: 240,
+                height: 400,
+                child: ListenableBuilder(
+                  listenable: editor,
+                  builder: (_, _) => DrawingViewport(
+                    editor,
+                    axes: const SizedBox(
+                      key: Key('axes'),
+                      width: 62,
+                      height: 51,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      final drawing = find.byKey(const Key('drawing'));
+      final point = editor.selectedContact!.center;
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await mouse.moveTo(
+        t.getTopLeft(drawing) +
+            editor.camera.project(point, t.getSize(drawing)),
+      );
+      await t.pumpAndSettle();
+      expect(find.textContaining('До ближайшего соединения'), findsOneWidget);
+      final card = t.getRect(find.byKey(const Key('connection-readout')));
+      final axes = t.getRect(find.byKey(const Key('axes')));
+      expect(card.bottom, lessThan(axes.top));
+      expect(t.getRect(drawing).contains(card.topLeft), isTrue);
+      expect(t.getRect(drawing).contains(card.bottomRight), isTrue);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await mouse.removePointer();
     },
   );
 

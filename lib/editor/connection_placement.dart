@@ -202,6 +202,7 @@ class _ConnectionReadout extends StatelessWidget {
     final p = view.point;
     String measure(double n) => '${unit.format(n, digits: 2)} ${unit.symbol}';
     return DecoratedBox(
+      key: const ValueKey('connection-readout'),
       decoration: BoxDecoration(
         color: context.colors.field,
         border: Border.all(color: context.colors.line),

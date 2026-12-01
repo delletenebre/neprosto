@@ -68,6 +68,14 @@
     }
   },
   "connectionsTool": "Соединения",
+  "highlightConnections": "Подсветить соединения (удерживать)",
+  "customConnectionSize": "Свой размер…",
+  "connectionPilotDiameter": "Диаметр направляющего отверстия",
+  "camHousingDiameter": "Диаметр эксцентрика",
+  "camCenterInset": "От торца до центра эксцентрика",
+  "connectionSizePositive": "Введите положительные размеры.",
+  "connectionPilotSmaller": "Диаметр направляющего отверстия должен быть меньше диаметра конфирмата.",
+  "connectionSizeDoesNotFit": "Выберите размер, который помещается в этих деталях.",
   "connectionClick": "Клик",
   "connectionAltClick": "Alt-клик",
   "connectionShiftClick": "Shift-клик",
@@ -294,6 +302,7 @@
   "down": "Вниз",
   "insideAngle": "Внутренний угол",
   "fitToWindow": "Вписать в окно",
+  "explodedView": "Взрыв-схема",
   "fitShortcut": "Вписать в окно · {shortcut}",
   "@fitShortcut": {
     "placeholders": {
@@ -1445,5 +1454,12 @@
         "type": "int"
       }
     }
-  }
+  },
+  "exportPro100": "Экспорт проекта PRO100 (.sto)…",
+  "exportPro100Library": "Экспорт мебели PRO100 (.meb)…",
+  "pro100Commercial": "Откройте исходный файл в PRO100 на Windows и запустите Copy-Pro100Parts.ps1. Скопируйте нужные детали в PRO100 и сохраните копию через помощник. Эту копию можно открыть здесь.",
+  "pro100Saved": "Файл PRO100 сохранён",
+  "pro100CopySelection": "В PRO100 откройте выбранный файл, выделите нужные детали и нажмите Ctrl+C. Чтобы взять все детали, сначала нажмите Ctrl+A.",
+  "pro100CopyAgain": "Свежего выделения нет. В окне исходной модели снова выберите «Правка → Копировать».",
+  "pro100SaveHelper": "Сохранить помощник для Windows…"
 }

@@ -89,6 +89,7 @@ class _DrillSurface {
             datum: datum,
             back: index.isOdd && (depth != null || datum != null),
             name: jig.kind == EdgeHoleKind.plain ? '' : jig.kind.label,
+            connection: jig.kind.isConnection,
           ),
         ],
         edges: [],
@@ -621,7 +622,7 @@ class _DrillViewState extends State<_DrillView> with TickerProviderStateMixin {
                     final delta = hit == null || base == null || hoveringDatum
                         ? null
                         : hit.point - base;
-                    return _HoleNavigation(
+                    return CanvasNavigation(
                       beginOrbit: (at) => beginOrbit(scene, at),
                       orbit: orbit,
                       pan: (delta) => navigate(() => camera.pan += delta),

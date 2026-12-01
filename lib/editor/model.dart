@@ -163,6 +163,12 @@ class Beam {
   DrillGroups get drillGroups => _drillGroups ?? DrillGroups.pairs(holes);
   final List<EdgeHole>? _edgeHoles;
   List<EdgeHole> get edgeHoles => _edgeHoles ?? const [];
+  late final List<PanelDrill> connectionDrills = [
+    for (final hole in holes)
+      if (hole.connection || hole.savedFitting) ...hole.drills(size),
+    for (final hole in edgeHoles)
+      if (hole.kind.isConnection) ...hole.drills(size),
+  ];
   final DoorHinge? hinge;
   final bool doorOpen;
   final DoorMount? _doorMount;

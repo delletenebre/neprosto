@@ -100,6 +100,7 @@ class PanelHole {
     this.diameter, {
     this.name = '',
     this.savedFitting = false,
+    this.connection = false,
     this.datum,
     this.anchorFace,
     this.fromEnd = false,
@@ -111,7 +112,7 @@ class PanelHole {
   });
   final double x, y, diameter;
   final String name;
-  final bool savedFitting;
+  final bool savedFitting, connection;
   final DrillDatum? datum;
   final int? anchorFace;
   final bool fromEnd, fromFarEdge, back;
@@ -132,6 +133,7 @@ class PanelHole {
     datum,
     anchorFace,
     savedFitting,
+    connection,
   );
   @override
   bool operator ==(Object other) =>
@@ -204,6 +206,7 @@ class PanelHole {
     if (datum case final p?) 'datum': [p.u, p.v],
     'anchorFace': ?anchorFace,
     if (savedFitting) 'savedFitting': true,
+    if (connection || _legacyFittingName(name)) 'connection': connection,
     'x': x,
     'y': y,
     'diameter': diameter,
@@ -241,6 +244,7 @@ class PanelHole {
             throw FormatException(editorStrings.invalidPartGeometry);
           }
         }
+        final name = data['name'] as String? ?? '';
         return PanelHole(
           x.toDouble(),
           y.toDouble(),
@@ -250,7 +254,8 @@ class PanelHole {
               ? data['anchorFace'] as int
               : null,
           savedFitting: data['savedFitting'] == true,
-          name: data['name'] as String? ?? '',
+          connection: data['connection'] as bool? ?? _legacyFittingName(name),
+          name: name,
           fromEnd: data['fromEnd'] as bool? ?? false,
           fromFarEdge: data['fromFarEdge'] as bool? ?? false,
           boringEdge: edge,
@@ -264,6 +269,21 @@ class PanelHole {
   }
 }
 
+// Older connection tools stored the fitting name on face holes and the type on edges.
+final _legacyFaceFittings = {
+  for (final s in editorLocales.map(lookupAppLocalizations)) ...{
+    s.confirmat,
+    s.dowel,
+    s.connectionWoodScrew,
+  },
+};
+bool _legacyFittingName(String name) =>
+    _legacyFaceFittings.contains(name) ||
+    name.startsWith('Minifix Ø') ||
+    name.startsWith('Maxifix Ø') ||
+    name == 'Minifix' ||
+    name == 'Maxifix';
+
 enum EdgeHoleKind {
   plain,
   confirmat,
@@ -273,6 +293,11 @@ enum EdgeHoleKind {
   pushToOpen,
   woodScrew,
   savedFitting;
+
+  bool get isConnection => switch (this) {
+    confirmat || dowel || pocket || woodScrew || savedFitting => true,
+    _ => false,
+  };
 
   String get label => switch (this) {
     plain => editorStrings.boltBoreOption,

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:neprosto/editor/controller.dart';
 import 'package:neprosto/editor/desktop.dart';
+import 'package:neprosto/editor/drawing.dart';
 import 'package:neprosto/editor/grid_painter.dart';
 import 'package:neprosto/editor/palette.dart';
 import 'package:neprosto/editor/grid_plane_icon.dart';
@@ -21,6 +22,75 @@ import 'package:neprosto/main.dart';
 import 'viewport_test_helpers.dart';
 
 void main() {
+  testWidgets('P explodes visible or selected parts in a reversible preview', (
+    t,
+  ) async {
+    await t.binding.setSurfaceSize(const Size(1260, 800));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final panel = Beam(
+      1,
+      'A',
+      Vector3.zero(),
+      Vector3(300, 200, 18),
+      axis(0),
+      axis(1),
+    );
+    final project = Project('Panels', [
+      panel,
+      panel.copy(id: 2),
+      panel.copy(id: 3, origin: Vector3(0, 0, 80)),
+      panel.copy(id: 4, hidden: true),
+    ]);
+    final e = Editor(project)..setView(ViewAngle.front);
+    await t.pumpWidget(NeprostoApp(editor: e));
+    await t.pumpAndSettle();
+    final camera = e.camera.copy();
+    final preview = find.byWidgetPredicate(
+      (w) => w is CustomPaint && w.foregroundPainter is DrawingPainter,
+    );
+    Scene scene() =>
+        (t.widget<CustomPaint>(preview).foregroundPainter! as DrawingPainter)
+            .scene;
+    Future<void> press(LogicalKeyboardKey key) async {
+      await t.sendKeyEvent(key);
+      await t.pumpAndSettle();
+    }
+
+    await press(LogicalKeyboardKey.keyP);
+    expect(scene().project.byId.keys, [1, 2, 3]);
+    expect(
+      scene().project.byId[1]!.origin,
+      isNot(scene().project.byId[2]!.origin),
+    );
+    for (final part in scene().project.beams) {
+      expect(part.origin, isNot(project.byId[part.id]!.origin));
+      expect(part.size, project.byId[part.id]!.size);
+    }
+    final yaw = scene().camera.yaw;
+    await t.drag(preview, const Offset(50, 10), kind: PointerDeviceKind.mouse);
+    await t.pumpAndSettle();
+    expect(scene().camera.yaw, isNot(yaw));
+    await press(LogicalKeyboardKey.keyP);
+    expect(preview, findsNothing);
+    expect(e.camera.yaw, camera.yaw);
+    expect(e.camera.target, camera.target);
+    expect(e.camera.scale, camera.scale);
+
+    e.select(1);
+    e.select(3, multi: true);
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Взрыв-схема · P'));
+    await t.pumpAndSettle();
+    expect(scene().project.byId[1]!.origin, isNot(panel.origin));
+    expect(scene().project.byId[2], same(project.byId[2]));
+    expect(scene().project.byId[3]!.origin, isNot(project.byId[3]!.origin));
+    await press(LogicalKeyboardKey.escape);
+    expect(preview, findsNothing);
+    expect(e.project, same(project));
+    expect(e.selection, {1, 3});
+    expect(e.canUndo, isFalse);
+  });
+
   test(
     'Orbit keeps the picked point under the pointer in both projections',
     () {

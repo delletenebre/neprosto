@@ -31,6 +31,7 @@ import 'editor/grid_visibility.dart';
 import 'editor/settings.dart';
 import 'editor/controls.dart';
 import 'editor/drawing.dart';
+import 'editor/exploded_view.dart';
 import 'editor/edge_banding_dialog.dart';
 import 'editor/inspector.dart';
 import 'editor/model.dart';
@@ -38,6 +39,7 @@ import 'editor/parts_panel.dart';
 import 'editor/name_dialog.dart';
 import 'editor/parts_list.dart';
 import 'editor/project_settings.dart';
+import 'editor/pro100_dialog.dart';
 import 'editor/project_picker.dart';
 import 'editor/template_picker.dart';
 import 'editor/project_tabs.dart';
@@ -358,6 +360,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               'save' ||
               'saveAs' ||
               'exportBazis' ||
+              'exportPro100' ||
+              'exportPro100Library' ||
               'cleanBazis' ||
               'rename' ||
               'close' ||
@@ -521,6 +525,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   // Release a held shortcut even when focus has since moved into a field or dialog.
   bool keyEvent(KeyEvent event) {
+    if (e.connectionHighlightHeld &&
+        !e.hotkeys[Command.highlightConnections].isHeld) {
+      e.holdConnectionHighlight(false);
+    }
     if (event is! KeyUpEvent || event.physicalKey != heldDimensionKey) {
       return false;
     }
@@ -558,7 +566,26 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       return KeyEventResult.handled;
     }
     final chord = chordFor(event);
-    if (chord == null) return KeyEventResult.ignored;
+    if (chord == null) {
+      // A modifier can be the last key pressed, including Option on a Mac.
+      final reveal = e.hotkeys[Command.highlightConnections];
+      if (hasProject &&
+          !editingText &&
+          reveal.isHeld &&
+          e.hotkeys.commandFor(reveal) == Command.highlightConnections &&
+          LogicalKeyboardKey.collapseSynonyms({event.logicalKey}).any(
+            const [
+              LogicalKeyboardKey.alt,
+              LogicalKeyboardKey.control,
+              LogicalKeyboardKey.meta,
+              LogicalKeyboardKey.shift,
+            ].contains,
+          )) {
+        dispatch(Command.highlightConnections);
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
     final command = e.hotkeys.commandFor(chord);
     if (command == null ||
         (editingText &&
@@ -682,6 +709,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       case Command.fit:
         e.fitRequested = true;
         e.refresh();
+      case Command.explodedView:
+        if (viewportKey.currentState?.down != null ||
+            e.project.visibleGeometry.beams.length < 2) {
+          return false;
+        }
+        unawaited(showExplodedView(context, e));
+      case Command.highlightConnections:
+        e.holdConnectionHighlight(true);
       case Command.dimensions:
         e.holdDimensionTab(true);
       case Command.select:
@@ -1069,6 +1104,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     cache();
   }
 
+  Future<Uint8List?> _preparePro100(String path) async =>
+      mounted ? await preparePro100Import(context, path) : null;
+
   Future<Project?> _importBands(Project project) async =>
       mounted ? choosePro100BandThickness(context, project) : null;
 
@@ -1121,6 +1159,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           e.message = message;
           e.refresh();
           return;
+        case 'exportPro100' || 'exportPro100Library':
+          if (document == null) return;
+          final saved = await savePro100(
+            document.committed,
+            library: action == 'exportPro100Library',
+          );
+          if (mounted && saved) {
+            document.editor.message = context.strings.pro100Saved;
+            document.editor.refresh();
+          }
+          return;
         case 'exportBazis':
           if (document == null) return;
           final count = await saveBazisModel(document.committed);
@@ -1151,7 +1200,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           }
           tabs.close(document);
         case 'open':
-          final input = await openProject(confirmPro100Bands: _importBands);
+          final input = await openProject(
+            confirmPro100Bands: _importBands,
+            preparePro100: _preparePro100,
+          );
           if (!mounted || input == null) return;
           tabs.openDocument(input.project, source: input.file);
           if (input.omitted > 0) {
@@ -1165,7 +1217,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             tabs.select(existing);
             tabs.remember(entry);
           } else if (entry.file case final file?) {
-            final input = await readProjectFile(file, confirmPro100Bands: _importBands);
+            final input = await readProjectFile(
+              file,
+              confirmPro100Bands: _importBands,
+              preparePro100: _preparePro100,
+            );
             if (!mounted || input == null) return;
             tabs.openDocument(
               input.project,
@@ -1195,7 +1251,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       if (!mounted) return;
       e.message = action == 'open' || action == 'recent'
           ? (error is FormatException &&
-                    error.message == context.strings.bazisNoPanels
+                    (error.message == context.strings.bazisNoPanels ||
+                        error.message == context.strings.pro100Commercial)
                 ? error.message
                 : context.strings.openProjectError)
           : context.strings.saveProjectError;
@@ -1429,6 +1486,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               ('saveAs', context.strings.saveAs),
               ('exportBazis', context.strings.exportBazisModel),
               ('cleanBazis', context.strings.cleanBazis),
+              ('exportPro100', context.strings.exportPro100),
+              ('exportPro100Library', context.strings.exportPro100Library),
               ('rename', context.strings.rename),
               ('projectSettings', context.strings.projectSettingsMenu),
               if ((!macControls || kIsWeb) &&
@@ -1607,6 +1666,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     );
     final zoomControls = group([
       iconAction(
+        PhosphorIconsRegular.cubeTransparent,
+        '${s.explodedView} · ${e.hotkeys[Command.explodedView].label}',
+        e.project.visibleGeometry.beams.length < 2
+            ? null
+            : () => dispatch(Command.explodedView),
+      ),
+      iconAction(
         cu.CupertinoIcons.minus,
         context.strings.zoomOut,
         () => zoom(.8),
@@ -1699,7 +1765,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       Expanded(
         child: Stack(
           children: [
-            Positioned.fill(child: DrawingViewport(e, key: viewportKey)),
+            Positioned.fill(
+              child: DrawingViewport(
+                e,
+                key: viewportKey,
+                axes: CustomPaint(
+                  size: const Size(62, 51),
+                  painter: AxesPainter(e.camera, context.colors),
+                ),
+              ),
+            ),
             if (!macControls)
               Positioned(
                 top: 12,
@@ -1721,16 +1796,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   child: Column(spacing: toolbarGap, children: drawingTools()),
                 ),
               ),
-            Positioned(
-              left: 14,
-              bottom: 13,
-              child: IgnorePointer(
-                child: CustomPaint(
-                  size: const Size(62, 51),
-                  painter: AxesPainter(e.camera, context.colors),
-                ),
-              ),
-            ),
           ],
         ),
       ),

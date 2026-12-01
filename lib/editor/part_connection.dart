@@ -89,7 +89,7 @@ class PartContact {
         : 10;
   }
 
-  double _camAxis(FittingChoice f) => f == ConnectionFitting.maxi35
+  double _camAxis(ConnectionFitting f) => f.maxifix
       ? 9.5
       : part.size.z >= 18
       ? 9
@@ -99,16 +99,19 @@ class PartContact {
 
   Vector3 rowCenter(FittingChoice f, bool back) {
     final height = switch (f.kind) {
-      ConnectionKind.minifix => back ? part.size.z - _camAxis(f) : _camAxis(f),
+      ConnectionKind.minifix => _camAxis(f as ConnectionFitting),
       ConnectionKind.pocket => part.size.z / 2,
       _ => null,
     };
-    return height == null
+    final offset = height != null && back ? part.size.z - height : height;
+    return offset == null
         ? center
-        : center + part.up * (height - (center - part.origin).dot(part.up));
+        : center + part.up * (offset - (center - part.origin).dot(part.up));
   }
 
-  bool supports(FittingChoice choice) {
+  late final bool _drillableFaces = _hasDrillableFaces();
+
+  bool _hasDrillableFaces() {
     // Edge and face bores are stored on the nominal stock axes. A sloping
     // or recessed mating face needs a different entry plane.
     bool outer(Beam b, int side) {
@@ -120,7 +123,26 @@ class PartContact {
               _contactTolerance;
     }
 
-    if (!outer(part, face) || !outer(mate, mateFace)) return false;
+    return outer(part, face) && outer(mate, mateFace);
+  }
+
+  bool allowsCustomSize(ConnectionKind kind) =>
+      _drillableFaces &&
+      switch (kind) {
+        ConnectionKind.confirmat => face < 4 && mateFace >= 4,
+        ConnectionKind.dowel => true,
+        ConnectionKind.minifix =>
+          face < 4 && mateFace >= 4 && part.size.z >= 15 && mate.size.z >= 12,
+        _ => false,
+      };
+
+  double diameterFor(ConnectionFitting fitting) =>
+      fitting.kind == ConnectionKind.dowel && fitting.diameter == 0
+      ? dowelDiameter
+      : fitting.diameter;
+
+  bool supports(FittingChoice choice) {
+    if (!_drillableFaces) return false;
     if (choice is FittingTemplate) {
       return {
         MountSurface.of(face),
@@ -129,20 +151,30 @@ class PartContact {
     }
     final f = choice as ConnectionFitting;
     final depth = part.size[face ~/ 2], otherDepth = mate.size[mateFace ~/ 2];
+    final diameter = diameterFor(f);
+    if (!diameter.isFinite || diameter <= 0 || !f.length.isFinite) return false;
     return switch (f.kind) {
       ConnectionKind.confirmat =>
-        face < 4 &&
-            mateFace >= 4 &&
+        allowsCustomSize(f.kind) &&
+            f.pilot.isFinite &&
+            f.pilot > 0 &&
+            f.pilot < diameter &&
+            diameter <= part.size.z &&
             f.length - otherDepth >= f.diameter &&
             f.length - otherDepth < depth,
       ConnectionKind.dowel =>
-        math.min(depth, otherDepth) - 2 >= dowelDiameter &&
+        f.length > 0 &&
+            f.length + 2 >= 2 * diameter &&
+            (face >= 4 || diameter <= part.size.z) &&
+            (mateFace >= 4 || diameter <= mate.size.z) &&
+            math.min(depth, otherDepth) - 2 >= diameter &&
             depth + otherDepth - 4 >= f.length + 2,
       ConnectionKind.minifix =>
-        face < 4 &&
-            mateFace >= 4 &&
-            otherDepth >= 12 &&
-            part.size.z >= (f == ConnectionFitting.maxi35 ? 19 : 15),
+        allowsCustomSize(f.kind) &&
+            (!f.maxifix || part.size.z >= 19) &&
+            f.length >= diameter / 2 &&
+            f.length + diameter / 2 <= depth &&
+            diameter <= (face < 2 ? part.size.y : part.size.x),
       ConnectionKind.pocket =>
         !cabinet &&
             face < 4 &&
@@ -252,11 +284,10 @@ class PartContact {
       return (layouts: layouts, issue: null);
     }
     final f = choice as ConnectionFitting;
-    final radius = switch (f.kind) {
-      ConnectionKind.dowel => dowelDiameter / 2,
-      ConnectionKind.minifix => f == ConnectionFitting.maxi35 ? 4.5 : 4.0,
-      _ => f.diameter / 2,
-    };
+    final diameter = diameterFor(f);
+    final radius = f.kind == ConnectionKind.minifix
+        ? (f.maxifix ? 4.5 : 4.0)
+        : diameter / 2;
     if (!supports(f) ||
         !contains(point, radius) ||
         (point - center).dot(normal).abs() > _contactTolerance) {
@@ -273,8 +304,8 @@ class PartContact {
         final total = f.length + 2; // Allow 1 mm of glue space at either end.
         final firstDepth = (total / 2)
             .clamp(
-              math.max(dowelDiameter, total - otherDepth + 2),
-              math.min(depth - 2, total - dowelDiameter),
+              math.max(diameter, total - otherDepth + 2),
+              math.min(depth - 2, total - diameter),
             )
             .toDouble();
         _addBore(
@@ -282,7 +313,7 @@ class PartContact {
           part,
           face,
           point,
-          dowelDiameter,
+          diameter,
           firstDepth,
           EdgeHoleKind.dowel,
         );
@@ -291,7 +322,7 @@ class PartContact {
           mate,
           mateFace,
           point,
-          dowelDiameter,
+          diameter,
           total - firstDepth,
           EdgeHoleKind.dowel,
         );
@@ -310,7 +341,7 @@ class PartContact {
         );
         _addBore(second, mate, mateFace ^ 1, point, f.diameter, null, bit);
       case ConnectionKind.minifix:
-        final maxi = f == ConnectionFitting.maxi35;
+        final maxi = f.maxifix;
         final height = _camAxis(f);
         if ((p.z - (back ? part.size.z - height : height)).abs() >
             _contactTolerance) {
@@ -325,6 +356,7 @@ class PartContact {
             fromFarEdge: !edge.alongWidth && edge.atMax,
             back: back,
             depth: maxi ? 15.5 : height + 4.5,
+            connection: true,
             boringEdge: edge,
             boltBore: (faceOffset: height, diameter: maxi ? 9.0 : 8.0),
             name: f.sizeLabel,
@@ -395,6 +427,7 @@ void _addBore(
         depth: depth,
         back: face.isOdd && (depth != null || datum != null),
         datum: datum,
+        connection: kind != EdgeHoleKind.savedFitting,
         savedFitting: kind == EdgeHoleKind.savedFitting,
         name: name ?? kind.label,
       ),

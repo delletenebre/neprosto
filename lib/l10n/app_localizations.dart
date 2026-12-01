@@ -347,6 +347,54 @@ abstract class AppLocalizations {
   /// **'Соединения'**
   String get connectionsTool;
 
+  /// No description provided for @highlightConnections.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подсветить соединения (удерживать)'**
+  String get highlightConnections;
+
+  /// No description provided for @customConnectionSize.
+  ///
+  /// In ru, this message translates to:
+  /// **'Свой размер…'**
+  String get customConnectionSize;
+
+  /// No description provided for @connectionPilotDiameter.
+  ///
+  /// In ru, this message translates to:
+  /// **'Диаметр направляющего отверстия'**
+  String get connectionPilotDiameter;
+
+  /// No description provided for @camHousingDiameter.
+  ///
+  /// In ru, this message translates to:
+  /// **'Диаметр эксцентрика'**
+  String get camHousingDiameter;
+
+  /// No description provided for @camCenterInset.
+  ///
+  /// In ru, this message translates to:
+  /// **'От торца до центра эксцентрика'**
+  String get camCenterInset;
+
+  /// No description provided for @connectionSizePositive.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введите положительные размеры.'**
+  String get connectionSizePositive;
+
+  /// No description provided for @connectionPilotSmaller.
+  ///
+  /// In ru, this message translates to:
+  /// **'Диаметр направляющего отверстия должен быть меньше диаметра конфирмата.'**
+  String get connectionPilotSmaller;
+
+  /// No description provided for @connectionSizeDoesNotFit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите размер, который помещается в этих деталях.'**
+  String get connectionSizeDoesNotFit;
+
   /// No description provided for @connectionClick.
   ///
   /// In ru, this message translates to:
@@ -1005,6 +1053,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Вписать в окно'**
   String get fitToWindow;
+
+  /// No description provided for @explodedView.
+  ///
+  /// In ru, this message translates to:
+  /// **'Взрыв-схема'**
+  String get explodedView;
 
   /// No description provided for @fitShortcut.
   ///
@@ -5138,6 +5192,48 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'В файле нет указанных меток.'**
   String get bazisNoTags;
+
+  /// No description provided for @exportPro100.
+  ///
+  /// In ru, this message translates to:
+  /// **'Экспорт проекта PRO100 (.sto)…'**
+  String get exportPro100;
+
+  /// No description provided for @exportPro100Library.
+  ///
+  /// In ru, this message translates to:
+  /// **'Экспорт мебели PRO100 (.meb)…'**
+  String get exportPro100Library;
+
+  /// No description provided for @pro100Commercial.
+  ///
+  /// In ru, this message translates to:
+  /// **'Откройте исходный файл в PRO100 на Windows и запустите Copy-Pro100Parts.ps1. Скопируйте нужные детали в PRO100 и сохраните копию через помощник. Эту копию можно открыть здесь.'**
+  String get pro100Commercial;
+
+  /// No description provided for @pro100Saved.
+  ///
+  /// In ru, this message translates to:
+  /// **'Файл PRO100 сохранён'**
+  String get pro100Saved;
+
+  /// No description provided for @pro100CopySelection.
+  ///
+  /// In ru, this message translates to:
+  /// **'В PRO100 откройте выбранный файл, выделите нужные детали и нажмите Ctrl+C. Чтобы взять все детали, сначала нажмите Ctrl+A.'**
+  String get pro100CopySelection;
+
+  /// No description provided for @pro100CopyAgain.
+  ///
+  /// In ru, this message translates to:
+  /// **'Свежего выделения нет. В окне исходной модели снова выберите «Правка → Копировать».'**
+  String get pro100CopyAgain;
+
+  /// No description provided for @pro100SaveHelper.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить помощник для Windows…'**
+  String get pro100SaveHelper;
 }
 
 class _AppLocalizationsDelegate

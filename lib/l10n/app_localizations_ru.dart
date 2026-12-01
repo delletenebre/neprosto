@@ -151,6 +151,32 @@ class AppLocalizationsRu extends AppLocalizations {
   String get connectionsTool => 'Соединения';
 
   @override
+  String get highlightConnections => 'Подсветить соединения (удерживать)';
+
+  @override
+  String get customConnectionSize => 'Свой размер…';
+
+  @override
+  String get connectionPilotDiameter => 'Диаметр направляющего отверстия';
+
+  @override
+  String get camHousingDiameter => 'Диаметр эксцентрика';
+
+  @override
+  String get camCenterInset => 'От торца до центра эксцентрика';
+
+  @override
+  String get connectionSizePositive => 'Введите положительные размеры.';
+
+  @override
+  String get connectionPilotSmaller =>
+      'Диаметр направляющего отверстия должен быть меньше диаметра конфирмата.';
+
+  @override
+  String get connectionSizeDoesNotFit =>
+      'Выберите размер, который помещается в этих деталях.';
+
+  @override
   String get connectionClick => 'Клик';
 
   @override
@@ -512,6 +538,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get fitToWindow => 'Вписать в окно';
+
+  @override
+  String get explodedView => 'Взрыв-схема';
 
   @override
   String fitShortcut(Object shortcut) {
@@ -2792,4 +2821,28 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get bazisNoTags => 'В файле нет указанных меток.';
+
+  @override
+  String get exportPro100 => 'Экспорт проекта PRO100 (.sto)…';
+
+  @override
+  String get exportPro100Library => 'Экспорт мебели PRO100 (.meb)…';
+
+  @override
+  String get pro100Commercial =>
+      'Откройте исходный файл в PRO100 на Windows и запустите Copy-Pro100Parts.ps1. Скопируйте нужные детали в PRO100 и сохраните копию через помощник. Эту копию можно открыть здесь.';
+
+  @override
+  String get pro100Saved => 'Файл PRO100 сохранён';
+
+  @override
+  String get pro100CopySelection =>
+      'В PRO100 откройте выбранный файл, выделите нужные детали и нажмите Ctrl+C. Чтобы взять все детали, сначала нажмите Ctrl+A.';
+
+  @override
+  String get pro100CopyAgain =>
+      'Свежего выделения нет. В окне исходной модели снова выберите «Правка → Копировать».';
+
+  @override
+  String get pro100SaveHelper => 'Сохранить помощник для Windows…';
 }

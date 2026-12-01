@@ -139,6 +139,13 @@ class Editor extends ChangeNotifier {
   bool showHoleNumbers = true;
   Project get framedProject =>
       showHiddenOutlines ? project : project.visibleGeometry;
+  bool connectionHighlightHeld = false;
+  void holdConnectionHighlight(bool held) {
+    if (connectionHighlightHeld == held) return;
+    connectionHighlightHeld = held;
+    refresh();
+  }
+
   bool dimensionTabHeld = false;
   bool get rulerActive =>
       tool == Tool.ruler || tool == Tool.measure || tool == Tool.gap;
@@ -243,6 +250,7 @@ class Editor extends ChangeNotifier {
   }
 
   void releaseModifiers() {
+    holdConnectionHighlight(false);
     holdReferencePick(false);
     holdDimensionTab(false);
   }

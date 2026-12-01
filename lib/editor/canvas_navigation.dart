@@ -1,25 +1,31 @@
-part of 'hole_dialog.dart';
+import 'dart:math' as math;
 
-/// Canvas gestures shared by the orthographic drawing and the spatial view.
-/// Primary clicks and drags stay with the editing tool under the pointer.
-class _HoleNavigation extends StatefulWidget {
-  const _HoleNavigation({
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+/// Primary drags stay with the editing tool unless the canvas is a preview.
+class CanvasNavigation extends StatefulWidget {
+  const CanvasNavigation({
+    super.key,
     required this.pan,
     required this.zoom,
     this.beginOrbit,
     this.orbit,
+    this.orbitOnPrimaryDrag = false,
     required this.child,
   });
   final ValueChanged<Offset> pan;
   final void Function(double factor, Offset focus) zoom;
   final ValueChanged<Offset>? beginOrbit, orbit;
+  final bool orbitOnPrimaryDrag;
   final Widget child;
 
   @override
-  State<_HoleNavigation> createState() => _HoleNavigationState();
+  State<CanvasNavigation> createState() => _CanvasNavigationState();
 }
 
-class _HoleNavigationState extends State<_HoleNavigation> {
+class _CanvasNavigationState extends State<CanvasNavigation> {
   int? pointer;
   bool rotating = false;
   double pinchScale = 1;
@@ -31,12 +37,15 @@ class _HoleNavigationState extends State<_HoleNavigation> {
   Widget build(BuildContext context) => Listener(
     behavior: HitTestBehavior.opaque,
     onPointerDown: (event) {
-      if (event.buttons != kSecondaryMouseButton &&
+      final primary =
+          widget.orbitOnPrimaryDrag && event.buttons == kPrimaryButton;
+      if (!primary &&
+          event.buttons != kSecondaryMouseButton &&
           event.buttons != kMiddleMouseButton) {
         return;
       }
       pointer = event.pointer;
-      rotating = event.buttons == kSecondaryMouseButton && widget.orbit != null;
+      rotating = event.buttons != kMiddleMouseButton && widget.orbit != null;
       if (rotating) widget.beginOrbit?.call(event.localPosition);
     },
     onPointerMove: (event) {

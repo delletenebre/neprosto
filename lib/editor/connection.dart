@@ -43,44 +43,88 @@ abstract interface class FittingChoice {
 
 /// Dimensions are in millimetres. For a cam, length is the distance from the
 /// joining edge to the housing centre, and diameter is the housing diameter.
-enum ConnectionFitting implements FittingChoice {
-  screw4x50(ConnectionKind.confirmat, 4, 50, pilot: 3),
-  screw47x50(ConnectionKind.confirmat, 4.7, 50, pilot: 3.5),
-  screw5x40(ConnectionKind.confirmat, 5, 40, pilot: 4),
-  screw5x50(ConnectionKind.confirmat, 5, 50, pilot: 4),
-  screw5x70(ConnectionKind.confirmat, 5, 70, pilot: 4),
-  screw7x50(ConnectionKind.confirmat, 7, 50, pilot: 5),
-  screw7x70(ConnectionKind.confirmat, 7, 70, pilot: 5),
-  dowel20(ConnectionKind.dowel, 0, 20),
-  dowel30(ConnectionKind.dowel, 0, 30),
-  dowel40(ConnectionKind.dowel, 0, 40),
-  dowel50(ConnectionKind.dowel, 0, 50),
-  dowel60(ConnectionKind.dowel, 0, 60),
-  mini24(ConnectionKind.minifix, 15, 24),
-  mini34(ConnectionKind.minifix, 15, 34),
-  maxi35(ConnectionKind.minifix, 35, 35),
-  pocket(ConnectionKind.pocket, 9.525, 0),
-  woodScrew(ConnectionKind.woodScrew, 4.5, 0, pilot: 3);
-
-  const ConnectionFitting(
+class ConnectionFitting implements FittingChoice {
+  const ConnectionFitting._(
     this.kind,
     this.diameter,
     this.length, {
     this.pilot = 0,
+    this.maxifix = false,
   });
+  const ConnectionFitting.confirmat(
+    double diameter,
+    double length,
+    double pilot,
+  ) : this._(ConnectionKind.confirmat, diameter, length, pilot: pilot);
+  const ConnectionFitting.dowel(double length, {double diameter = 0})
+    : this._(ConnectionKind.dowel, diameter, length);
+  const ConnectionFitting.cam(
+    double diameter,
+    double inset, {
+    bool maxifix = false,
+  }) : this._(ConnectionKind.minifix, diameter, inset, maxifix: maxifix);
+
+  static const screw4x50 = ConnectionFitting.confirmat(4, 50, 3);
+  static const screw47x50 = ConnectionFitting.confirmat(4.7, 50, 3.5);
+  static const screw5x40 = ConnectionFitting.confirmat(5, 40, 4);
+  static const screw5x50 = ConnectionFitting.confirmat(5, 50, 4);
+  static const screw5x70 = ConnectionFitting.confirmat(5, 70, 4);
+  static const screw7x50 = ConnectionFitting.confirmat(7, 50, 5);
+  static const screw7x70 = ConnectionFitting.confirmat(7, 70, 5);
+  static const dowel20 = ConnectionFitting.dowel(20);
+  static const dowel30 = ConnectionFitting.dowel(30);
+  static const dowel40 = ConnectionFitting.dowel(40);
+  static const dowel50 = ConnectionFitting.dowel(50);
+  static const dowel60 = ConnectionFitting.dowel(60);
+  static const mini24 = ConnectionFitting.cam(15, 24);
+  static const mini34 = ConnectionFitting.cam(15, 34);
+  static const maxi35 = ConnectionFitting.cam(35, 35, maxifix: true);
+  static const pocket = ConnectionFitting._(ConnectionKind.pocket, 9.525, 0);
+  static const woodScrew = ConnectionFitting._(
+    ConnectionKind.woodScrew,
+    4.5,
+    0,
+    pilot: 3,
+  );
+
+  static const values = [
+    screw4x50,
+    screw47x50,
+    screw5x40,
+    screw5x50,
+    screw5x70,
+    screw7x50,
+    screw7x70,
+    dowel20,
+    dowel30,
+    dowel40,
+    dowel50,
+    dowel60,
+    mini24,
+    mini34,
+    maxi35,
+    pocket,
+    woodScrew,
+  ];
   @override
   final ConnectionKind kind;
   final double diameter, length, pilot;
+  final bool maxifix;
 
+  String get familyLabel => maxifix ? 'Maxifix' : kind.label;
   @override
-  String get sizeLabel => switch (kind) {
-    ConnectionKind.dowel => '${mm(length)} ${editorStrings.mm}',
-    ConnectionKind.confirmat =>
-      '${mm(diameter)} × ${mm(length)} ${editorStrings.mm}',
-    ConnectionKind.minifix =>
-      '${this == maxi35 ? 'Maxifix' : 'Minifix'} Ø${mm(diameter)} · ${mm(length)} ${editorStrings.mm}',
-    _ => kind.label,
-  };
+  String get sizeLabel {
+    final units = LengthUnit.millimeter;
+    final d = units.format(diameter), l = units.format(length);
+    return switch (kind) {
+      ConnectionKind.dowel when diameter == 0 => '$l ${units.symbol}',
+      ConnectionKind.dowel ||
+      ConnectionKind.confirmat => '$d × $l ${units.symbol}',
+      ConnectionKind.minifix => '$familyLabel Ø$d · $l ${units.symbol}',
+      _ => kind.label,
+    };
+  }
+
   @override
   String get label => switch (kind) {
     ConnectionKind.dowel ||

@@ -14,6 +14,7 @@ import 'model.dart';
 import 'palette.dart';
 import 'scene.dart';
 import 'parts_workbook.dart';
+import 'pro100.dart';
 
 XTypeGroup get projectType =>
     XTypeGroup(label: editorStrings.neprostoProject, extensions: ['neprosto']);
@@ -42,14 +43,18 @@ class ProjectFile {
   );
 }
 
-Future<({Project project, ProjectFile? file, int omitted})?>
-openProject({
+Future<({Project project, ProjectFile? file, int omitted})?> openProject({
   Future<Project?> Function(Project)? confirmPro100Bands,
+  Future<Uint8List?> Function(String)? preparePro100,
 }) async {
   final input = await openFile(
     acceptedTypeGroups: [
       projectType,
       bazisType,
+      const XTypeGroup(
+        label: 'PRO100',
+        extensions: ['sto', 'meb', 'pro100parts'],
+      ),
       XTypeGroup(label: editorStrings.brusDrafts, extensions: ['brus']),
     ],
     confirmButtonText: editorStrings.open,
@@ -59,9 +64,18 @@ openProject({
     return readProjectFile(
       ProjectFile(input.path),
       confirmPro100Bands: confirmPro100Bands,
+      preparePro100: preparePro100,
     );
   }
-  final result = _decodeFile(input.name, await input.readAsBytes());
+  var bytes = await input.readAsBytes();
+  if (_isPro100(input.name) &&
+      isCommercialPro100(bytes) &&
+      preparePro100 != null) {
+    final prepared = await preparePro100(input.name);
+    if (prepared == null) return null;
+    bytes = prepared;
+  }
+  final result = _decodeFile(input.name, bytes);
   final project = _isPro100(input.name) && confirmPro100Bands != null
       ? await confirmPro100Bands(result.project)
       : result.project;
@@ -70,11 +84,12 @@ openProject({
 }
 
 bool _isPro100(String name) =>
-    RegExp(r'\.(sto|meb)$', caseSensitive: false).hasMatch(name);
+    RegExp(r'\.(sto|meb|pro100parts)$', caseSensitive: false).hasMatch(name);
 
 Future<({Project project, ProjectFile file, int omitted})?> readProjectFile(
   ProjectFile file, {
   Future<Project?> Function(Project)? confirmPro100Bands,
+  Future<Uint8List?> Function(String)? preparePro100,
 }) async {
   late Uint8List bytes;
   if (_mac) {
@@ -83,6 +98,13 @@ Future<({Project project, ProjectFile file, int omitted})?> readProjectFile(
     file = ProjectFile.fromJson(data);
   } else {
     bytes = await XFile(file.path).readAsBytes();
+  }
+  if (_isPro100(file.path) &&
+      isCommercialPro100(bytes) &&
+      preparePro100 != null) {
+    final prepared = await preparePro100(file.path);
+    if (prepared == null) return null;
+    bytes = prepared;
   }
   final result = _decodeFile(file.path, bytes);
   final project = _isPro100(file.path) && confirmPro100Bands != null
@@ -159,6 +181,13 @@ Future<bool> savePartsWorkbook(
 }
 
 ({Project project, int omitted}) _decodeFile(String name, Uint8List bytes) {
+  if (_isPro100(name)) {
+    final base = Uri.file(name, windows: name.contains('\\')).pathSegments.last;
+    return decodePro100(
+      bytes,
+      filename: base.substring(0, base.lastIndexOf('.')),
+    );
+  }
   if (name.toLowerCase().endsWith('.b3d')) {
     final stem = Uri.file(name, windows: name.contains('\\')).pathSegments.last;
     return decodeBazis(bytes, filename: stem.substring(0, stem.length - 4));
@@ -230,4 +259,32 @@ Future<String?> cleanBazisCopy() async {
     mimeType: 'application/octet-stream',
   ).saveTo(location?.path ?? name);
   return editorStrings.bazisTagsMasked(result.count);
+}
+
+Future<bool> savePro100(Project project, {required bool library}) async {
+  final stem = _fileStem(project);
+  final ext = library ? 'meb' : 'sto';
+  final type = XTypeGroup(label: 'PRO100 (.$ext)', extensions: [ext]);
+  final location = kIsWeb ? null : await _choose(stem, type);
+  if (!kIsWeb && location == null) return false;
+  final name = '$stem.$ext';
+  await XFile.fromData(
+    encodePro100(project, selection: library),
+    name: name,
+    mimeType: 'application/octet-stream',
+  ).saveTo(location?.path ?? name);
+  return true;
+}
+
+Future<void> savePro100Helper() async {
+  const stem = 'Copy-Pro100Parts';
+  const type = XTypeGroup(label: 'Windows PowerShell', extensions: ['ps1']);
+  final location = kIsWeb ? null : await _choose(stem, type);
+  if (!kIsWeb && location == null) return;
+  final asset = await rootBundle.load('tool/$stem.ps1');
+  await XFile.fromData(
+    Uint8List.sublistView(asset),
+    name: '$stem.ps1',
+    mimeType: 'application/octet-stream',
+  ).saveTo(location?.path ?? '$stem.ps1');
 }

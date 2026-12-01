@@ -155,6 +155,33 @@ class AppLocalizationsKy extends AppLocalizations {
   String get connectionsTool => 'Бириктирүүлөр';
 
   @override
+  String get highlightConnections =>
+      'Бирикмелерди бөлүп көрсөтүү (басып туруу)';
+
+  @override
+  String get customConnectionSize => 'Өз өлчөмүңүз…';
+
+  @override
+  String get connectionPilotDiameter => 'Багыттоочу тешиктин диаметри';
+
+  @override
+  String get camHousingDiameter => 'Эксцентриктин диаметри';
+
+  @override
+  String get camCenterInset => 'Кырдан эксцентриктин борборуна чейин';
+
+  @override
+  String get connectionSizePositive => 'Оң өлчөмдөрдү киргизиңиз.';
+
+  @override
+  String get connectionPilotSmaller =>
+      'Багыттоочу тешиктин диаметри конфирматтын диаметринен кичине болушу керек.';
+
+  @override
+  String get connectionSizeDoesNotFit =>
+      'Бул тетиктерге туура келген өлчөмдү тандаңыз.';
+
+  @override
   String get connectionClick => 'Чыкылдатуу';
 
   @override
@@ -517,6 +544,9 @@ class AppLocalizationsKy extends AppLocalizations {
 
   @override
   String get fitToWindow => 'Терезеге батыруу';
+
+  @override
+  String get explodedView => 'Тетиктердин ажыратылган көрүнүшү';
 
   @override
   String fitShortcut(Object shortcut) {
@@ -2799,4 +2829,28 @@ class AppLocalizationsKy extends AppLocalizations {
 
   @override
   String get bazisNoTags => 'Файлда көрсөтүлгөн белгилер жок.';
+
+  @override
+  String get exportPro100 => 'PRO100 долбоорун экспорттоо (.sto)…';
+
+  @override
+  String get exportPro100Library => 'PRO100 эмерин экспорттоо (.meb)…';
+
+  @override
+  String get pro100Commercial =>
+      'Баштапкы файлды Windows системасында PRO100 менен ачып, Copy-Pro100Parts.ps1 жардамчысын иштетиңиз. PRO100 ичинде керектүү тетиктерди көчүрүп, жардамчы аркылуу сактаңыз. Андан кийин көчүрмөнү бул жерден ачыңыз.';
+
+  @override
+  String get pro100Saved => 'PRO100 файлы сакталды';
+
+  @override
+  String get pro100CopySelection =>
+      'Тандалган файлды PRO100 менен ачып, керектүү тетиктерди тандап, Ctrl+C басыңыз. Бардык тетиктер үчүн алгач Ctrl+A басыңыз.';
+
+  @override
+  String get pro100CopyAgain =>
+      'Жаңы тандоо табылган жок. Баштапкы моделдин терезесинен «Правка → Копировать» буйругун кайталаңыз.';
+
+  @override
+  String get pro100SaveHelper => 'Windows үчүн жардамчыны сактоо…';
 }

@@ -151,6 +151,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectionsTool => 'Connections';
 
   @override
+  String get highlightConnections => 'Highlight connections (hold)';
+
+  @override
+  String get customConnectionSize => 'Custom size…';
+
+  @override
+  String get connectionPilotDiameter => 'Pilot hole diameter';
+
+  @override
+  String get camHousingDiameter => 'Cam housing diameter';
+
+  @override
+  String get camCenterInset => 'Edge to cam centre';
+
+  @override
+  String get connectionSizePositive => 'Enter positive dimensions.';
+
+  @override
+  String get connectionPilotSmaller =>
+      'The pilot hole diameter must be smaller than the screw diameter.';
+
+  @override
+  String get connectionSizeDoesNotFit => 'Choose a size that fits these parts.';
+
+  @override
   String get connectionClick => 'Click';
 
   @override
@@ -513,6 +538,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fitToWindow => 'Fit to window';
+
+  @override
+  String get explodedView => 'Exploded view';
 
   @override
   String fitShortcut(Object shortcut) {
@@ -2789,4 +2817,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bazisNoTags => 'The file contains none of the selected tags.';
+
+  @override
+  String get exportPro100 => 'Export PRO100 project (.sto)…';
+
+  @override
+  String get exportPro100Library => 'Export PRO100 furniture (.meb)…';
+
+  @override
+  String get pro100Commercial =>
+      'Open the source file in PRO100 on Windows and run Copy-Pro100Parts.ps1. Copy the desired parts in PRO100 and save the selection using the helper. Open that copy here.';
+
+  @override
+  String get pro100Saved => 'PRO100 file saved';
+
+  @override
+  String get pro100CopySelection =>
+      'Open the selected file in PRO100, select the parts and press Ctrl+C. Press Ctrl+A first to include all parts.';
+
+  @override
+  String get pro100CopyAgain =>
+      'No new selection was found. In the source model, choose Edit → Copy again.';
+
+  @override
+  String get pro100SaveHelper => 'Save Windows helper…';
 }

@@ -47,6 +47,14 @@
     }
   },
   "connectionsTool": "Бириктирүүлөр",
+  "highlightConnections": "Бирикмелерди бөлүп көрсөтүү (басып туруу)",
+  "customConnectionSize": "Өз өлчөмүңүз…",
+  "connectionPilotDiameter": "Багыттоочу тешиктин диаметри",
+  "camHousingDiameter": "Эксцентриктин диаметри",
+  "camCenterInset": "Кырдан эксцентриктин борборуна чейин",
+  "connectionSizePositive": "Оң өлчөмдөрдү киргизиңиз.",
+  "connectionPilotSmaller": "Багыттоочу тешиктин диаметри конфирматтын диаметринен кичине болушу керек.",
+  "connectionSizeDoesNotFit": "Бул тетиктерге туура келген өлчөмдү тандаңыз.",
   "connectionClick": "Чыкылдатуу",
   "connectionAltClick": "Alt + чыкылдатуу",
   "connectionShiftClick": "Shift + чыкылдатуу",
@@ -164,6 +172,7 @@
   "down": "Ылдый",
   "insideAngle": "Ички бурч",
   "fitToWindow": "Терезеге батыруу",
+  "explodedView": "Тетиктердин ажыратылган көрүнүшү",
   "fitShortcut": "Терезеге батыруу · {shortcut}",
   "right": "Оңго",
   "alwaysVisible": "Дайыма көрүнөт",
@@ -851,5 +860,12 @@
   "cleanBazisCopy": "Белгилери жок көчүрмө",
   "bazisTagsMasked": "Көчүрмөдө алмаштырылган белгилердин саны: {count}.",
   "bazisChooseCopy": "Көчүрмөгө башка ат тандаңыз.",
-  "bazisNoTags": "Файлда көрсөтүлгөн белгилер жок."
+  "bazisNoTags": "Файлда көрсөтүлгөн белгилер жок.",
+  "exportPro100": "PRO100 долбоорун экспорттоо (.sto)…",
+  "exportPro100Library": "PRO100 эмерин экспорттоо (.meb)…",
+  "pro100Commercial": "Баштапкы файлды Windows системасында PRO100 менен ачып, Copy-Pro100Parts.ps1 жардамчысын иштетиңиз. PRO100 ичинде керектүү тетиктерди көчүрүп, жардамчы аркылуу сактаңыз. Андан кийин көчүрмөнү бул жерден ачыңыз.",
+  "pro100Saved": "PRO100 файлы сакталды",
+  "pro100CopySelection": "Тандалган файлды PRO100 менен ачып, керектүү тетиктерди тандап, Ctrl+C басыңыз. Бардык тетиктер үчүн алгач Ctrl+A басыңыз.",
+  "pro100CopyAgain": "Жаңы тандоо табылган жок. Баштапкы моделдин терезесинен «Правка → Копировать» буйругун кайталаңыз.",
+  "pro100SaveHelper": "Windows үчүн жардамчыны сактоо…"
 }

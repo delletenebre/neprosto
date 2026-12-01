@@ -54,6 +54,14 @@
     }
   },
   "connectionsTool": "Connections",
+  "highlightConnections": "Highlight connections (hold)",
+  "customConnectionSize": "Custom size…",
+  "connectionPilotDiameter": "Pilot hole diameter",
+  "camHousingDiameter": "Cam housing diameter",
+  "camCenterInset": "Edge to cam centre",
+  "connectionSizePositive": "Enter positive dimensions.",
+  "connectionPilotSmaller": "The pilot hole diameter must be smaller than the screw diameter.",
+  "connectionSizeDoesNotFit": "Choose a size that fits these parts.",
   "connectionClick": "Click",
   "connectionAltClick": "Alt-click",
   "connectionShiftClick": "Shift-click",
@@ -171,6 +179,7 @@
   "down": "Down",
   "insideAngle": "Inside angle",
   "fitToWindow": "Fit to window",
+  "explodedView": "Exploded view",
   "fitShortcut": "Fit to window · {shortcut}",
   "right": "Right",
   "alwaysVisible": "Always visible",
@@ -858,5 +867,12 @@
   "cleanBazisCopy": "Copy without tags",
   "bazisTagsMasked": "Tag names masked in the copy: {count}.",
   "bazisChooseCopy": "Choose a different filename for the copy.",
-  "bazisNoTags": "The file contains none of the selected tags."
+  "bazisNoTags": "The file contains none of the selected tags.",
+  "exportPro100": "Export PRO100 project (.sto)…",
+  "exportPro100Library": "Export PRO100 furniture (.meb)…",
+  "pro100Commercial": "Open the source file in PRO100 on Windows and run Copy-Pro100Parts.ps1. Copy the desired parts in PRO100 and save the selection using the helper. Open that copy here.",
+  "pro100Saved": "PRO100 file saved",
+  "pro100CopySelection": "Open the selected file in PRO100, select the parts and press Ctrl+C. Press Ctrl+A first to include all parts.",
+  "pro100CopyAgain": "No new selection was found. In the source model, choose Edit → Copy again.",
+  "pro100SaveHelper": "Save Windows helper…"
 }

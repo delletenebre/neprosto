@@ -29,6 +29,8 @@ Future<void> updateNativeAppearance(
         'np.save': strings.save,
         'np.saveAs': strings.saveAs,
         'np.exportBazis': strings.exportBazisModel,
+        'np.exportPro100': strings.exportPro100,
+        'np.exportPro100Library': strings.exportPro100Library,
         'np.cleanBazis': strings.cleanBazis,
         'np.rename': strings.rename,
         'np.projectSettings': strings.projectSettingsMenu,

@@ -67,13 +67,18 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
     ...ConnectionFitting.values,
     ...widget.editor.fittingLibrary.templates,
   ].where(widget.contact.supports).toList();
-  Set<ConnectionKind> get kinds => available.map((f) => f.kind).toSet();
+  Set<ConnectionKind> get kinds => {
+    ...available.map((f) => f.kind),
+    ...ConnectionKind.values.where(widget.contact.allowsCustomSize),
+  };
   late final choices = {
     for (final click in ConnectionClick.values) click: initial(click),
   };
   FittingChoice initial(ConnectionClick click) {
     final previous = widget.editor.connectionFittings[click]!;
-    if (available.contains(previous)) return previous;
+    if (previous is ConnectionFitting && widget.contact.supports(previous)) {
+      return previous;
+    }
     if (previous is FittingTemplate) {
       final found = available
           .whereType<FittingTemplate>()
@@ -84,6 +89,9 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
     return available.where((f) => f.kind == previous.kind).firstOrNull ??
         available.where((f) => f == ConnectionFitting.dowel40).firstOrNull ??
         available.firstOrNull ??
+        defaultFittings.values
+            .where((f) => kinds.contains(f.kind))
+            .firstOrNull ??
         previous;
   }
 
@@ -98,9 +106,29 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
     super.dispose();
   }
 
+  Future<void> editSize(
+    ConnectionClick click,
+    ConnectionFitting fitting,
+  ) async {
+    final result = await showDeskDialog<ConnectionFitting>(
+      context: context,
+      builder: (_) => _ConnectionSizeDialog(
+        fitting,
+        widget.contact,
+        widget.editor.displayUnit,
+        click,
+      ),
+    );
+    if (result != null && mounted) setState(() => choices[click] = result);
+  }
+
   Widget slot(ConnectionClick click) {
     final fitting = choices[click]!;
     final sizes = available.where((f) => f.kind == fitting.kind);
+    final custom =
+        fitting is ConnectionFitting &&
+        widget.contact.allowsCustomSize(fitting.kind);
+    final customEntry = sizes.contains(fitting) ? null : fitting;
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 8,
@@ -112,24 +140,38 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
           label: fitting.kind.label,
           selected: fitting.kind,
           items: [for (final kind in kinds) (kind, kind.label)],
-          change: (kind) => setState(() {
+          change: (kind) {
+            if (kind == fitting.kind) return;
             final options = available.where((f) => f.kind == kind);
-            choices[click] =
+            final preset =
                 options.where(defaultFittings.values.contains).firstOrNull ??
-                options.first;
-          }),
+                options.firstOrNull;
+            if (preset != null) {
+              setState(() => choices[click] = preset);
+            } else {
+              editSize(
+                click,
+                defaultFittings.values.firstWhere((f) => f.kind == kind),
+              );
+            }
+          },
         ),
-        if (sizes.length > 1 ||
-            fitting.kind == ConnectionKind.dowel ||
-            fitting.kind == ConnectionKind.minifix ||
-            fitting.kind == ConnectionKind.confirmat ||
-            fitting.kind == ConnectionKind.saved)
-          MenuChoice<FittingChoice>(
+        if (custom || fitting.kind == ConnectionKind.saved || sizes.length > 1)
+          MenuChoice<FittingChoice?>(
             key: ValueKey('connection-size-${click.name}'),
             label: fitting.sizeLabel,
             selected: fitting,
-            items: [for (final f in sizes) (f, f.sizeLabel)],
-            change: (f) => setState(() => choices[click] = f),
+            items: [
+              for (final f in sizes) (f, f.sizeLabel),
+              if (custom) (customEntry, context.strings.customConnectionSize),
+            ],
+            change: (f) {
+              if (custom && f == customEntry) {
+                editSize(click, fitting);
+              } else if (f != null) {
+                setState(() => choices[click] = f);
+              }
+            },
           ),
       ],
     );
@@ -186,10 +228,15 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
               s.fittingDepthNeeded,
               style: TextStyle(color: context.colors.muted),
             ),
-          if (available.isEmpty)
+          if (kinds.isEmpty)
             Text(s.connectionLayoutUnavailable)
           else ...[
             for (final click in ConnectionClick.values) slot(click),
+            if (!choices.values.every(widget.contact.supports))
+              Text(
+                s.connectionSizeDoesNotFit,
+                style: TextStyle(color: context.colors.danger),
+              ),
             if (choices.values.any(
               (f) =>
                   f.kind == ConnectionKind.minifix ||
@@ -225,7 +272,8 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
         DeskButton(
           primary: true,
           onPressed:
-              available.isEmpty ||
+              kinds.isEmpty ||
+                  !choices.values.every(widget.contact.supports) ||
                   choices.values.whereType<FittingTemplate>().any(
                     (t) => t.needsDepth,
                   ) ||
@@ -239,6 +287,114 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
                   pitch: step,
                 )),
           child: Text(s.placeOnDrawing),
+        ),
+      ],
+    );
+  }
+}
+
+class _ConnectionSizeDialog extends StatefulWidget {
+  const _ConnectionSizeDialog(
+    this.fitting,
+    this.contact,
+    this.unit,
+    this.click,
+  );
+  final ConnectionFitting fitting;
+  final PartContact contact;
+  final LengthUnit unit;
+  final ConnectionClick click;
+  @override
+  State<_ConnectionSizeDialog> createState() => _ConnectionSizeDialogState();
+}
+
+class _ConnectionSizeDialogState extends State<_ConnectionSizeDialog> {
+  LengthEditingController field(double value) =>
+      LengthEditingController((unit: widget.unit, increment: null), value);
+  late final diameter = field(widget.contact.diameterFor(widget.fitting));
+  late final length = field(widget.fitting.length);
+  late final pilot = field(widget.fitting.pilot);
+  @override
+  void dispose() {
+    diameter.dispose();
+    length.dispose();
+    pilot.dispose();
+    super.dispose();
+  }
+
+  Widget measure(String label, LengthEditingController controller) => Row(
+    spacing: 12,
+    children: [
+      Expanded(child: Text(label)),
+      SizedBox(
+        width: 98,
+        child: Semantics(
+          label: label,
+          child: DraftLengthField(controller, () => setState(() {})),
+        ),
+      ),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final base = widget.fitting;
+    final d = diameter.millimeters,
+        l = length.millimeters,
+        p = pilot.millimeters;
+    ConnectionFitting? result;
+    String? issue;
+    if (d == null ||
+        d <= 0 ||
+        l == null ||
+        l <= 0 ||
+        (base.kind == ConnectionKind.confirmat && (p == null || p <= 0))) {
+      issue = s.connectionSizePositive;
+    } else if (base.kind == ConnectionKind.confirmat && p! >= d) {
+      issue = s.connectionPilotSmaller;
+    } else {
+      result = switch (base.kind) {
+        ConnectionKind.confirmat => ConnectionFitting.confirmat(d, l, p!),
+        ConnectionKind.dowel => ConnectionFitting.dowel(l, diameter: d),
+        ConnectionKind.minifix => ConnectionFitting.cam(
+          d,
+          l,
+          maxifix: base.maxifix,
+        ),
+        _ => throw StateError('No editable dimensions for ${base.kind}'),
+      };
+      if (!widget.contact.supports(result)) issue = s.connectionSizeDoesNotFit;
+    }
+    final cam = base.kind == ConnectionKind.minifix;
+    return DeskDialog(
+      maxWidth: 370,
+      title: Text('${base.familyLabel} · ${widget.click.label}'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          measure(cam ? s.camHousingDiameter : s.holeDiameter, diameter),
+          measure(cam ? s.camCenterInset : s.length, length),
+          if (base.kind == ConnectionKind.confirmat)
+            measure(s.connectionPilotDiameter, pilot),
+          if (issue != null)
+            Text(issue, style: TextStyle(color: context.colors.danger)),
+        ],
+      ),
+      actions: [
+        DeskButton(
+          plain: true,
+          onPressed: () => Navigator.pop(context),
+          child: Text(s.cancel),
+        ),
+        DeskButton(
+          primary: true,
+          onPressed: issue == null
+              ? () => Navigator.pop(context, result)
+              : null,
+          child: Text(s.apply),
         ),
       ],
     );

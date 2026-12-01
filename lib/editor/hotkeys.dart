@@ -14,7 +14,9 @@ enum Command {
   rotate(LogicalKeyboardKey.keyR),
   measure(LogicalKeyboardKey.keyD),
   fit(LogicalKeyboardKey.keyF),
+  explodedView(LogicalKeyboardKey.keyP),
   dimensions(LogicalKeyboardKey.tab),
+  highlightConnections(LogicalKeyboardKey.keyZ, alt: true),
   undo(LogicalKeyboardKey.keyZ, primary: true),
   redo(LogicalKeyboardKey.keyZ, primary: true, shift: true),
   selectAll(LogicalKeyboardKey.keyA, primary: true),
@@ -43,14 +45,15 @@ enum Command {
   const Command(
     this.key, {
     this.primary = false,
+    this.alt = false,
     this.shift = false,
     this.alias,
   });
 
   final LogicalKeyboardKey key;
   final LogicalKeyboardKey? alias;
-  final bool primary, shift;
-  Chord get standard => (key: key, primary: primary, shift: shift, alt: false);
+  final bool primary, shift, alt;
+  Chord get standard => (key: key, primary: primary, shift: shift, alt: alt);
   String get label => switch (this) {
     Command.add => editorStrings.newPart,
     Command.addWithDimensions => editorStrings.newPartWithDimensions,
@@ -59,7 +62,9 @@ enum Command {
     Command.rotate => editorStrings.rotatePart,
     Command.measure => editorStrings.measureDistance,
     Command.fit => editorStrings.fitToWindow,
+    Command.explodedView => editorStrings.explodedView,
     Command.dimensions => editorStrings.showHideDimensions,
+    Command.highlightConnections => editorStrings.highlightConnections,
     Command.undo => editorStrings.undoAction,
     Command.redo => editorStrings.redoAction,
     Command.selectAll => editorStrings.selectAllParts,
@@ -93,7 +98,10 @@ enum Command {
     Command.move ||
     Command.rotate ||
     Command.measure => editorStrings.tools,
-    Command.fit || Command.dimensions => editorStrings.view,
+    Command.fit ||
+    Command.explodedView ||
+    Command.dimensions ||
+    Command.highlightConnections => editorStrings.view,
     Command.undo ||
     Command.redo ||
     Command.selectAll ||
@@ -157,6 +165,20 @@ Chord? chordFor(KeyEvent event) {
 }
 
 extension ChordLabel on Chord {
+  bool get isHeld {
+    final kb = HardwareKeyboard.instance;
+    if (primary != (kb.isMetaPressed || kb.isControlPressed) ||
+        alt != kb.isAltPressed ||
+        shift != kb.isShiftPressed)
+      return false;
+    final letter = key.keyId - LogicalKeyboardKey.keyA.keyId;
+    return letter >= 0 && letter < 26
+        ? kb.physicalKeysPressed.contains(
+            PhysicalKeyboardKey(PhysicalKeyboardKey.keyA.usbHidUsage + letter),
+          )
+        : kb.isLogicalKeyPressed(key);
+  }
+
   String get label {
     final mac = appleControls;
     return [

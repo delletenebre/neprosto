@@ -4,13 +4,7 @@ import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter/foundation.dart'
     show listEquals, mapEquals, precisionErrorTolerance;
 import 'package:flutter/gestures.dart'
-    show
-        DragStartBehavior,
-        GestureBinding,
-        PointerDeviceKind,
-        PointerScrollEvent,
-        kSecondaryMouseButton,
-        kMiddleMouseButton;
+    show DragStartBehavior, PointerDeviceKind, kSecondaryMouseButton;
 import 'package:flutter/services.dart'
     show HardwareKeyboard, KeyEvent, KeyDownEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
@@ -19,6 +13,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart'
 
 import '../l10n/strings.dart';
 import 'controls.dart';
+import 'canvas_navigation.dart';
 import 'fitting_library_dialog.dart';
 import 'controller.dart';
 import 'desk_text_field.dart';
@@ -38,7 +33,6 @@ part 'edge_boring_dialog.dart';
 part 'hole_projection.dart';
 part 'edge_hole_editor.dart';
 part 'drill_view.dart';
-part 'hole_navigation.dart';
 part 'hole_history.dart';
 part 'drill_settings.dart';
 
@@ -251,6 +245,7 @@ class _HoleDraft {
       d,
       name: name,
       savedFitting: original.savedFitting,
+      connection: original.connection,
       datum: datum,
       anchorFace: anchorFace,
       boringEdge: original.boringEdge != null || edgeChosen || hasBolt
@@ -1156,7 +1151,7 @@ class _HoleDialogState extends State<_HoleDialog> {
           ],
         );
         if (pickEdge != null) return drawing;
-        return _HoleNavigation(
+        return CanvasNavigation(
           pan: (delta) => setState(() => faceCamera.pan += delta),
           zoom: (factor, focus) =>
               setState(() => faceCamera.zoom(factor, focus, box.biggest)),
