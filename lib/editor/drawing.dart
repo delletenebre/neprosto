@@ -7,6 +7,7 @@ import 'dart:ui' as ui show Gradient;
 import 'package:material_ui/material_ui.dart';
 
 import 'model.dart';
+import 'drawing_text.dart';
 import 'step.dart';
 import 'finish_painter.dart';
 import 'part_finish.dart';
@@ -440,7 +441,7 @@ class DrawingPainter extends CustomPainter {
     final caption = TextPainter(
       text: TextSpan(
         text: editorStrings.anchorLabel(support.name),
-        style: mono.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
+        style: drawingLettering.copyWith(color: Colors.white, fontSize: 14),
       ),
       textDirection: TextDirection.ltr,
       maxLines: 1,
@@ -934,12 +935,11 @@ class DrawingPainter extends CustomPainter {
     final text = TextPainter(
       text: TextSpan(
         text: value,
-        style: mono.copyWith(
+        style: drawingLettering.copyWith(
           color: filled
               ? (colors.isDark ? EditorPalette.onHighlight : Colors.white)
               : color,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
+          fontSize: 14,
         ),
       ),
       textDirection: TextDirection.ltr,

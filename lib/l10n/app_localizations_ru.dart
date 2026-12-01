@@ -612,6 +612,19 @@ class AppLocalizationsRu extends AppLocalizations {
   String get explodedView => 'Взрыв-схема';
 
   @override
+  String get printDrawing => 'Печать';
+
+  @override
+  String get partCodes => 'Обозначения';
+
+  @override
+  String get partLegend => 'Расшифровка';
+
+  @override
+  String get drawingPrintError =>
+      'Не удалось открыть печать схемы. Попробуйте ещё раз.';
+
+  @override
   String get explosionSpacing => 'Разнесение';
 
   @override

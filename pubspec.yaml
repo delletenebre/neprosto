@@ -21,6 +21,8 @@ dependencies:
   archive: ^3.6.1
   excel: ^4.0.6
   phosphoricons_flutter: ^1.1.1
+  pdf: ^3.12.0
+  printing: ^5.14.3
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -30,4 +32,14 @@ flutter:
   uses-material-design: true
   assets:
     - assets/mark.svg
+    - assets/print/LICENSE-Roboto.txt
+    - assets/print/LICENSE-GOST.txt
     - tool/Copy-Pro100Parts.ps1
+  fonts:
+    - family: GOST Drawing
+      fonts:
+        - asset: assets/print/GOST2.304-81TypeA-Slanted.ttf
+          style: italic
+    - family: DrawingSans
+      fonts:
+        - asset: assets/print/Roboto-Regular.ttf

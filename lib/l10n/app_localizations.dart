@@ -1192,6 +1192,30 @@ abstract class AppLocalizations {
   /// **'Взрыв-схема'**
   String get explodedView;
 
+  /// No description provided for @printDrawing.
+  ///
+  /// In ru, this message translates to:
+  /// **'Печать'**
+  String get printDrawing;
+
+  /// No description provided for @partCodes.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обозначения'**
+  String get partCodes;
+
+  /// No description provided for @partLegend.
+  ///
+  /// In ru, this message translates to:
+  /// **'Расшифровка'**
+  String get partLegend;
+
+  /// No description provided for @drawingPrintError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось открыть печать схемы. Попробуйте ещё раз.'**
+  String get drawingPrintError;
+
   /// No description provided for @explosionSpacing.
   ///
   /// In ru, this message translates to:

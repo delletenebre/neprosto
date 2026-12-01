@@ -28,6 +28,53 @@ class StockRow {
   };
 }
 
+int stockSizeKey(double n) => (n * 1e6).round();
+
+Record stockShape(Beam b) {
+  return (
+    b.banding,
+    stockSizeKey(b.size.x),
+    stockSizeKey(b.size.y),
+    stockSizeKey(b.size.z),
+    stockSizeKey(b.startCut.y),
+    stockSizeKey(b.startCut.z),
+    stockSizeKey(b.endCut.y),
+    stockSizeKey(b.endCut.z),
+    ([
+      for (final h in b.holes)
+        [
+          stockSizeKey(h.centerX(b.size)),
+          stockSizeKey(h.centerY(b.size)),
+          stockSizeKey(h.diameter),
+          if (h.depth != null) ...[stockSizeKey(h.depth!), h.back ? 1 : 0],
+          if (h.boltBore case final bolt?) ...[
+            h.boringEdge!.faceIndex,
+            stockSizeKey(bolt.diameter),
+            stockSizeKey(h.back ? b.size.z - bolt.faceOffset : bolt.faceOffset),
+          ],
+        ].join(','),
+    ]..sort()).join('|'),
+    ([
+      for (final h in b.edgeHoles)
+        [
+          h.edge.index,
+          h.kind.index,
+          if (h.kind == EdgeHoleKind.pocket) h.back ? 1 : 0,
+          stockSizeKey(h.position(b.size)),
+          stockSizeKey(h.height),
+          stockSizeKey(h.diameter),
+          if (h.depth != null) stockSizeKey(h.depth!),
+        ].join(','),
+    ]..sort()).join('|'),
+    (
+      b.rabbets[RabbetEdge.topLeft],
+      b.rabbets[RabbetEdge.topRight],
+      b.rabbets[RabbetEdge.bottomLeft],
+      b.rabbets[RabbetEdge.bottomRight],
+    ),
+  );
+}
+
 double blankLength(Beam b) {
   return b.size.x +
       (b.startCut.y.abs() +

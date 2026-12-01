@@ -293,6 +293,9 @@ class Editor extends ChangeNotifier {
           HardwareKeyboard.instance.isMetaPressed);
   bool dimensionsByDefault = true;
   bool showAssembledModel = true;
+  bool showExplodedDimensions = false;
+  bool showExplodedCodes = true;
+  bool showExplodedLegend = true;
   double explosionAmount = 1;
   bool showHiddenOutlines = false;
   bool showHoleNumbers = true;

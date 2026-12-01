@@ -615,6 +615,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get explodedView => 'Exploded view';
 
   @override
+  String get printDrawing => 'Print';
+
+  @override
+  String get partCodes => 'Part labels';
+
+  @override
+  String get partLegend => 'Legend';
+
+  @override
+  String get drawingPrintError =>
+      'Couldn’t print the drawing. Please try again.';
+
+  @override
   String get explosionSpacing => 'Part spacing';
 
   @override

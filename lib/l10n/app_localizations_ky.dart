@@ -619,6 +619,19 @@ class AppLocalizationsKy extends AppLocalizations {
   String get explodedView => 'Тетиктердин ажыратылган көрүнүшү';
 
   @override
+  String get printDrawing => 'Басып чыгаруу';
+
+  @override
+  String get partCodes => 'Белгилер';
+
+  @override
+  String get partLegend => 'Белгилердин чечмелениши';
+
+  @override
+  String get drawingPrintError =>
+      'Схеманы басып чыгаруу мүмкүн болгон жок. Кайра аракет кылыңыз.';
+
+  @override
   String get explosionSpacing => 'Тетиктердин аралыгы';
 
   @override
