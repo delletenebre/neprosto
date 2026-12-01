@@ -210,7 +210,7 @@ class ProjectTabs extends ValueNotifier<ProjectTab?> {
     select(tab);
   }
 
-  void create({Project? template, LengthUnit? unit}) {
+  Project prepareNewProject({Project? template, LengthUnit? unit}) {
     final names = items.map((tab) => tab.committed.name).toSet();
     var name = template?.name ?? editorStrings.untitled;
     for (var n = 2; names.contains(name); n++) {
@@ -221,8 +221,13 @@ class ProjectTabs extends ValueNotifier<ProjectTab?> {
     final project =
         template?.copy(name: name) ??
         Project(name, [], const [], unit ?? editor.displayUnit);
-    open(project.withDefaultWorkspace(), dirty: template != null);
+    return project.withDefaultWorkspace();
   }
+
+  void create({Project? template, LengthUnit? unit}) => open(
+    prepareNewProject(template: template, unit: unit),
+    dirty: template != null,
+  );
 
   void close(ProjectTab tab) {
     final index = items.indexOf(tab);

@@ -3855,12 +3855,6 @@ abstract class AppLocalizations {
   /// **'Ступенчатый стеллаж-перегородка'**
   String get templateCubeShelf;
 
-  /// No description provided for @templateWallShelf.
-  ///
-  /// In ru, this message translates to:
-  /// **'Парящая полка со скрытым каркасом'**
-  String get templateWallShelf;
-
   /// No description provided for @templateStool.
   ///
   /// In ru, this message translates to:
@@ -4791,12 +4785,6 @@ abstract class AppLocalizations {
   /// **'Вешалка с полкой для сумок'**
   String get templateBagShelf;
 
-  /// No description provided for @templatePantryShelf.
-  ///
-  /// In ru, this message translates to:
-  /// **'Узкая полка за дверью'**
-  String get templatePantryShelf;
-
   /// No description provided for @templateConsoleTable.
   ///
   /// In ru, this message translates to:
@@ -4833,12 +4821,6 @@ abstract class AppLocalizations {
   /// **'Полка-подсвечник с треугольниками'**
   String get templateCandleShelf;
 
-  /// No description provided for @templateBlanketLadder.
-  ///
-  /// In ru, this message translates to:
-  /// **'Лестница для полотенец'**
-  String get templateBlanketLadder;
-
   /// No description provided for @templateHeadphoneStand.
   ///
   /// In ru, this message translates to:
@@ -4868,12 +4850,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Декоративный фонарь для террасы'**
   String get templateLantern;
-
-  /// No description provided for @templateMirrorFrame.
-  ///
-  /// In ru, this message translates to:
-  /// **'Напольная рама для зеркала'**
-  String get templateMirrorFrame;
 
   /// No description provided for @templateHexShelf.
   ///
@@ -5136,7 +5112,7 @@ abstract class AppLocalizations {
   /// No description provided for @assembleHoodCabinet.
   ///
   /// In ru, this message translates to:
-  /// **'Дно и крышку стяните с боковинами конфирматами. Полки закрепите между боковинами и щеками короба, лицевую стенку короба прикрутите съёмно. Труба проходит через два соосных отверстия. Положение и диаметр прохода, точки крепления снизу и высоту установки сверьте с монтажным шаблоном вашей вытяжки. Дверцы навесьте на чашечные петли, шкаф закрепите через монтажные планки.'**
+  /// **'Облицуйте открытые торцы корпуса и полок кромкой 1 мм, дверцы по периметру — кромкой 2 мм. Стяните корпус, щёки короба, полки и монтажные планки конфирматами 7 × 50 мм. Совместите передние кромки полок с передними торцами щёк. Прикрутите заднюю стенку и съёмную крышку короба по присадке. Навесьте дверцы на чашечные петли. Труба проходит через два соосных отверстия. Сверьте их диаметр и положение, точки крепления и высоту установки с шаблоном вытяжки. Закрепите шкаф через монтажные планки.'**
   String get assembleHoodCabinet;
 
   /// No description provided for @assembleSinkBase.
@@ -5144,12 +5120,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Дно и верхние стяжки соедините с боковинами конфирматами, цоколь прикрутите с внутренней стороны. Стяжки связывают открытый верх под столешницей. Задняя перемычка оставляет доступ к водопроводу и сливу.'**
   String get assembleSinkBase;
-
-  /// No description provided for @assemblePantryShelf.
-  ///
-  /// In ru, this message translates to:
-  /// **'Полки закрепите между боковинами винтами через боковые стенки. Передние ограничители прикрутите к торцам боковин. Высокий узкий стеллаж закрепите к стене.'**
-  String get assemblePantryShelf;
 
   /// No description provided for @assembleDiningTable.
   ///
@@ -5229,35 +5199,17 @@ abstract class AppLocalizations {
   /// **'Стяните боковины с верхней и нижней панелями. Полки соедините с перегородками шкантами при сборке каждой секции. Для узкой консоли предусмотрите крепление к стене.'**
   String get assembleConsoleTable;
 
-  /// No description provided for @assembleMirrorFrame.
-  ///
-  /// In ru, this message translates to:
-  /// **'Поперечины соедините со стойками на шкантах. Соберите проставки, запилите их задние торцы по модели и закрепите раму к стене. Зеркало установите на отдельные держатели для стекла.'**
-  String get assembleMirrorFrame;
-
   /// No description provided for @assembleBasinShelf.
   ///
   /// In ru, this message translates to:
   /// **'У каждой полки передняя часть и два крыла образуют открытый назад вырез под сифон. Соедините их на шкантах с влагостойким клеем, затем закрепите между боковинами. Монтажные планки за крыльями притяните к стене, торцы фанеры защитите от влаги.'**
   String get assembleBasinShelf;
 
-  /// No description provided for @assembleBlanketLadder.
-  ///
-  /// In ru, this message translates to:
-  /// **'Перекладины соедините со стойками на двух шкантах с каждой стороны, зафиксировав их от проворачивания. Верх закрепите к стене. Лестница предназначена для полотенец.'**
-  String get assembleBlanketLadder;
-
   /// No description provided for @assembleWritingDesk.
   ///
   /// In ru, this message translates to:
   /// **'Столешница опирается на боковину и тумбу с полками. Соедините панели конфирматами, затем закрепите задние перемычки между опорами. Перемычки удерживают стол от бокового раскачивания.'**
   String get assembleWritingDesk;
-
-  /// No description provided for @assembleWallShelf.
-  ///
-  /// In ru, this message translates to:
-  /// **'Прикрутите поперечные бруски к задней рейке. Закрепите рейку на несущем основании стены, наденьте фанерный кожух и прикрутите его к каркасу снизу.'**
-  String get assembleWallShelf;
 
   /// No description provided for @assembleFileTrays.
   ///

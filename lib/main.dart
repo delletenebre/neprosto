@@ -1142,7 +1142,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       switch (action) {
         case 'projectSettings':
           if (document != null) {
-            await showProjectSettings(context, document.editor, source: source);
+            final original = document.editor.project;
+            final result = await showProjectSettings(
+              context,
+              original,
+              source: source,
+            );
+            if (mounted &&
+                result != null &&
+                identical(document.editor.project, original)) {
+              document.editor.commit(result);
+            }
           }
           return;
         case 'save' || 'saveAs':
@@ -1232,14 +1242,28 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           } else {
             tabs.openDocument(entry.snapshot!, recentId: entry.id);
           }
-        case 'new':
-          final choice = await chooseProjectTemplate(
+        case 'new' || 'blank':
+          final choice = action == 'blank'
+              ? (template: null, unit: e.displayUnit)
+              : await chooseProjectTemplate(
+                  context,
+                  e.displayUnit,
+                  source: source,
+                );
+          if (!mounted || choice == null) return;
+          if (choice.template case final template?) {
+            tabs.create(template: template);
+            break;
+          }
+          final initial = tabs.prepareNewProject(unit: choice.unit);
+          final project = await showProjectSettings(
             context,
-            e.displayUnit,
+            initial,
+            creating: true,
             source: source,
           );
-          if (!mounted || choice == null) return;
-          tabs.create(template: choice.template, unit: choice.unit);
+          if (!mounted || project == null) return;
+          tabs.open(project, dirty: !identical(project, initial));
         default:
           return;
       }
@@ -1346,7 +1370,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   hasScrollBody: false,
                   child: Center(
                     child: Container(
-                      constraints: const BoxConstraints(maxWidth: 440),
+                      constraints: const BoxConstraints(maxWidth: 600),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 24,
@@ -1383,10 +1407,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                             runSpacing: 8,
                             children: [
                               DeskButton(
-                                key: newProjectButton,
                                 primary: true,
-                                onPressed: () => file('new'),
+                                onPressed: () => file('blank'),
                                 icon: const Icon(cu.CupertinoIcons.plus),
+                                label: Text(s.blankProject),
+                              ),
+                              DeskButton(
+                                key: newProjectButton,
+                                onPressed: () => file('new'),
+                                icon: const Icon(
+                                  PhosphorIconsRegular.squaresFour,
+                                ),
                                 label: Text(s.createProjectFromTemplate),
                               ),
                               DeskButton(

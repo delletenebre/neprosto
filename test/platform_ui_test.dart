@@ -674,6 +674,8 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Пустой проект'));
       await t.pumpAndSettle();
+      await t.tap(find.text('Создать проект'));
+      await t.pumpAndSettle();
       await newTab;
       expect(tabs.items, hasLength(2));
       await invoke('close');

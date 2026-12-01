@@ -7,13 +7,20 @@ extension _RoomFurniture on _Parts {
     final bodyDepth = d - frontY, insideHeight = h - 2 * t;
     final chaseWidth = measure(240, 9), chaseDepth = measure(210, 8.5);
     final left = (w - chaseWidth) / 2, right = w - left;
-    final rear = d - back, coverY = rear - chaseDepth - t;
+    final rear = d - back, cheekFront = rear - chaseDepth;
     final pipeY = rear - chaseDepth / 2, bore = measure(160, 6.25);
-    for (final x in [0.0, w - t]) {
-      side(s.sidePanel, x, frontY, 0, t, bodyDepth, h);
-    }
+    EdgeBanding tape(Set<PanelEdge> edges, {double thickness = 1}) =>
+        EdgeBanding(edges: edges, rgb: finish.rgb, thickness: thickness);
+    final nearEdge = tape({PanelEdge.near});
+    final sideEdges = tape({PanelEdge.start, PanelEdge.end, PanelEdge.near});
+    final sides = [
+      for (final x in [0.0, w - t])
+        side(s.sidePanel, x, frontY, 0, t, bodyDepth, h, banding: sideEdges),
+    ];
+    final panels = <int>[];
+    final endInset = measure(45, 1.75);
     for (final z in [0.0, h - t]) {
-      flat(
+      final panel = flat(
         z == 0 ? s.bottomPanel : s.topPanel,
         t,
         frontY,
@@ -21,22 +28,80 @@ extension _RoomFurniture on _Parts {
         w - 2 * t,
         bodyDepth,
         t,
+        banding: nearEdge,
       );
-      beams.last = beams.last.copy(
+      beams[panel] = beams[panel].copy(
         holes: [
           PanelHole(w / 2 - t, pipeY - frontY, bore, name: s.ductOpening),
         ],
       );
+      panels.add(panel);
+      for (final side in sides) {
+        _fastenPair(panel, side, endInset);
+      }
     }
-    front(s.backPanel, t, rear, t, w - 2 * t, back, insideHeight);
-    for (final x in [left, right - t]) {
-      side(s.chaseSide, x, coverY + t, t, t, chaseDepth, insideHeight);
-    }
-    front(s.chaseCover, left, coverY, t, chaseWidth, t, insideHeight);
+    final backPanel = front(
+      s.backPanel,
+      t,
+      rear,
+      t,
+      w - 2 * t,
+      back,
+      insideHeight,
+    );
+    final cover = front(
+      s.chaseCover,
+      left,
+      cheekFront - t,
+      t,
+      chaseWidth,
+      t,
+      insideHeight,
+      banding: tape({PanelEdge.near, PanelEdge.far}),
+    );
     final bay = left - t, railHeight = measure(80, 3);
-    for (final x in [t, right]) {
-      flat(s.shelfPart, x, frontY, h / 2, bay, rear - frontY, t);
-      front(s.hangingRail, x, rear - t, h - t - railHeight, bay, t, railHeight);
+    const coverScrew = ConnectionFitting.screw(4, 35, 3);
+    const backScrew = ConnectionFitting.screw(3.5, 20, 2.5);
+    for (final (i, x) in [t, right].indexed) {
+      final cheek = side(
+        s.chaseSide,
+        i == 0 ? left : right - t,
+        cheekFront,
+        t,
+        t,
+        chaseDepth,
+        insideHeight,
+      );
+      final shelf = flat(
+        s.shelfPart,
+        x,
+        cheekFront,
+        h / 2,
+        bay,
+        chaseDepth,
+        t,
+        banding: nearEdge,
+      );
+      final rail = front(
+        s.hangingRail,
+        x,
+        rear - t,
+        h - t - railHeight,
+        bay,
+        t,
+        railHeight,
+        banding: nearEdge,
+      );
+      for (final panel in panels) {
+        _fastenPair(cheek, panel, endInset);
+      }
+      for (final support in [sides[i], cheek]) {
+        _fastenPair(shelf, support, endInset);
+        _fastenPair(rail, support, measure(20, .75));
+      }
+      _fastenPair(cheek, cover, measure(65, 2.5), coverScrew);
+      _fastenPair(cheek, backPanel, measure(120, 4.75), backScrew);
+      _fastenPair(rail, backPanel, endInset, backScrew);
     }
 
     for (final (i, hinge) in [DoorHinge.left, DoorHinge.right].indexed) {
@@ -51,21 +116,47 @@ extension _RoomFurniture on _Parts {
         axis(2),
         axis(0),
         finish: finish,
+        banding: tape(PanelEdge.values.toSet(), thickness: 2),
         hinge: hinge,
         holes: [
-          for (final z in [measure(90, 3.5), height - measure(90, 3.5)])
+          for (final fromTop in [false, true])
             PanelHole(
-              z,
+              measure(90, 3.5),
               measure(22, .875),
               measure(35, 1.375),
               depth: measure(12, .5),
               back: true,
+              fromEnd: fromTop,
               fromFarEdge: i == 1,
+              boringEdge: i == 0 ? PanelEdge.near : PanelEdge.far,
               name: s.hingeCup,
             ),
         ],
       );
       beams.add(door);
+    }
+  }
+
+  // Drill through the second panel into the first, measuring from the two
+  // ends of their shared face. Use the same fitting geometry as the editor.
+  void _fastenPair(
+    int receiver,
+    int through,
+    double inset, [
+    ConnectionFitting fitting = ConnectionFitting.screw7x50,
+  ]) {
+    final contact = connectionContacts([beams[receiver], beams[through]])
+        .singleWhere((c) => c.part.id == beams[receiver].id);
+    final (start, end) = contact.limits(contact.center, contact.along)!;
+    for (final offset in [start + inset, end - inset]) {
+      final point = contact.center + contact.along * offset;
+      final drilling = contact.bore(fitting, point);
+      if (drilling.issue case final issue?) {
+        throw StateError('${contact.part.name} / ${contact.mate.name}: $issue');
+      }
+      for (final i in [receiver, through]) {
+        beams[i] = withDrillLayout(beams[i], drilling.layouts[beams[i].id]!);
+      }
     }
   }
 

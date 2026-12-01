@@ -2079,9 +2079,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get templateCubeShelf => 'Staircase room divider';
 
   @override
-  String get templateWallShelf => 'Floating box shelf';
-
-  @override
   String get templateStool => 'Guitarist’s stool and stand';
 
   @override
@@ -2583,9 +2580,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get templateBagShelf => 'Bag rack with shelf';
 
   @override
-  String get templatePantryShelf => 'Behind-door pantry rack';
-
-  @override
   String get templateConsoleTable => 'Three-bay sofa console';
 
   @override
@@ -2604,9 +2598,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get templateCandleShelf => 'Candle shelf with triangular trim';
 
   @override
-  String get templateBlanketLadder => 'Leaning towel ladder';
-
-  @override
   String get templateHeadphoneStand => 'Headphone stand';
 
   @override
@@ -2620,9 +2611,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get templateLantern => 'Terrace lantern';
-
-  @override
-  String get templateMirrorFrame => 'Floor mirror frame';
 
   @override
   String get templateHexShelf => 'Honeycomb shelf';
@@ -2761,15 +2749,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assembleHoodCabinet =>
-      'Use confirmat screws to join the top and bottom to the sides. Fix the shelves between the sides and the duct chase. Screw on its removable cover. The duct passes through two aligned holes. Check opening size, position, mounting points and installation height against your hood’s template. Fit cup hinges and secure the cabinet through its mounting rails.';
+      'Apply 1 mm banding to exposed cabinet and shelf edges and 2 mm banding around each door. Join the carcass, chase sides, shelves and mounting rails with 7 × 50 mm confirmat screws. Align the shelf fronts with the front edges of the chase sides. Screw on the back panel and removable chase cover using the marked holes. Hang the doors on cup hinges. The duct passes through two aligned openings. Check their size and position, the fixing points and the installation height against the hood template. Secure the cabinet through its mounting rails.';
 
   @override
   String get assembleSinkBase =>
       'Join the bottom and top rails to the sides with confirmats. Screw the recessed plinth from the inside. The rails tie the open top beneath the worktop. The rear brace leaves the water and drain connections accessible.';
-
-  @override
-  String get assemblePantryShelf =>
-      'Screw the shelves between the sides. Fasten the front retaining strips across the front edges of the sides. Anchor the tall, shallow unit to the wall.';
 
   @override
   String get assembleDiningTable =>
@@ -2824,24 +2808,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Connect the sides to the top and base. Dowel the shelves into the dividers as each bay goes together. Provide wall anchoring for the narrow console.';
 
   @override
-  String get assembleMirrorFrame =>
-      'Dowel the crossbars into the posts. Assemble the stand-offs, cut their wall ends to the modelled angle and anchor the frame. Fit the mirror with separate glass clips.';
-
-  @override
   String get assembleBasinShelf =>
       'Dowel and glue each front panel to its two wings with water-resistant glue, leaving the trap slot open at the back. Fix the shelves between the sides. Anchor the rails behind the wings to the wall and seal exposed plywood edges.';
 
   @override
-  String get assembleBlanketLadder =>
-      'Use two dowels at each end of every rung to prevent rotation. Secure the top to the wall. This ladder is a towel rack.';
-
-  @override
   String get assembleWritingDesk =>
       'The desktop bears on an end panel and a shelving pedestal. Join the panels with confirmats, then secure the rear braces between the supports to resist sideways racking.';
-
-  @override
-  String get assembleWallShelf =>
-      'Screw the projecting arms to the rear ledger. Anchor the ledger to a suitable wall structure, slide on the plywood shell and secure it to the frame from below.';
 
   @override
   String get assembleFileTrays =>

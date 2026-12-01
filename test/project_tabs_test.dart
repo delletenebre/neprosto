@@ -7,6 +7,7 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/widgets.dart' show Key, Locale, Localizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neprosto/editor/controller.dart';
+import 'package:neprosto/editor/desktop.dart';
 import 'package:neprosto/editor/settings.dart';
 import 'package:neprosto/editor/palette.dart';
 import 'package:neprosto/editor/parts_list.dart';
@@ -136,6 +137,85 @@ void main() {
     await tap(find.text(path));
     expect(tabs.items.single.committed.name, name);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets(
+    'The start page creates a blank project with its name and workspace size',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(320, 560));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final prefs = _Preferences();
+      final tabs = ProjectTabs.empty()
+        ..editor.displayUnit = LengthUnit.centimeter;
+      await t.pumpWidget(NeprostoApp.withTabs(tabs, preferences: prefs));
+      await t.pumpAndSettle();
+
+      final blank = find.text(editorStrings.blankProject).hitTestable();
+      await t.tap(blank);
+      await t.pumpAndSettle();
+      expect(tabs.items, isEmpty);
+      await t.tap(find.text(editorStrings.cancel));
+      await t.pumpAndSettle();
+      expect(tabs.items, isEmpty);
+      await t.tap(blank);
+      await t.pumpAndSettle();
+
+      final name = find.byKey(const Key('project-settings-name'));
+      Finder dimension(int i) => find.byKey(Key('workspace-$i'));
+      final create = find.text(editorStrings.createProject);
+      bool canCreate() =>
+          t
+              .widget<DeskButton>(
+                find.ancestor(of: create, matching: find.byType(DeskButton)),
+              )
+              .onPressed !=
+          null;
+      expect(find.text(editorStrings.untitled), findsOneWidget);
+      expect(
+        find.descendant(of: dimension(0), matching: find.text('300')),
+        findsOneWidget,
+      );
+      await t.enterText(name, '  ');
+      await t.pump();
+      expect(canCreate(), isFalse);
+      await t.enterText(name, ' Гардеробная ');
+      for (final size in ['', '0', '-1']) {
+        await t.enterText(dimension(0), size);
+        await t.pump();
+        expect(canCreate(), isFalse);
+      }
+      await t.enterText(dimension(0), '240');
+      await t.enterText(dimension(1), '180');
+      await t.enterText(dimension(2), '270');
+      await t.pumpAndSettle();
+      expect(canCreate(), isTrue);
+      // Open the editor at a desktop window size after checking the compact form.
+      await t.binding.setSurfaceSize(const Size(960, 700));
+      await t.pumpAndSettle();
+      await t.tap(create);
+      await t.pumpAndSettle();
+
+      final tab = tabs.items.single;
+      expect(tabs.value, same(tab));
+      expect(tab.committed.name, 'Гардеробная');
+      expect(tab.committed.beams, isEmpty);
+      expect(tab.committed.unit, LengthUnit.centimeter);
+      expect(tab.committed.workspaceSize, Vector3(2400, 1800, 2700));
+      expect(tab.dirty, isTrue);
+      expect(tab.editor.canUndo, isFalse);
+      final restored = ProjectTabs.decode(
+        prefs.values[ProjectTabs.storageKey] as String,
+      );
+      expect(restored.value!.committed.name, tab.committed.name);
+      expect(
+        restored.value!.committed.workspaceSize,
+        tab.committed.workspaceSize,
+      );
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+    }),
+  );
 
   testWidgets(
     'The start page opens the template picker without creating a default tab',
@@ -392,6 +472,8 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Пустой проект'));
       await t.pumpAndSettle();
+      await t.tap(find.text('Создать проект'));
+      await t.pumpAndSettle();
       expect(tabs.items.length, 2);
       expect(tabs.value!.editor.canUndo, false);
       expect(tabs.value!.editor.project.beams, isEmpty);
@@ -481,6 +563,8 @@ void main() {
       await t.tap(find.text('Создать проект'));
       await t.pumpAndSettle();
       await t.tap(find.text('Пустой проект'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Создать проект'));
       await t.pumpAndSettle();
       final draft = tabs.value!;
       draft.editor.commit(draft.committed.copy(name: 'Второй'));

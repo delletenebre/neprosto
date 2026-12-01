@@ -4,19 +4,18 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'assembly.dart';
-import 'controller.dart';
 import 'controls.dart';
 import 'desk_text_field.dart';
 import 'desktop.dart';
 import 'model.dart';
 import 'palette.dart';
 
-Future<void> showProjectSettings(
+Future<Project?> showProjectSettings(
   BuildContext context,
-  Editor editor, {
+  Project project, {
+  bool creating = false,
   DialogSource? source,
-}) async {
-  final project = editor.project;
+}) {
   final bounds = project.partBounds;
   final partSize = bounds == null ? null : bounds.high - bounds.low;
   final values = [for (var i = 0; i < 3; i++) project.workspaceSize?[i]];
@@ -24,7 +23,7 @@ Future<void> showProjectSettings(
   var name = project.name;
   var resizeProducts = false;
   String? resizeError;
-  final result = await showDeskDialog<Project>(
+  return showDeskDialog<Project>(
     source: source,
     context: context,
     builder: (ctx) => StatefulBuilder(
@@ -32,7 +31,8 @@ Future<void> showProjectSettings(
         bool canApply() =>
             name.isNotEmpty &&
             invalid.isEmpty &&
-            (!values.contains(null) || values.every((v) => v == null));
+            (!values.contains(null) ||
+                (!creating && values.every((v) => v == null)));
         void setDimension(int i, double? value) => update(() {
           values[i] = value;
           invalid.remove(i);
@@ -56,7 +56,13 @@ Future<void> showProjectSettings(
             for (var i = 0; i < 3; i++) {
               if (size[i] == originalSize[i]) continue;
               final target = partSize[i] * (size[i] / originalSize[i]);
-              final resized = resizeAssembly(next, ids, axis(i), target, displayUnit: editor.displayUnit);
+              final resized = resizeAssembly(
+                next,
+                ids,
+                axis(i),
+                target,
+                displayUnit: Units.of(ctx).unit,
+              );
               if (resized.error != null) {
                 update(() => resizeError = resized.error);
                 return;
@@ -77,7 +83,12 @@ Future<void> showProjectSettings(
           },
           child: DeskDialog(
             maxWidth: 360,
-            title: Text(context.strings.projectSettings),
+            requiresInput: creating,
+            title: Text(
+              creating
+                  ? context.strings.blankProject
+                  : context.strings.projectSettings,
+            ),
             content: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -86,6 +97,7 @@ Future<void> showProjectSettings(
                 DeskTextField(
                   key: const ValueKey('project-settings-name'),
                   initialValue: project.name,
+                  autofocus: creating,
                   placeholder: context.strings.projectName,
                   onChanged: (value) => update(() => name = value.trim()),
                   onSubmitted: (_) => apply(),
@@ -110,7 +122,7 @@ Future<void> showProjectSettings(
                             (v) => setDimension(i, v),
                             key: ValueKey('workspace-$i'),
                             live: true,
-                            autofocus: i == 0,
+                            autofocus: !creating && i == 0,
                             onCleared: () => setDimension(i, null),
                             onValidityChanged: (valid) {
                               if (!valid) update(() => invalid.add(i));
@@ -153,7 +165,7 @@ Future<void> showProjectSettings(
               ],
             ),
             actions: [
-              if (project.workspaceSize != null)
+              if (!creating && project.workspaceSize != null)
                 DeskButton(
                   plain: true,
                   onPressed: name.isEmpty
@@ -171,7 +183,11 @@ Future<void> showProjectSettings(
               DeskButton(
                 primary: true,
                 onPressed: canApply() ? apply : null,
-                child: Text(context.strings.apply),
+                child: Text(
+                  creating
+                      ? context.strings.createProject
+                      : context.strings.apply,
+                ),
               ),
             ],
           ),
@@ -179,7 +195,4 @@ Future<void> showProjectSettings(
       },
     ),
   );
-  if (result != null && context.mounted && identical(editor.project, project)) {
-    editor.commit(result);
-  }
 }

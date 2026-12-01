@@ -62,14 +62,6 @@ enum FurnitureTemplate {
     (32, 22, 32),
     PlanDifficulty.medium,
   ),
-  pantryShelf(
-    TemplateCategory.kitchen,
-    FinishPreset.wood,
-    (686, 102, 1778),
-    (27, 4, 70),
-    PlanDifficulty.easy,
-    'https://pochertezhu.ru/project/uzkaya-polka-za-dveryu/',
-  ),
   diningTable(
     TemplateCategory.kitchen,
     FinishPreset.wood,
@@ -167,14 +159,6 @@ enum FurnitureTemplate {
     PlanDifficulty.easy,
     'https://pochertezhu.ru/project/konsolnyy-stol-s-polkami-za-divan/',
   ),
-  mirrorFrame(
-    TemplateCategory.entryway,
-    FinishPreset.wood,
-    (486, 190, 1727),
-    (20, 8, 68),
-    PlanDifficulty.medium,
-    'https://pochertezhu.ru/project/napolnoe-zerkalo-v-derevyannoy-rame/',
-  ),
   basinShelf(
     TemplateCategory.bathroom,
     FinishPreset.plywood,
@@ -182,28 +166,12 @@ enum FurnitureTemplate {
     (28, 18, 13),
     PlanDifficulty.medium,
   ),
-  blanketLadder(
-    TemplateCategory.bathroom,
-    FinishPreset.wood,
-    (530, 40, 1980),
-    (20, 2, 74),
-    PlanDifficulty.easy,
-    'https://pochertezhu.ru/project/blanket-ladder/',
-  ),
   writingDesk(
     TemplateCategory.office,
     FinishPreset.oakBoard,
     (1200, 600, 740),
     (48, 24, 29),
     PlanDifficulty.medium,
-  ),
-  wallShelf(
-    TemplateCategory.office,
-    FinishPreset.plywood,
-    (1200, 300, 102),
-    (45, 12, 4),
-    PlanDifficulty.medium,
-    'https://pochertezhu.ru/project/polka-so-skrytym-karkasom/',
   ),
   fileTrays(
     TemplateCategory.office,
@@ -257,13 +225,6 @@ enum FurnitureTemplate {
     PlanDifficulty.medium,
     'https://pochertezhu.ru/project/detskiy-stol-dlya-piknika-so-skameykami/',
   ),
-  chaise(
-    TemplateCategory.garden,
-    FinishPreset.wood,
-    (640, 1840, 820),
-    (25, 72, 32),
-    PlanDifficulty.advanced,
-  ),
   pottingBench(
     TemplateCategory.garden,
     FinishPreset.wood,
@@ -284,14 +245,6 @@ enum FurnitureTemplate {
     (900, 60, 1300),
     (36, 2, 52),
     PlanDifficulty.medium,
-  ),
-  birdhouse(
-    TemplateCategory.garden,
-    FinishPreset.wood,
-    (240, 147, 290),
-    (9, 6, 11),
-    PlanDifficulty.medium,
-    'https://pochertezhu.ru/project/a-obraznyy-domik-dlya-ptits/',
   ),
   porch(
     TemplateCategory.garden,
@@ -318,7 +271,6 @@ enum FurnitureTemplate {
   String get title => switch (this) {
     hoodCabinet => editorStrings.templateHoodCabinet,
     sinkBase => editorStrings.templateSinkBase,
-    pantryShelf => editorStrings.templatePantryShelf,
     diningTable => editorStrings.templateDiningTable,
     signatureCabinet => editorStrings.templateSignatureCabinet,
     bookcase => editorStrings.templateBookcase,
@@ -332,11 +284,8 @@ enum FurnitureTemplate {
     stepStool => editorStrings.templateStepStool,
     shoeBench => editorStrings.templateShoeBench,
     consoleTable => editorStrings.templateConsoleTable,
-    mirrorFrame => editorStrings.templateMirrorFrame,
     basinShelf => editorStrings.templateBasinShelf,
-    blanketLadder => editorStrings.templateBlanketLadder,
     writingDesk => editorStrings.templateWritingDesk,
-    wallShelf => editorStrings.templateWallShelf,
     fileTrays => editorStrings.templateFileTrays,
     workbench => editorStrings.templateWorkbench,
     sawhorse => editorStrings.templateSawhorse,
@@ -344,18 +293,15 @@ enum FurnitureTemplate {
     raisedBed => editorStrings.templateRaisedBed,
     bench => editorStrings.bench,
     picnicTable => editorStrings.templatePicnicTable,
-    chaise => editorStrings.templateChaise,
     pottingBench => editorStrings.templatePottingBench,
     logStore => editorStrings.templateLogStore,
     gardenGate => editorStrings.templateGardenGate,
-    birdhouse => editorStrings.templateBirdhouse,
     porch => editorStrings.templatePorch,
   };
 
   String get assemblyNote => switch (this) {
     hoodCabinet => editorStrings.assembleHoodCabinet,
     sinkBase => editorStrings.assembleSinkBase,
-    pantryShelf => editorStrings.assemblePantryShelf,
     diningTable => editorStrings.assembleDiningTable,
     signatureCabinet => editorStrings.assembleSignatureCabinet,
     bookcase => editorStrings.assembleBookcase,
@@ -369,11 +315,8 @@ enum FurnitureTemplate {
     stepStool => editorStrings.assembleStepStool,
     shoeBench => editorStrings.assembleShoeBench,
     consoleTable => editorStrings.assembleConsoleTable,
-    mirrorFrame => editorStrings.assembleMirrorFrame,
     basinShelf => editorStrings.assembleBasinShelf,
-    blanketLadder => editorStrings.assembleBlanketLadder,
     writingDesk => editorStrings.assembleWritingDesk,
-    wallShelf => editorStrings.assembleWallShelf,
     fileTrays => editorStrings.assembleFileTrays,
     workbench => editorStrings.assembleWorkbench,
     sawhorse => editorStrings.assembleSawhorse,
@@ -381,11 +324,9 @@ enum FurnitureTemplate {
     raisedBed => editorStrings.assembleRaisedBed,
     bench => editorStrings.assembleBench,
     picnicTable => editorStrings.assemblePicnicTable,
-    chaise => editorStrings.assembleChaise,
     pottingBench => editorStrings.assemblePottingBench,
     logStore => editorStrings.assembleLogStore,
     gardenGate => editorStrings.assembleGardenGate,
-    birdhouse => editorStrings.assembleBirdhouse,
     porch => editorStrings.assemblePorch,
   };
 
@@ -398,20 +339,12 @@ enum FurnitureTemplate {
     switch (this) {
       case bench:
         return Project.bench(unit);
-      case pantryShelf:
-        parts.pantryShelfPlan();
       case consoleTable:
         parts.consoleTablePlan();
       case machineStand:
         parts.machineStandPlan();
-      case birdhouse:
-        parts.birdhousePlan();
-      case blanketLadder:
-        parts.blanketLadderPlan();
       case toyChest:
         return parts.toyChestPlan();
-      case mirrorFrame:
-        parts.mirrorFramePlan();
       case coffeeTable:
         parts.coffeeTablePlan();
       case shoeBench:
@@ -438,8 +371,6 @@ enum FurnitureTemplate {
             );
           }
         }
-      case wallShelf:
-        parts.wallShelfPlan();
       case stepStool:
         // Side supports are rectangular stock, including the upper riser.
         for (final x in [0.0, w - t]) {
@@ -535,8 +466,6 @@ enum FurnitureTemplate {
         parts.raisedBed();
       case porch:
         parts.porch();
-      case chaise:
-        parts.chaise();
       case pottingBench:
         parts.pottingBench();
       case logStore:
@@ -581,7 +510,8 @@ class _Parts {
   double measure(double metric, double inches) =>
       unit == LengthUnit.inch ? inches * unit.factor : metric;
 
-  void add(
+  // Return the index so a template can add drilling to the same panel later.
+  int add(
     String name,
     double x,
     double y,
@@ -590,8 +520,9 @@ class _Parts {
     double width,
     double thick,
     int lengthAxis,
-    int widthAxis,
-  ) {
+    int widthAxis, {
+    EdgeBanding? banding,
+  }) {
     final along = axis(lengthAxis), across = axis(widthAxis);
     final normal = along.cross(across);
     final origin = Vector3(x, y, z);
@@ -609,42 +540,46 @@ class _Parts {
         along,
         turnStock ? normal : across,
         finish: finish,
+        banding: banding,
       ),
     );
+    return beams.length - 1;
   }
 
-  void flat(
+  int flat(
     String name,
     double x,
     double y,
     double z,
     double width,
     double depth,
-    double thick,
-  ) => add(name, x, y, z, width, depth, thick, 0, 1);
-  void side(
+    double thick, {
+    EdgeBanding? banding,
+  }) => add(name, x, y, z, width, depth, thick, 0, 1, banding: banding);
+  int side(
     String name,
     double x,
     double y,
     double z,
     double thick,
     double depth,
-    double height,
-  ) => add(name, x, y, z, height, depth, thick, 2, 1);
-  void front(
+    double height, {
+    EdgeBanding? banding,
+  }) => add(name, x, y, z, height, depth, thick, 2, 1, banding: banding);
+  int front(
     String name,
     double x,
     double y,
     double z,
     double width,
     double thick,
-    double height,
-  ) {
+    double height, {
+    EdgeBanding? banding,
+  }) {
     if (height > width && finish.texture != PartTexture.wood) {
-      add(name, x, y, z, height, width, thick, 2, 0);
-    } else {
-      add(name, x, y, z, width, height, thick, 0, 2);
+      return add(name, x, y, z, height, width, thick, 2, 0, banding: banding);
     }
+    return add(name, x, y, z, width, height, thick, 0, 2, banding: banding);
   }
 
   void signatureCabinet() {

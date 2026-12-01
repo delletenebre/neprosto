@@ -184,7 +184,7 @@ void main() {
     );
   }
 
-  test('The four shelf decks pack on retail boards and floating shelf skins on plywood', () {
+  test('The four bookcase shelf decks pack on retail boards', () {
     final rack = FurnitureTemplate.bookcase.build(LengthUnit.millimeter);
     final planks = rack.beams.where((p) => p.name == editorStrings.shelfPart);
     final boards = templateStock(rack)
@@ -192,10 +192,6 @@ void main() {
     expect(planks, hasLength(16));
     expect(boards.expand((b) => b.cuts.keys), hasLength(16));
     expect(boards.any((b) => b.cuts.length > 1), isTrue);
-    final shelf = FurnitureTemplate.wallShelf.build(LengthUnit.millimeter);
-    final skins = templateStock(shelf).where((b) => b.thickness == 6);
-    expect(skins, hasLength(1));
-    expect(skins.single.cuts, hasLength(5));
   });
 
   test('The far picnic seat draws and picks in front of its support from either end', () async {
@@ -352,6 +348,8 @@ void main() {
       expect(tabs.items, hasLength(2));
       await chooseTemplate();
       await tap(find.text('Пустой проект'));
+      expect(tabs.value, same(created));
+      await tap(find.text('Создать проект'));
       expect(tabs.value!.committed.unit, LengthUnit.inch);
       expect(tabs.value!.committed.beams, isEmpty);
       expect(tabs.value!.committed.workspaceSize, Vector3(3000, 3000, 2500));

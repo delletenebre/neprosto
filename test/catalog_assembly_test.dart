@@ -46,8 +46,9 @@ void main() {
         (t) => t.category == category,
       );
       expect(templates.length, switch (category) {
-        TemplateCategory.garden => equals(9),
-        TemplateCategory.bathroom => equals(2),
+        TemplateCategory.garden => equals(7),
+        TemplateCategory.entryway || TemplateCategory.office => equals(2),
+        TemplateCategory.bathroom => equals(1),
         _ => inInclusiveRange(3, 4),
       });
       expect(
@@ -127,8 +128,10 @@ void main() {
           editorStrings.bottomPanel,
           editorStrings.topPanel,
         });
+        PanelHole duct(Beam b) =>
+            b.holes.singleWhere((h) => h.name == editorStrings.ductOpening);
         Vector3 center(Beam b) {
-          final hole = b.holes.single;
+          final hole = duct(b);
           expect(hole.fits(b.size), isTrue);
           expect(hole.depth, isNull);
           return b.origin +
@@ -141,7 +144,7 @@ void main() {
         expect(upper.y, closeTo(lower.y, 1e-6));
         final diameter = unit == LengthUnit.inch ? 6.25 * 25.4 : 160;
         for (final b in ports) {
-          expect(b.holes.single.diameter, closeTo(diameter, 1e-6));
+          expect(duct(b).diameter, closeTo(diameter, 1e-6));
         }
         for (final b in p.beams.where((b) => !ports.contains(b))) {
           final bounds = Bounds3.points(b.corners);
@@ -177,6 +180,96 @@ void main() {
               (hole) => hole.back && hole.depth != null && hole.fits(door.size),
             ),
             isTrue,
+          );
+        }
+      },
+    );
+
+    test(
+      'Hood cabinet shelf setbacks, edging and fittings in ${unit.name}',
+      () {
+        final p = FurnitureTemplate.hoodCabinet.build(unit);
+        final s = editorStrings;
+        List<Beam> named(String name) =>
+            p.beams.where((b) => b.name == name).toList();
+        final sides = named(s.sidePanel), cheeks = named(s.chaseSide);
+        final shelves = named(s.shelfPart), rails = named(s.hangingRail);
+        final cover = named(s.chaseCover).single,
+            back = named(s.backPanel).single;
+        final ends = [...named(s.topPanel), ...named(s.bottomPanel)];
+        final coverBox = Bounds3.points(cover.corners);
+        final backBox = Bounds3.points(back.corners);
+        final fittings = p.installedConnections;
+        expect(fittings.every((f) => f.refs.length == 2), isTrue);
+        void expectPair(Beam a, Beam b, EdgeHoleKind kind) {
+          expect(
+            fittings.where(
+              (f) =>
+                  f.kind == kind &&
+                  f.refs.containsKey(a.id) &&
+                  f.refs.containsKey(b.id),
+            ),
+            hasLength(2),
+            reason: '${a.name} / ${b.name}',
+          );
+        }
+
+        for (final (i, shelf) in shelves.indexed) {
+          final box = Bounds3.points(shelf.corners);
+          expect(box.low.y, closeTo(coverBox.high.y, 1e-6));
+          expect(box.high.y, closeTo(backBox.low.y, 1e-6));
+          for (final support in [sides[i], cheeks[i]]) {
+            expectPair(shelf, support, EdgeHoleKind.confirmat);
+            expectPair(rails[i], support, EdgeHoleKind.confirmat);
+            for (final end in ends) {
+              expectPair(end, support, EdgeHoleKind.confirmat);
+            }
+          }
+          expectPair(cheeks[i], cover, EdgeHoleKind.woodScrew);
+          expectPair(cheeks[i], back, EdgeHoleKind.woodScrew);
+          expectPair(rails[i], back, EdgeHoleKind.woodScrew);
+        }
+
+        void expectTape(
+          Iterable<Beam> parts,
+          Set<Vector3> normals,
+          double thickness,
+        ) {
+          for (final part in parts) {
+            expect(
+              {
+                for (final e in part.banding.edges)
+                  part.faceNormal(e.faceIndex),
+              },
+              normals,
+              reason: part.name,
+            );
+            expect(part.banding.rgb, part.finish.rgb);
+            expect(part.banding.thickness, thickness);
+          }
+        }
+
+        expectTape(sides, {-axis(1), axis(2), -axis(2)}, 1);
+        expectTape([...ends, ...shelves], {-axis(1)}, 1);
+        expectTape(rails, {-axis(2)}, 1);
+        expectTape([cover], {axis(0), -axis(0)}, 1);
+        expectTape(p.beams.where((b) => b.hinge != null), {
+          axis(0),
+          -axis(0),
+          axis(2),
+          -axis(2),
+        }, 2);
+        for (final part in [back, ...cheeks]) {
+          expect(part.banding.edges, isEmpty, reason: part.name);
+        }
+        for (final part in p.beams) {
+          expect(
+            layoutIssue(part.copy(holes: [], edgeHoles: []), (
+              faces: part.holes,
+              edges: part.edgeHoles,
+            )),
+            isNull,
+            reason: part.name,
           );
         }
       },
@@ -226,24 +319,14 @@ void main() {
   // and dimension/axis swaps that an overall bounding box cannot catch.
   test('Each adapted plan retains its characteristic cuts', () {
     const checks = <FurnitureTemplate, (int, double, double, double)>{
-      FurnitureTemplate.pantryShelf: (8, 686, 25, 13),
       FurnitureTemplate.diningTable: (5, 1800, 140, 40),
       FurnitureTemplate.consoleTable: (2, 1614, 300, 18),
       FurnitureTemplate.machineStand: (4, 882, 90, 40),
-      FurnitureTemplate.birdhouse: (
-        2,
-        147,
-        147,
-        20,
-      ), // Trapezoidal gable panels.
-      FurnitureTemplate.blanketLadder: (5, 450, 40, 40),
       FurnitureTemplate.picnicTable: (9, 800, 90, 40),
       FurnitureTemplate.toyChest: (6, 840, 90, 20),
       FurnitureTemplate.workbench: (12, 1500, 100, 38),
-      FurnitureTemplate.mirrorFrame: (4, 410, 38, 19),
       FurnitureTemplate.bookcase: (16, 900, 90, 20),
       FurnitureTemplate.coffeeTable: (4, 382, 40, 40),
-      FurnitureTemplate.wallShelf: (5, 254, 90, 40),
       FurnitureTemplate.shoeBench: (1, 1000, 312, 18),
     };
     expect(
@@ -255,13 +338,6 @@ void main() {
       final (count, length, width, thickness) = entry.value;
       bool near(double a, double b) => (a - b).abs() < 1e-6;
       final matches = p.beams.where((b) {
-        if (t == FurnitureTemplate.birdhouse) {
-          return b.name == editorStrings.sidePanel &&
-              b.bevelled &&
-              near(Bounds3.points(b.corners).high.z, length) &&
-              near(b.size.y, width) &&
-              near(b.size.z, thickness);
-        }
         return near(b.size.x, length) &&
             near(b.size.y, width) &&
             near(b.size.z, thickness);

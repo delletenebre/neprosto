@@ -60,12 +60,14 @@ extension _Timber on _Parts {
   }
 
   void sawhorse() {
-    final s = editorStrings, inset = board, headZ = h - skin;
-    flat(s.topPanel, 0, (d - plank) / 2, headZ, w, plank, skin);
+    final s = editorStrings;
+    final inset = measure(100, 4), topWidth = measure(190, 7.25);
+    final topThickness = measure(30, 1.125), headZ = h - topThickness;
+    flat(s.topPanel, 0, (d - topWidth) / 2, headZ, w, topWidth, topThickness);
 
     // The outside face of each leg runs from the footprint to the cap.
     // Leave room under the cap for the two aprons on those same faces.
-    final nearHead = (d - plank) / 2 + skin + measure(4, .125);
+    final nearHead = (d - topWidth) / 2 + skin + measure(25, 1);
     final slope = nearHead / headZ, gain = math.sqrt(1 + slope * slope);
     final halfFoot = stud * gain / 2;
     for (final (i, sign) in [-1.0, 1.0].indexed) {
@@ -86,36 +88,39 @@ extension _Timber on _Parts {
           endPlane: axis(2),
         );
       }
-      // The inner face of the apron bears against both legs; its highest
-      // edge sits below the cap. All three pieces use the same plank stock.
+      // Seat each apron on the leg faces just below the top.
       final topEdge = Vector3(
         inset,
         outsideFoot - sign * (nearHead - skin * gain),
         headZ,
       );
-      final centre = topEdge - outward * (skin / 2) - uphill * (plank / 2);
+      final centre = topEdge - outward * (skin / 2) - uphill * (board / 2);
       member(
         s.sideRail(i + 1),
         centre,
         centre + axis(0) * (w - 2 * inset),
         outward,
-        plank,
+        board,
         skin,
       );
     }
-    final tieZ = h / 3, nearTie = slope * tieZ;
-    for (final (i, x) in [inset - stud / 2, w - inset + stud / 2].indexed) {
+    final shelfEnd = inset + board, shelfBase = measure(245, 9.5);
+    final tieHeight = measure(70, 2.75), tieZ = shelfBase - tieHeight / 2;
+    final nearTie = slope * tieZ, tieX = shelfEnd + skin / 2;
+    for (final (i, x) in [tieX, w - tieX].indexed) {
       member(
         s.crossRail(i + 1),
         Vector3(x, nearTie, tieZ),
         Vector3(x, d - nearTie, tieZ),
         axis(0),
-        board,
-        stud,
+        tieHeight,
+        skin,
         startPlane: Vector3(0, 1, -slope),
         endPlane: Vector3(0, 1, slope),
       );
     }
+    flat(s.shelfPart, shelfEnd, (d - topWidth) / 2, shelfBase,
+        w - 2 * shelfEnd, topWidth, skin);
   }
 
   // The two adjacent inside wall faces meet the two outside post faces.
@@ -294,97 +299,6 @@ extension _Timber on _Parts {
 }
 
 extension _GardenFurniture on _Parts {
-  void chaise() {
-    final s = editorStrings,
-        seat = measure(320, 12.5),
-        bend = measure(1100, 43);
-    final gap = measure(8, .3125), inset = measure(55, 2.25);
-    // The seat finishes before the inclined back so both surfaces meet at the hip.
-    for (var i = 0; i < 11; i++) {
-      flat(
-        s.seatSlat(i + 1),
-        0,
-        i * (bend - board) / 10,
-        seat - skin,
-        w,
-        board,
-        skin,
-      );
-    }
-    final run = d - bend - gap - skin;
-    final slope = (h - seat) / run, gain = math.sqrt(1 + slope * slope);
-    final start = d - skin * slope / gain - run;
-    final tangent = Vector3(0, 1 / gain, slope / gain);
-    final normal = axis(0).cross(tangent);
-    final topStart = Vector3(0, start, seat);
-    final backLength = run * gain;
-    for (var i = 0; i < 9; i++) {
-      final top = topStart + tangent * (i * (backLength - board) / 8);
-      // Upright view: each slat spans the chair, the grain follows its length.
-      beams.add(
-        Beam(
-          beams.length + 1,
-          s.benchBack,
-          top - normal * skin,
-          Vector3(w, board, skin),
-          axis(0),
-          tangent,
-        ),
-      );
-    }
-    for (final x in [inset, w - inset - stud]) {
-      cross(s.frameRail, x, 0, seat - skin - board, bend, board, stud);
-      final cx = x + stud / 2, offset = (skin + board / 2) * gain;
-      member(
-        s.frameRail,
-        Vector3(cx, start, seat - offset),
-        Vector3(cx, d, seat + slope * (d - start) - offset),
-        axis(0),
-        board,
-        stud,
-        startPlane: axis(1),
-        endPlane: axis(1),
-      );
-      for (final y in [inset, bend - stud]) {
-        post(x, y, 0, seat - skin - board, stud);
-      }
-      final supportY = d - measure(140, 5.5);
-      // Cut the top of the rear post to bear flush against the back rail.
-      final underside =
-          seat + slope * (supportY - start) - (skin + board) * gain;
-      member(
-        s.uprightPost,
-        Vector3(cx, supportY, 0),
-        Vector3(cx, supportY, underside),
-        axis(0),
-        stud,
-        stud,
-        startPlane: axis(2),
-        endPlane: normal,
-      );
-      cross(
-        s.frameRail,
-        x + (x == inset ? stud : -stud),
-        bend - stud,
-        measure(110, 4.25),
-        supportY + stud / 2 - bend + stud,
-        board,
-        stud,
-      );
-    }
-    for (final y in [inset, bend - stud]) {
-      front(
-        s.frameRail,
-        inset + stud,
-        y,
-        seat - skin - board,
-        w - 2 * (inset + stud),
-        stud,
-        board,
-      );
-    }
-  }
-
   void pottingBench() {
     final s = editorStrings, top = measure(860, 34), shelf = measure(200, 8);
     final inner = d - 2 * stud;
