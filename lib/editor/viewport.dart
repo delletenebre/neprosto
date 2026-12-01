@@ -47,6 +47,29 @@ class DrawingViewportState extends State<DrawingViewport> {
   Editor get e => widget.editor;
   final inspectionKey = GlobalKey<ConnectionInspectionState>();
   InstalledConnection? pressedFitting;
+  Project? fittingDragDocument;
+  Offset grabOffset = Offset.zero;
+
+  _ConnectionPlacement? _fittingDragAt(Offset? at) {
+    final joint = e.selectedContact, fit = pressedFitting;
+    if (!dragged ||
+        fit == null ||
+        e.selectedFitting != fit ||
+        joint == null ||
+        !e.placingConnections ||
+        !identical(e.project, fittingDragDocument)) {
+      return null;
+    }
+    return _ConnectionPlacement(
+      scene,
+      joint,
+      e,
+      at == null ? null : at + grabOffset,
+      inspected: fit,
+      moving: true,
+    );
+  }
+
   Scene? cached;
   Object? signature;
   Scene get scene => cached!;
@@ -197,8 +220,16 @@ class DrawingViewportState extends State<DrawingViewport> {
       edge: null,
       cursor: SystemMouseCursors.basic,
     );
+    if (pressedFitting != null && dragged && down != null) {
+      return (
+        move: const {},
+        resize: null,
+        edge: null,
+        cursor: SystemMouseCursors.grabbing,
+      );
+    }
     if (down == null &&
-        !_freeConnection &&
+        !_precisionConnection &&
         hoverPosition != null &&
         (e.tool == Tool.connection ||
             e.tool == Tool.select && HardwareKeyboard.instance.isAltPressed) &&
@@ -207,7 +238,9 @@ class DrawingViewportState extends State<DrawingViewport> {
         move: const {},
         resize: null,
         edge: null,
-        cursor: SystemMouseCursors.click,
+        cursor: e.placingConnections
+            ? SystemMouseCursors.grab
+            : SystemMouseCursors.click,
       );
     }
     if (e.tool != Tool.select) {
@@ -879,14 +912,20 @@ class DrawingViewportState extends State<DrawingViewport> {
     moveGuides = [];
     modifierClick = null;
     pressedFitting = null;
+    fittingDragDocument = null;
     if (buttons == kPrimaryMouseButton &&
         !HardwareKeyboard.instance.isSpacePressed &&
-        !_freeConnection &&
         (e.tool == Tool.connection ||
             (e.tool == Tool.select &&
                 HardwareKeyboard.instance.isAltPressed))) {
-      pressedFitting = inspectionKey.currentState?.pick(ev.localPosition);
-      if (pressedFitting != null) return;
+      final hit = inspectionKey.currentState?.pick(ev.localPosition);
+      if (hit != null && (!_precisionConnection || hit == e.selectedFitting)) {
+        pressedFitting = hit;
+        fittingDragDocument = e.project;
+        grabOffset =
+            scene.camera.project(hit.position, size) - ev.localPosition;
+        return;
+      }
     }
     if (buttons != kPrimaryMouseButton || e.tool != Tool.select) return;
     selectionAtPress = e.selection;
@@ -1039,7 +1078,20 @@ class DrawingViewportState extends State<DrawingViewport> {
         (pos - down!).distance < (buttons == kSecondaryMouseButton ? 5 : 3)) {
       return;
     }
+    final starting = !dragged;
     dragged = true;
+    if (pressedFitting case final fitting?) {
+      if (starting &&
+          identical(fittingDragDocument, e.project) &&
+          e.selectedFitting != fitting) {
+        final previous = e.camera.copy();
+        e.inspectConnection(fitting);
+        e.camera = previous;
+        e.fitRequested = false;
+      }
+      e.refresh();
+      return;
+    }
     if (buttons == kSecondaryMouseButton) {
       orbitPivot ??= pivotAt(down!);
       e.orbit(delta, orbitPivot!);
@@ -1077,15 +1129,23 @@ class DrawingViewportState extends State<DrawingViewport> {
 
   void finish(PointerUpEvent ev) {
     if (pressedFitting case final fitting?) {
+      final move = _fittingDragAt(
+        (Offset.zero & size).contains(ev.localPosition)
+            ? ev.localPosition
+            : null,
+      )?.move;
       pressedFitting = null;
+      fittingDragDocument = null;
       if (!dragged && down != null) e.inspectConnection(fitting);
+      if (move != null) e.applyFittingMove(move);
       down = null;
+      e.refresh();
       return;
     }
     if (down != null && !dragged && buttons == kSecondaryMouseButton) {
       final at = ev.localPosition;
       if (e.placingConnections) {
-        if (_freeConnection) {
+        if (_precisionConnection) {
           final view = _ConnectionPlacement(scene, e.selectedContact!, e, at);
           final point = view.pick(at, choosingDatum: true);
           if (point != null) e.connectionDatum = point;
@@ -1253,18 +1313,22 @@ class DrawingViewportState extends State<DrawingViewport> {
             ? pick(hoverPosition!)
             : null;
         final feedback = selectionFeedback();
-        final connection = contact != null
-            ? _ConnectionPlacement(
-                scene,
-                contact,
-                e,
-                dragged && down != null ||
-                        feedback.cursor == SystemMouseCursors.click
-                    ? null
-                    : hoverPosition,
-                inspected: e.selectedFitting,
-              )
-            : null;
+        final drag = _fittingDragAt(hoverPosition);
+        final connection =
+            drag ??
+            (contact != null
+                ? _ConnectionPlacement(
+                    scene,
+                    contact,
+                    e,
+                    dragged && down != null ||
+                            feedback.cursor == SystemMouseCursors.click ||
+                            feedback.cursor == SystemMouseCursors.grab
+                        ? null
+                        : hoverPosition,
+                    inspected: e.selectedFitting,
+                  )
+                : null);
         final drawing = MouseRegion(
           cursor: feedback.cursor,
           onEnter: (ev) {
@@ -1295,6 +1359,7 @@ class DrawingViewportState extends State<DrawingViewport> {
               moveGuides = [];
               modifierClick = null;
               pressedFitting = null;
+              fittingDragDocument = null;
               e.hover = null;
               e.message = '';
               if (before != null) {
@@ -1451,11 +1516,35 @@ class DrawingViewportState extends State<DrawingViewport> {
             ConnectionInspection(
               key: inspectionKey,
               selected: e.selectedFitting,
+              translation: drag?.move?.delta,
+              invalid: drag?.issue != null,
               scene: scene,
               showAll: e.connectionsHighlighted,
               project: e.project,
               child: drawing,
             ),
+            if (connection != null)
+              Builder(
+                builder: (_) {
+                  final conflicts = drag != null || e.selectedFitting == null
+                      ? connection.conflicts
+                      : e.blockedFittingMove?.collisions;
+                  if (conflicts == null ||
+                      !conflicts.values.any((v) => v.isNotEmpty)) {
+                    return const SizedBox.shrink();
+                  }
+                  return IgnorePointer(
+                    child: CustomPaint(
+                      key: const ValueKey('connection-collisions'),
+                      painter: _ConnectionCollisionPainter(
+                        scene,
+                        conflicts,
+                        context.colors.danger,
+                      ),
+                    ),
+                  );
+                },
+              ),
             if (connection != null)
               IgnorePointer(
                 child: CustomPaint(
@@ -1463,6 +1552,7 @@ class DrawingViewportState extends State<DrawingViewport> {
                     connection,
                     context.colors,
                     DefaultTextStyle.of(context).style,
+                    () => inspectionKey.currentState?.labelBounds,
                   ),
                 ),
               ),
@@ -1477,6 +1567,7 @@ class DrawingViewportState extends State<DrawingViewport> {
                   child: _ConnectionModeBar(
                     e,
                     widget.connectionInspectorVisible,
+                    moving: drag != null,
                   ),
                 ),
               ),
@@ -1491,7 +1582,9 @@ class DrawingViewportState extends State<DrawingViewport> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   IgnorePointer(child: widget.axes),
-                  if (e.selectedFitting case final fitting?) ...[
+                  if (drag != null)
+                    IgnorePointer(child: _ConnectionReadout(drag))
+                  else if (e.selectedFitting case final fitting?) ...[
                     if (!widget.connectionInspectorVisible)
                       _SelectedConnectionActions(e, fitting, connection),
                   ] else if (connection != null)

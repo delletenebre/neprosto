@@ -119,6 +119,24 @@ class PanelHole {
   final double? depth;
   final PanelEdge? boringEdge;
   final BoltBore? boltBore;
+  PanelHole translate(double dx, double dy) => PanelHole(
+    x + (fromEnd ? -dx : dx),
+    y + (fromFarEdge ? -dy : dy),
+    diameter,
+    name: name,
+    savedFitting: savedFitting,
+    connection: connection,
+    datum: savedFitting && datum != null
+        ? (u: datum!.u + dx, v: datum!.v + dy)
+        : datum,
+    anchorFace: anchorFace,
+    fromEnd: fromEnd,
+    fromFarEdge: fromFarEdge,
+    depth: depth,
+    back: back,
+    boringEdge: boringEdge,
+    boltBore: boltBore,
+  );
   PanelHole reanchor(int? index) => PanelHole(
     x,
     y,
@@ -346,6 +364,20 @@ const double pocketAngle = math.pi / 12;
 const double pocketPilotDiameter = 3.175;
 
 extension EdgeHoleGeometry on EdgeHole {
+  EdgeHole translate(double along, double z) => (
+    edge: edge,
+    kind: kind,
+    name: name,
+    datum: kind == EdgeHoleKind.savedFitting && datum != null
+        ? (u: datum!.u + along, v: datum!.v + z)
+        : datum,
+    fromEnd: fromEnd,
+    back: back,
+    offset: offset + (fromEnd ? -along : along),
+    height: height + z,
+    diameter: diameter,
+    depth: depth,
+  );
   double position(Vector3 size) =>
       fromEnd ? edge.length(size) - offset : offset;
   PanelDrill drill(Vector3 size) {

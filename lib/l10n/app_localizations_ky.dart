@@ -267,8 +267,25 @@ class AppLocalizationsKy extends AppLocalizations {
   String get connectionNearest => 'Жакынкы бирикмеге чейин';
 
   @override
-  String connectionPlacementHint(String modifier) {
-    return 'Бирикмени чыкылдатып бекиткич коюңуз · $modifier — кадамсыз · $modifier + оң баскыч — база · Esc — чыгуу';
+  String get fittingOverlap => 'Тешиктер кесилишет';
+
+  @override
+  String get movingFitting => 'Бекиткичти жылдыруу';
+
+  @override
+  String get fittingType => 'Бекиткичтин түрү';
+
+  @override
+  String get fittingSize => 'Өлчөм';
+
+  @override
+  String fittingMoveHint(String step, String modifier) {
+    return 'Бекиткичти сүйрөңүз же $modifier+жебелер менен $step кадамга жылдырыңыз.';
+  }
+
+  @override
+  String connectionPlacementHint(String modifier, String step) {
+    return 'Чыкылдатуу — коюу · $modifier — $step кадам · $modifier+Shift — 45° боюнча · $modifier+оң баскыч — база · Esc — чыгуу';
   }
 
   @override

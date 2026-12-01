@@ -12,6 +12,26 @@ class InstalledConnection {
 
   bool get isCam => camPart != null;
 
+  PartContact? contactIn(List<PartContact> contacts) {
+    final through = drills.entries
+        .where((e) => e.value.any((d) => d.through))
+        .firstOrNull;
+    final joint = contacts.where(
+      (c) =>
+          (position - c.center).dot(c.normal).abs() < _contactTolerance &&
+          c.contains(position),
+    );
+    if (isCam) return joint.where((c) => c.part.id == camPart).firstOrNull;
+    if (kind == EdgeHoleKind.pocket) {
+      return joint.where((c) => c.part.id == refs.keys.first).firstOrNull;
+    }
+    if (through != null &&
+        (kind == EdgeHoleKind.woodScrew || kind == EdgeHoleKind.confirmat)) {
+      return joint.where((c) => c.mate.id == through.key).firstOrNull;
+    }
+    return joint.where((c) => c.face < 4).firstOrNull ?? joint.firstOrNull;
+  }
+
   FittingChoice? choice(Project project, FittingLibrary library) {
     final bores = drills.values.expand((v) => v).toList();
     final total = bores.fold(0.0, (sum, b) => sum + b.depth);
@@ -91,6 +111,64 @@ class InstalledConnection {
       return title;
     }
     return '$title · Ø${d(first.diameter)} ${editorStrings.mm}';
+  }
+}
+
+/// A translation keeps the original drilling references and group membership.
+class FittingMove {
+  FittingMove(this.document, this.fitting, this.joint, this.point) {
+    result = _evaluate();
+  }
+  final Project document;
+  final InstalledConnection fitting;
+  final PartContact joint;
+  final Vector3 point;
+  late final delta = point - fitting.position;
+  final collisions = <int, List<PanelDrill>>{};
+  String? issue;
+  late final Project? result;
+
+  Project? _evaluate() {
+    if (!joint.contains(point) ||
+        (point - joint.center).dot(joint.normal).abs() > _contactTolerance) {
+      issue = editorStrings.connectionDoesNotFit;
+      return null;
+    }
+    final next = document.edit(fitting.refs.keys.toSet(), (part) {
+      final refs = fitting.refs[part.id]!.toSet();
+      final dx = delta.dot(part.along),
+          dy = delta.dot(part.across),
+          dz = delta.dot(part.up);
+      final moved = (faces: <PanelHole>[], edges: <EdgeHole>[]);
+      final faces = [...part.holes], edges = [...part.edgeHoles];
+      for (final (kind, i) in refs) {
+        if (kind == HoleKind.edge) {
+          final h = edges[i];
+          moved.edges.add(
+            edges[i] = h.translate(h.edge.alongWidth ? dy : dx, dz),
+          );
+        } else {
+          moved.faces.add(faces[i] = faces[i].translate(dx, dy));
+        }
+      }
+      final other = part.copy(
+        holes: [
+          for (final (i, h) in part.holes.indexed)
+            if (!refs.contains((HoleKind.face, i))) h,
+        ],
+        edgeHoles: [
+          for (final (i, h) in part.edgeHoles.indexed)
+            if (!refs.contains((HoleKind.edge, i))) h,
+        ],
+      );
+      final problem = connectionLayoutIssue(other, moved);
+      if (problem != null) {
+        issue ??= problem;
+        collisions[part.id] = collidingDrills(other, moved).toList();
+      }
+      return part.copy(holes: faces, edgeHoles: edges);
+    });
+    return issue == null ? next : null;
   }
 }
 

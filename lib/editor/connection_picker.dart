@@ -10,6 +10,7 @@ import 'desktop.dart';
 import 'model.dart';
 import 'hole_dialog.dart';
 import 'palette.dart';
+import 'platform_ui.dart';
 
 part 'connection_inspector.dart';
 
@@ -131,6 +132,7 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
     ...widget.editor.fittingLibrary.templates,
   ].where(widget.contact.supports).toList();
   Set<ConnectionKind> get kinds => {
+    if (widget.originalChoice case final original?) original.kind,
     ...available.map((f) => f.kind),
     ...ConnectionKind.values.where(widget.contact.allowsCustomSize),
   };
@@ -138,9 +140,8 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
     for (final click in ConnectionClick.values) click: initial(click),
   };
   FittingChoice initial(ConnectionClick click) {
-    final previous =
-        widget.originalChoice ??
-        widget.editor.preferredFitting(click, widget.contact);
+    if (widget.originalChoice case final installed?) return installed;
+    final previous = widget.editor.preferredFitting(click, widget.contact);
     if (previous is ConnectionFitting && widget.contact.supports(previous)) {
       return previous;
     }
@@ -300,6 +301,7 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
     final s = context.strings;
     final fitting = choices[click]!;
     final sizes = available.where((f) => f.kind == fitting.kind).toList();
+    if (!sizes.contains(fitting)) sizes.insert(0, fitting);
     final rowLabel = widget.editing == null ? click.label : s.savedFitting;
     final gesture = Text(
       rowLabel,
@@ -355,8 +357,18 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 6,
         children: [
+          Text(
+            s.fittingType,
+            style: TextStyle(fontSize: 12, color: context.colors.muted),
+          ),
           kindMenu,
-          ?size,
+          if (size != null) ...[
+            Text(
+              s.fittingSize,
+              style: TextStyle(fontSize: 12, color: context.colors.muted),
+            ),
+            size,
+          ],
           if (canCustomize)
             DeskButton(
               plain: true,

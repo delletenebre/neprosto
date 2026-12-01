@@ -91,10 +91,19 @@
   "connectionShiftClick": "Shift-click",
   "connectionEdges": "From joint edges",
   "connectionNearest": "To nearest connection",
-  "connectionPlacementHint": "Click joint to place · {modifier} for free placement · {modifier} + right-click for datum · Esc to finish",
+  "fittingOverlap": "Holes overlap",
+  "movingFitting": "Moving fastener",
+  "fittingType": "Fastener type",
+  "fittingSize": "Size",
+  "fittingMoveHint": "Drag the fastener or use {modifier}+arrow keys to move it by {step}.",
+  "@fittingMoveHint": {"placeholders": {"step": {"type": "String"}, "modifier": {"type": "String"}}},
+  "connectionPlacementHint": "Click to place · {modifier} for {step} increments · {modifier}+Shift for 45° directions · {modifier}+right-click for datum · Esc to finish",
   "@connectionPlacementHint": {
     "placeholders": {
       "modifier": {
+        "type": "String"
+      },
+      "step": {
         "type": "String"
       }
     }

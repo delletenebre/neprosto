@@ -50,6 +50,11 @@ class ConnectionInspector extends StatelessWidget {
           else
             Text(s.connectionSelectToEdit),
           if (selected != null) ...[
+            if (editor.blockedFittingMove?.issue case final issue?)
+              Text(
+                issue == s.boreCollision ? s.fittingOverlap : issue,
+                style: TextStyle(color: context.colors.danger),
+              ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 6,
@@ -82,6 +87,16 @@ class ConnectionInspector extends StatelessWidget {
                 ),
               ],
             ),
+            if (joint != null && editor.placingConnections) ...[
+              const SizedBox(height: 8),
+              Text(
+                s.fittingMoveHint(
+                  editor.step.label(editor.displayUnit),
+                  primaryModifierLabel,
+                ),
+                style: TextStyle(fontSize: 12, color: context.colors.muted),
+              ),
+            ],
           ],
           if (editor.placingConnections) ...[
             const Divider(height: 26),

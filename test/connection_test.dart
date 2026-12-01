@@ -228,7 +228,9 @@ void main() {
       await place(203.3, 9);
       await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
       await t.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
-      expect(editor.project.byId[1]!.holes.single.x, closeTo(203.3, 1e-6));
+      final locked = editor.project.byId[1]!.edgeHoles.last;
+      expect(locked.kind, EdgeHoleKind.confirmat);
+      expect(locked.offset, closeTo(203, 1e-6));
       final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer();
       await mouse.moveTo(at(229));
@@ -238,7 +240,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.bySemanticsLabel(RegExp('До ближайшего соединения · 21.7 мм')),
+        find.bySemanticsLabel(RegExp('До ближайшего соединения · 22 мм')),
         findsOneWidget,
       );
       expect(
@@ -717,7 +719,7 @@ void main() {
   );
 
   testWidgets(
-    'A new dowel stays on the previous row in perspective, with free placement for a new row',
+    'A new dowel stays on the previous row in perspective, with precision placement for a new row',
     (t) async {
       await t.binding.setSurfaceSize(const Size(1300, 840));
       addTearDown(() => t.binding.setSurfaceSize(null));
@@ -743,7 +745,14 @@ void main() {
       await t.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
       await t.pumpAndSettle();
       final first = e.project.installedConnections.single.position;
-      expect((first - c.center).dot(cross), closeTo(3, .01));
+      final base = c.defaultBase(ConnectionFitting.dowel40, false);
+      final aimed = c.center - long * 190 + cross * 3 - base;
+      expect(
+        first.distanceTo(
+          base + aimed.normalized() * aimed.length.roundToDouble(),
+        ),
+        lessThan(1e-6),
+      );
       await t.tapAt(at(-70, -8));
       await t.pumpAndSettle();
       final second = e.project.installedConnections
@@ -762,6 +771,233 @@ void main() {
       );
       control.change(false);
       expect(e.snapConnectionCenters, isFalse);
+    },
+  );
+
+  testWidgets(
+    'Command rounds the measured offset and Shift locks the joint angle without changing the fitting',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(1300, 840));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final first = board.copy(size: Vector3(160, 160, 30));
+      final other = first.copy(id: 2, origin: Vector3(0, 0, 30));
+      final doc = Project('', [first, other]);
+      final contact = connectionContacts(doc.beams).first;
+      final origin =
+          contact.center + contact.along * 0.35 + contact.across * 0.65;
+      final initial = contact.bore(ConnectionFitting.dowel40, origin);
+      expect(initial.issue, isNull);
+      final model = doc.edit({
+        1,
+        2,
+      }, (b) => withDrillLayout(b, initial.layouts[b.id]!));
+      final e = Editor(model)
+        ..select(1)
+        ..select(2, multi: true)
+        ..beginConnection(
+          {
+            ...defaultFittings,
+            ConnectionClick.plain: const ConnectionFitting.screw(5, 50, 3),
+            ConnectionClick.shift: ConnectionFitting.dowel40,
+          },
+          false,
+          32,
+        );
+      await t.pumpWidget(NeprostoApp(editor: e));
+      await t.pumpAndSettle();
+      final drawing = find.byKey(const Key('drawing'));
+      final c = e.selectedContact!;
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      late Offset pointer;
+      Future<void> aim(Vector3 p) async {
+        pointer =
+            t.getTopLeft(drawing) + e.camera.project(p, t.getSize(drawing));
+        await mouse.moveTo(pointer);
+        await t.pumpAndSettle();
+      }
+
+      Future<Vector3> drill() async {
+        await mouse.down(pointer);
+        await mouse.up();
+        await t.pumpAndSettle();
+        final fitting = e.project.installedConnections.singleWhere(
+          (f) => f.kind == EdgeHoleKind.woodScrew,
+        );
+        e.undo();
+        await t.pumpAndSettle();
+        return fitting.position;
+      }
+
+      await t.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      final free = c.along * 8 + c.across * 12.3;
+      await aim(origin + free);
+      expect(
+        find.bySemanticsLabel(RegExp('До ближайшего соединения · 15 мм')),
+        findsOneWidget,
+      );
+      expect(
+        (await drill()).distanceTo(origin + free.normalized() * 15),
+        lessThan(1e-6),
+      );
+      await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await t.pumpAndSettle();
+      expect(find.text('Шаг 1 мм · 45°'), findsOneWidget);
+      for (final (pointer, direction, radius) in [
+        (free, c.along + c.across, 15),
+        (c.along * .7 - c.across * 14.4, -c.across, 14),
+        (-c.along * 14.1 - c.across, -c.along, 14),
+        (-c.along * 10 + c.across * 11, c.across - c.along, 15),
+      ]) {
+        await aim(origin + pointer);
+        expect(
+          (await drill()).distanceTo(
+            origin + direction.normalized() * radius.toDouble(),
+          ),
+          lessThan(1e-6),
+        );
+      }
+      e.displayUnit = LengthUnit.inch;
+      e.connectionMeasure = ConnectionMeasure.datum;
+      e.connectionDatum = origin + c.across * 17.3;
+      e.refresh();
+      await aim(e.connectionDatum! + c.along * 14.6);
+      final last = await drill();
+      expect(
+        last.distanceTo(e.connectionDatum! + c.along * (25.4 * 9 / 16)),
+        lessThan(1e-6),
+      );
+      await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await mouse.removePointer();
+    },
+  );
+
+  testWidgets(
+    'A screw keeps its type when picked from the opposite part, drags by its head, and nudges without drilling through its neighbour',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(1350, 860));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final stock = board.copy(size: Vector3(160, 160, 100));
+      final cover = stock.copy(
+        id: 2,
+        origin: Vector3(0, 0, 100),
+        size: Vector3(160, 160, 30),
+      );
+      var doc = Project('', [cover, stock]);
+      final joint = connectionContacts([stock, cover]).first;
+      const screw = ConnectionFitting.screw(5, 50, 3);
+      final zero = joint.center;
+      final neighbor = zero + joint.along * 24;
+      for (final at in [zero, neighbor]) {
+        final c = connectionContacts([doc.byId[1]!, doc.byId[2]!]).first;
+        final bores = c.bore(screw, at);
+        expect(bores.issue, isNull);
+        doc = doc.edit({1, 2}, (b) => withDrillLayout(b, bores.layouts[b.id]!));
+      }
+      final e = Editor(doc);
+      final original = doc.installedConnections.singleWhere(
+        (f) => f.position.distanceTo(zero) < .001,
+      );
+      e.inspectConnection(original);
+      await t.pumpWidget(NeprostoApp(editor: e));
+      await t.pumpAndSettle();
+      expect(e.selectedContact!.mate.id, 2);
+      expect(
+        t
+            .widget<MenuChoice<ConnectionKind>>(
+              find.byKey(const ValueKey('connection-kind-plain')),
+            )
+            .selected,
+        ConnectionKind.woodScrew,
+      );
+      expect(
+        t
+            .widget<DeskButton>(find.widgetWithText(DeskButton, 'Применить'))
+            .onPressed,
+        isNull,
+      );
+      final drawing = find.byKey(const Key('drawing'));
+      Offset screen(Vector3 p) =>
+          t.getTopLeft(drawing) + e.camera.project(p, t.getSize(drawing));
+      final head = cover.origin + Vector3(zero.x, zero.y, cover.size.z);
+      final grip = screen(head) - screen(zero);
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      await t.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await mouse.down(screen(head));
+      await mouse.moveTo(screen(neighbor) + grip);
+      await t.pumpAndSettle();
+      expect(e.project, same(doc));
+      expect(
+        find.byKey(const ValueKey('connection-collisions')),
+        findsOneWidget,
+      );
+      expect(
+        t
+            .widget<ConnectionInspection>(find.byType(ConnectionInspection))
+            .invalid,
+        isTrue,
+      );
+      await mouse.up();
+      await t.pumpAndSettle();
+      expect(e.project, same(doc));
+      expect(e.blockedFittingMove?.issue, isNotNull);
+      await mouse.down(screen(head));
+      final target = zero - joint.along * 13.2;
+      await mouse.moveTo(screen(target) + grip);
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('connection-collisions')), findsNothing);
+      expect(e.project, same(doc));
+      await mouse.up();
+      await t.pumpAndSettle();
+      final moved = e.selectedFitting!;
+      expect(
+        moved.position.distanceTo(zero - joint.along * 13),
+        lessThan(.00001),
+      );
+      expect(moved.choice(e.project, e.fittingLibrary), screw);
+      expect(moved.refs, original.refs);
+      expect(e.project.installedConnections, hasLength(2));
+      final movedDoc = e.project;
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await t.pumpAndSettle();
+      expect(
+        e.selectedFitting!.position.distanceTo(moved.position),
+        closeTo(1, .00001),
+      );
+      expect(
+        screen(e.selectedFitting!.position).dx,
+        greaterThan(screen(moved.position).dx),
+      );
+      e.undo();
+      expect(e.project, same(movedDoc));
+      e.undo();
+      expect(e.project, same(doc));
+      e.inspectConnection(original);
+      e.camera.facePlane(WorkPlane('', zero, joint.along, joint.across));
+      e.step = e.step.change(LengthUnit.millimeter, 24);
+      e.refresh();
+      await t.pumpAndSettle();
+      final toNeighbor = screen(neighbor) - screen(zero);
+      final key = toNeighbor.dx.abs() > toNeighbor.dy.abs()
+          ? (toNeighbor.dx > 0
+                ? LogicalKeyboardKey.arrowRight
+                : LogicalKeyboardKey.arrowLeft)
+          : (toNeighbor.dy > 0
+                ? LogicalKeyboardKey.arrowDown
+                : LogicalKeyboardKey.arrowUp);
+      await t.sendKeyEvent(key);
+      await t.pumpAndSettle();
+      expect(e.project, same(doc));
+      expect(e.blockedFittingMove!.point.distanceTo(neighbor), lessThan(1e-6));
+      expect(
+        find.byKey(const ValueKey('connection-collisions')),
+        findsOneWidget,
+      );
+      expect(find.text('Отверстия пересекаются'), findsOneWidget);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await mouse.removePointer();
     },
   );
 

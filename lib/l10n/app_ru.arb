@@ -105,10 +105,19 @@
   "connectionShiftClick": "Shift-клик",
   "connectionEdges": "От краёв стыка",
   "connectionNearest": "До ближайшего соединения",
-  "connectionPlacementHint": "Клик по стыку — поставить крепёж · {modifier} — без шага · {modifier} + ПКМ — выбрать базу · Esc — выйти",
+  "fittingOverlap": "Отверстия пересекаются",
+  "movingFitting": "Перемещение крепежа",
+  "fittingType": "Тип крепежа",
+  "fittingSize": "Размер",
+  "fittingMoveHint": "Перетащите крепёж или сдвиньте его на {step} с помощью {modifier}+стрелок.",
+  "@fittingMoveHint": {"placeholders": {"step": {"type": "String"}, "modifier": {"type": "String"}}},
+  "connectionPlacementHint": "Клик — поставить · {modifier} — шаг {step} · {modifier}+Shift — по 45° · {modifier}+ПКМ — база · Esc — выйти",
   "@connectionPlacementHint": {
     "placeholders": {
       "modifier": {
+        "type": "String"
+      },
+      "step": {
         "type": "String"
       }
     }

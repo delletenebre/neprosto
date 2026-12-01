@@ -169,6 +169,19 @@ const defaultFittings = {
 
 typedef DrillLayout = ({List<PanelHole> faces, List<EdgeHole> edges});
 
+Iterable<PanelDrill> collidingDrills(Beam part, DrillLayout additions) sync* {
+  final incoming = [
+    for (final h in additions.faces) ...h.drills(part.size),
+    for (final h in additions.edges) ...h.drills(part.size),
+  ];
+  for (final existing in [
+    for (final h in part.holes) ...h.drills(part.size),
+    for (final h in part.edgeHoles) ...h.drills(part.size),
+  ]) {
+    if (incoming.any(existing.intersects)) yield existing;
+  }
+}
+
 Beam withDrillLayout(Beam part, DrillLayout layout) => part.copy(
   drillGroups: part.drillGroups.assign(
     layoutRefs(layout, part.holes.length, part.edgeHoles.length),

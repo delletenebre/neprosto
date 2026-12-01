@@ -84,10 +84,19 @@
   "connectionShiftClick": "Shift + чыкылдатуу",
   "connectionEdges": "Бирикменин четтеринен",
   "connectionNearest": "Жакынкы бирикмеге чейин",
-  "connectionPlacementHint": "Бирикмени чыкылдатып бекиткич коюңуз · {modifier} — кадамсыз · {modifier} + оң баскыч — база · Esc — чыгуу",
+  "fittingOverlap": "Тешиктер кесилишет",
+  "movingFitting": "Бекиткичти жылдыруу",
+  "fittingType": "Бекиткичтин түрү",
+  "fittingSize": "Өлчөм",
+  "fittingMoveHint": "Бекиткичти сүйрөңүз же {modifier}+жебелер менен {step} кадамга жылдырыңыз.",
+  "@fittingMoveHint": {"placeholders": {"step": {"type": "String"}, "modifier": {"type": "String"}}},
+  "connectionPlacementHint": "Чыкылдатуу — коюу · {modifier} — {step} кадам · {modifier}+Shift — 45° боюнча · {modifier}+оң баскыч — база · Esc — чыгуу",
   "@connectionPlacementHint": {
     "placeholders": {
       "modifier": {
+        "type": "String"
+      },
+      "step": {
         "type": "String"
       }
     }

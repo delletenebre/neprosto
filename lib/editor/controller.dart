@@ -1,6 +1,6 @@
 import '../l10n/strings.dart';
 
-import 'dart:ui' show Offset;
+import 'dart:ui' show Offset, Size;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show HardwareKeyboard;
@@ -80,6 +80,7 @@ class Editor extends ChangeNotifier {
   }
 
   PartContact? get selectedContact =>
+      selectedFitting?.contactIn(selectedContacts) ??
       selectedContacts.where((c) => c.face < 4).firstOrNull ??
       selectedContacts.firstOrNull;
 
@@ -124,6 +125,44 @@ class Editor extends ChangeNotifier {
   }
 
   InstalledConnection? selectedFitting;
+  FittingMove? _blockedMove;
+  FittingMove? get blockedFittingMove =>
+      _blockedMove?.fitting == selectedFitting &&
+          identical(_blockedMove?.document, project)
+      ? _blockedMove
+      : null;
+
+  bool nudgeFitting(Offset arrow) {
+    final fit = selectedFitting, joint = selectedContact;
+    if (!placingConnections || fit == null || joint == null) return false;
+    final pos = camera.project(fit.position, Size.zero);
+    Offset projected(Vector3 axis) {
+      final v = camera.project(fit.position + axis, Size.zero) - pos;
+      return v / (v.distance < 1e-9 ? 1 : v.distance);
+    }
+
+    final u = projected(joint.along), v = projected(joint.across);
+    final choice = fit.choice(project, fittingLibrary);
+    final twoAxes =
+        joint.isSurface || choice != null && joint.usesBothAxes(choice);
+    // Assign one screen arrow pair to each joint axis, even in an oblique view.
+    final horizontalAlong = u.dx.abs() + v.dy.abs() >= u.dy.abs() + v.dx.abs();
+    final useAlong = !twoAxes || (arrow.dx != 0) == horizontalAlong;
+    final axis = useAlong ? joint.along : joint.across;
+    final direction = useAlong ? u : v;
+    final dot = arrow.dx * direction.dx + arrow.dy * direction.dy;
+    if (dot.abs() > 1e-6) {
+      applyFittingMove(
+        FittingMove(
+          project,
+          fit,
+          joint,
+          fit.position + axis * (dot.sign * step.millimeters(displayUnit)),
+        ),
+      );
+    }
+    return true;
+  }
 
   FittingChoice preferredFitting(ConnectionClick click, PartContact contact) {
     if (click == ConnectionClick.plain &&
@@ -203,6 +242,13 @@ class Editor extends ChangeNotifier {
     }
     tool = Tool.connection;
     selectedFitting = fitting;
+    _blockedMove = null;
+    if (selectedContact case final joint?) {
+      final existing = FittingMove(project, fitting, joint, fitting.position);
+      if (existing.collisions.values.any((bores) => bores.isNotEmpty)) {
+        _blockedMove = existing;
+      }
+    }
     refresh();
   }
 
@@ -213,6 +259,27 @@ class Editor extends ChangeNotifier {
     }
     selectedFitting = null;
     commit(fitting.removeFrom(project));
+  }
+
+  void applyFittingMove(FittingMove move) {
+    final next = move.result;
+    if (!identical(project, move.document) || move.fitting != selectedFitting) {
+      return;
+    }
+    _blockedMove = next == null ? move : null;
+    if (next == null || move.delta.length2 < 1e-12) {
+      refresh();
+      return;
+    }
+    commit(next);
+    final moved = next.installedConnections
+        .where(
+          (f) =>
+              f.position.distanceToSquared(move.point) < 1e-8 &&
+              f.refs.keys.every(move.fitting.refs.containsKey),
+        )
+        .firstOrNull;
+    if (moved != null) inspectConnection(moved);
   }
 
   ({Project? project, String? issue, Vector3? point}) fittingReplacement(
@@ -273,6 +340,7 @@ class Editor extends ChangeNotifier {
   }
 
   void _leaveConnection() {
+    _blockedMove = null;
     selectedFitting = null;
     if (_beforeConnection case final saved?) {
       camera = saved.$1;

@@ -261,8 +261,25 @@ class AppLocalizationsRu extends AppLocalizations {
   String get connectionNearest => 'До ближайшего соединения';
 
   @override
-  String connectionPlacementHint(String modifier) {
-    return 'Клик по стыку — поставить крепёж · $modifier — без шага · $modifier + ПКМ — выбрать базу · Esc — выйти';
+  String get fittingOverlap => 'Отверстия пересекаются';
+
+  @override
+  String get movingFitting => 'Перемещение крепежа';
+
+  @override
+  String get fittingType => 'Тип крепежа';
+
+  @override
+  String get fittingSize => 'Размер';
+
+  @override
+  String fittingMoveHint(String step, String modifier) {
+    return 'Перетащите крепёж или сдвиньте его на $step с помощью $modifier+стрелок.';
+  }
+
+  @override
+  String connectionPlacementHint(String modifier, String step) {
+    return 'Клик — поставить · $modifier — шаг $step · $modifier+Shift — по 45° · $modifier+ПКМ — база · Esc — выйти';
   }
 
   @override

@@ -7,7 +7,12 @@ typedef _Vertex = ({Offset at, double depth, Color color});
 typedef _Triangle = (_Vertex, _Vertex, _Vertex);
 
 class _FittingMesh {
-  _FittingMesh(this.scene, this.fitting, Project assembled) {
+  _FittingMesh(
+    this.scene,
+    this.fitting,
+    Project assembled, {
+    this.translation,
+  }) {
     final owners = fitting.drills;
     if (!owners.keys.every(scene.project.byId.containsKey)) return;
     Vector3 world(Beam b, Vector3 p) =>
@@ -144,6 +149,7 @@ class _FittingMesh {
       _steel = Color(0xff859198);
   final InstalledConnection fitting;
   final Scene scene;
+  final Vector3? translation;
   final triangles = <_Triangle>[];
   Rect? bounds;
   Offset? labelAnchor;
@@ -214,6 +220,7 @@ class _FittingMesh {
     double pitch = 0,
   }) {
     if (dir.length2 < .99 || profile.length < 2) return;
+    if (translation case final shift?) origin = origin + shift;
     final u = dir.cross(dir.z.abs() < .85 ? axis(2) : axis(1)).normalized(),
         v = dir.cross(u).normalized();
     final projectedRadius =

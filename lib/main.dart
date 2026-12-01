@@ -537,6 +537,26 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (heldDimensionKey == event.physicalKey && e.dimensionTabHeld) {
       return KeyEventResult.handled;
     }
+    final keys = HardwareKeyboard.instance;
+    if ((event is KeyDownEvent || event is KeyRepeatEvent) &&
+        !event.synthesized &&
+        active != null &&
+        e.selectedFitting != null &&
+        !editingText &&
+        ModalRoute.of(context)?.isCurrent == true &&
+        (keys.isMetaPressed || keys.isControlPressed) &&
+        !keys.isAltPressed) {
+      final direction = switch (event.logicalKey) {
+        LogicalKeyboardKey.arrowLeft => const Offset(-1, 0),
+        LogicalKeyboardKey.arrowRight => const Offset(1, 0),
+        LogicalKeyboardKey.arrowUp => const Offset(0, -1),
+        LogicalKeyboardKey.arrowDown => const Offset(0, 1),
+        _ => null,
+      };
+      if (direction != null && e.nudgeFitting(direction)) {
+        return KeyEventResult.handled;
+      }
+    }
     if (event is! KeyDownEvent ||
         event.synthesized ||
         ModalRoute.of(context)?.isCurrent != true) {
@@ -1296,7 +1316,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             : context.strings.selectTheSecondShelf,
       Tool.connection =>
         e.placingConnections
-            ? context.strings.connectionPlacementHint(primaryModifierLabel)
+            ? context.strings.connectionPlacementHint(
+                primaryModifierLabel,
+                e.step.label(e.displayUnit),
+              )
             : context.strings.connectionSelectToEdit,
       Tool.face => context.strings.selectWorkPlaneFace,
       Tool.rotate => context.strings.rotationInputHint,

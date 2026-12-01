@@ -19,6 +19,8 @@ class ConnectionInspection extends StatefulWidget {
     required this.project,
     required this.showAll,
     this.selected,
+    this.translation,
+    this.invalid = false,
     required this.child,
   });
   final Scene scene;
@@ -26,6 +28,8 @@ class ConnectionInspection extends StatefulWidget {
   final bool showAll;
   final Widget child;
   final InstalledConnection? selected;
+  final Vector3? translation;
+  final bool invalid;
   @override
   State<ConnectionInspection> createState() => ConnectionInspectionState();
 }
@@ -34,6 +38,7 @@ class ConnectionInspectionState extends State<ConnectionInspection>
     with WidgetsBindingObserver {
   bool alt = false;
   Offset? pointer;
+  Rect? labelBounds;
 
   @override
   void initState() {
@@ -176,9 +181,17 @@ class ConnectionInspectionState extends State<ConnectionInspection>
     final at = active && (alt || widget.showAll) ? pointer : null;
     final hover = at == null ? null : pick(at);
     final all = widget.showAll;
-    final selection = active && widget.selected != null
+    final still = active && widget.selected != null
         ? _geometry.where((m) => m.fitting == widget.selected).firstOrNull
         : null;
+    final selection = still != null && widget.translation != null
+        ? _FittingMesh(
+            widget.scene,
+            still.fitting,
+            widget.project,
+            translation: widget.translation,
+          )
+        : still;
     final bounds = selection?.bounds;
     final showHover = alt && hover != null && hover != widget.selected;
     final label = showHover ? hover : selection?.fitting;
@@ -187,6 +200,7 @@ class ConnectionInspectionState extends State<ConnectionInspection>
         : bounds != null && bounds.overlaps(Offset.zero & widget.scene.size)
         ? selection?.labelAnchor
         : null;
+    if (anchor == null || label == null) labelBounds = null;
     return MouseRegion(
       opaque: false,
       onEnter: (e) => track(e.localPosition),
@@ -203,17 +217,26 @@ class ConnectionInspectionState extends State<ConnectionInspection>
                 child: CustomPaint(
                   key: const ValueKey('connection-highlight'),
                   painter: _InspectionPainter(
-                    _geometry,
+                    selection == still
+                        ? _geometry
+                        : [
+                            for (final mesh in _geometry)
+                              mesh == still ? selection! : mesh,
+                          ],
                     all,
                     widget.selected,
                     hover,
+                    widget.invalid ? context.colors.danger : null,
                   ),
                 ),
               ),
             if (anchor != null && label != null)
               IgnorePointer(
                 child: CustomSingleChildLayout(
-                  delegate: _FittingLabelPosition(anchor),
+                  delegate: _FittingLabelPosition(
+                    anchor,
+                    (rect) => labelBounds = rect,
+                  ),
                   child: DecoratedBox(
                     key: ValueKey(
                       showHover
@@ -258,11 +281,18 @@ class ConnectionInspectionState extends State<ConnectionInspection>
 }
 
 class _InspectionPainter extends CustomPainter {
-  const _InspectionPainter(this.geometry, this.all, this.selected, this.hover);
+  const _InspectionPainter(
+    this.geometry,
+    this.all,
+    this.selected,
+    this.hover,
+    this.warning,
+  );
   final List<_FittingMesh> geometry;
   final bool all;
   final InstalledConnection? selected;
   final InstalledConnection? hover;
+  final Color? warning;
   @override
   void paint(Canvas canvas, Size size) {
     final viewport = Offset.zero & size;
@@ -282,8 +312,8 @@ class _InspectionPainter extends CustomPainter {
           bounds,
           Paint()
             ..imageFilter = ui.ImageFilter.dilate(radiusX: 1.6, radiusY: 1.6)
-            ..colorFilter = const ColorFilter.mode(
-              EditorPalette.onHighlight,
+            ..colorFilter = ColorFilter.mode(
+              warning ?? EditorPalette.onHighlight,
               BlendMode.srcIn,
             ),
         );
@@ -322,7 +352,7 @@ class _InspectionPainter extends CustomPainter {
           )
           ..colorFilter = mesh.fitting == selected
               ? ColorFilter.mode(
-                  EditorPalette.highlight.withValues(alpha: .55),
+                  (warning ?? EditorPalette.highlight).withValues(alpha: .55),
                   BlendMode.srcATop,
                 )
               : null,
@@ -341,12 +371,14 @@ class _InspectionPainter extends CustomPainter {
       geometry != old.geometry ||
       selected != old.selected ||
       hover != old.hover ||
+      warning != old.warning ||
       all != old.all;
 }
 
 class _FittingLabelPosition extends SingleChildLayoutDelegate {
-  const _FittingLabelPosition(this.at);
+  const _FittingLabelPosition(this.at, this.layout);
   final Offset at;
+  final ValueChanged<Rect> layout;
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
       BoxConstraints(
@@ -354,13 +386,18 @@ class _FittingLabelPosition extends SingleChildLayoutDelegate {
         maxHeight: constraints.maxHeight,
       );
   @override
-  Offset getPositionForChild(Size size, Size childSize) => positionDependentBox(
-    size: size,
-    childSize: childSize,
-    target: at,
-    preferBelow: false,
-    verticalOffset: 16,
-  );
+  Offset getPositionForChild(Size size, Size childSize) {
+    final origin = positionDependentBox(
+      size: size,
+      childSize: childSize,
+      target: at,
+      preferBelow: false,
+      verticalOffset: 16,
+    );
+    layout(origin & childSize);
+    return origin;
+  }
+
   @override
   bool shouldRelayout(_FittingLabelPosition old) => old.at != at;
 }

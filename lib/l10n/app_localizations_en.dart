@@ -263,8 +263,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectionNearest => 'To nearest connection';
 
   @override
-  String connectionPlacementHint(String modifier) {
-    return 'Click joint to place · $modifier for free placement · $modifier + right-click for datum · Esc to finish';
+  String get fittingOverlap => 'Holes overlap';
+
+  @override
+  String get movingFitting => 'Moving fastener';
+
+  @override
+  String get fittingType => 'Fastener type';
+
+  @override
+  String get fittingSize => 'Size';
+
+  @override
+  String fittingMoveHint(String step, String modifier) {
+    return 'Drag the fastener or use $modifier+arrow keys to move it by $step.';
+  }
+
+  @override
+  String connectionPlacementHint(String modifier, String step) {
+    return 'Click to place · $modifier for $step increments · $modifier+Shift for 45° directions · $modifier+right-click for datum · Esc to finish';
   }
 
   @override

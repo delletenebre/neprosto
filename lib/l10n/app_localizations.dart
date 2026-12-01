@@ -557,11 +557,41 @@ abstract class AppLocalizations {
   /// **'До ближайшего соединения'**
   String get connectionNearest;
 
+  /// No description provided for @fittingOverlap.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отверстия пересекаются'**
+  String get fittingOverlap;
+
+  /// No description provided for @movingFitting.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перемещение крепежа'**
+  String get movingFitting;
+
+  /// No description provided for @fittingType.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тип крепежа'**
+  String get fittingType;
+
+  /// No description provided for @fittingSize.
+  ///
+  /// In ru, this message translates to:
+  /// **'Размер'**
+  String get fittingSize;
+
+  /// No description provided for @fittingMoveHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перетащите крепёж или сдвиньте его на {step} с помощью {modifier}+стрелок.'**
+  String fittingMoveHint(String step, String modifier);
+
   /// No description provided for @connectionPlacementHint.
   ///
   /// In ru, this message translates to:
-  /// **'Клик по стыку — поставить крепёж · {modifier} — без шага · {modifier} + ПКМ — выбрать базу · Esc — выйти'**
-  String connectionPlacementHint(String modifier);
+  /// **'Клик — поставить · {modifier} — шаг {step} · {modifier}+Shift — по 45° · {modifier}+ПКМ — база · Esc — выйти'**
+  String connectionPlacementHint(String modifier, String step);
 
   /// No description provided for @connectionWoodScrew.
   ///
