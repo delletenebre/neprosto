@@ -60,6 +60,15 @@ Future<void> showPartProperties(
     editor.refresh();
     return;
   }
+  final project = _withPartEdits(editor, parts, result);
+  if (identical(project, editor.project)) {
+    editor.refresh();
+  } else {
+    editor.commit(project);
+  }
+}
+
+Project _withPartEdits(Editor editor, List<Beam> parts, List<Beam> result) {
   final changes = <int, Beam>{};
   for (final (i, part) in parts.indexed) {
     final next = result[i];
@@ -82,11 +91,7 @@ Future<void> showPartProperties(
       withinWorkspace: editor.movementSnapping,
     );
   }
-  if (identical(project, editor.project)) {
-    editor.refresh();
-  } else {
-    editor.commit(project);
-  }
+  return project;
 }
 
 Future<Beam?> editPartSize(
@@ -142,7 +147,7 @@ Future<List<Beam>?> _editParts(
   bool locked(int i) => drafts.any((b) => b.locked(i));
   final firstEditable = StockAxis.values.indexWhere((a) => !locked(a.index));
   final valid = [true, true, true];
-  return _showSizeDialog<List<Beam>>(context, globalPoint, source, (
+  return _showSizeDialog<List<Beam>>(context, editor, globalPoint, source, (
     ctx,
     update,
   ) {
@@ -156,22 +161,18 @@ Future<List<Beam>?> _editParts(
         (door?.valid ?? true) &&
         validPosition.every((ok) => ok) &&
         StockAxis.values.every((axis) => validSize(axis.index));
+    Beam positionedDraft() {
+      final draft = drafts.single;
+      final delta = offsets == null
+          ? Vector3.zero()
+          : _offsetTranslation(offsets, editedOffsets);
+      return draft.copy(name: draft.name.trim(), origin: draft.origin + delta);
+    }
+
     void apply() {
       if (ready()) {
         if (!multiple) {
-          final draft = drafts.single;
-          final origin = draft.origin.clone();
-          if (editedOffsets.isNotEmpty) {
-            final current = editor.project.offsetsOf(
-              Bounds3.points(draft.corners),
-            );
-            for (final entry in editedOffsets.entries) {
-              origin.add(
-                offsetDirection(entry.key) * (entry.value - current[entry.key]),
-              );
-            }
-          }
-          final part = draft.copy(name: draft.name.trim(), origin: origin);
+          final part = positionedDraft();
           drafts[0] = !creating || door == null
               ? part
               : editor.configureDoor(part, door.hinge, angle: door.angle);
@@ -253,28 +254,21 @@ Future<List<Beam>?> _editParts(
             ],
             if (offsets != null) ...[
               const SizedBox(height: 8),
-              sectionTitle(context.strings.partOffsets),
-              for (var i = 0; i < 3; i++)
-                PartOffsetRow(
-                  i,
-                  FocusTraversalOrder(
-                    order: NumericFocusOrder((3 + i).toDouble()),
-                    child: ValueBox(
-                      editedOffsets[i] ?? offsets[i],
-                      (v) => update(() => editedOffsets[i] = v),
-                      key: ValueKey('dialog-position-$i'),
-                      signed: true,
-                      live: true,
-                      onValidityChanged: (ok) {
-                        if (validPosition[i] != ok) {
-                          update(() => validPosition[i] = ok);
-                        }
-                      },
-                      onSubmitted: apply,
-                    ),
-                  ),
-                  fieldWidth: 104,
-                ),
+              ..._dialogOffsetRows(
+                ctx,
+                editor,
+                offsets,
+                editedOffsets,
+                update,
+                preview: () =>
+                    _withPartEdits(editor, parts, [positionedDraft()]),
+                validate: (i, ok) {
+                  if (validPosition[i] != ok) {
+                    update(() => validPosition[i] = ok);
+                  }
+                },
+                submit: apply,
+              ),
             ],
             const SizedBox(height: 8),
             DeskPropertyGroup(
@@ -329,8 +323,57 @@ Future<List<Beam>?> _editParts(
   }, barrierDismissible: !creating);
 }
 
+Vector3 _offsetTranslation(Vector3 offsets, Map<int, double> edited) {
+  final delta = Vector3.zero();
+  for (final entry in edited.entries) {
+    delta.add(offsetDirection(entry.key) * (entry.value - offsets[entry.key]));
+  }
+  return delta;
+}
+
+List<Widget> _dialogOffsetRows(
+  BuildContext context,
+  Editor editor,
+  Vector3 offsets,
+  Map<int, double> edited,
+  StateSetter update, {
+  required Project Function() preview,
+  required void Function(int, bool) validate,
+  required VoidCallback submit,
+}) => [
+  sectionTitle(context.strings.partOffsets),
+  for (var i = 0; i < 3; i++)
+    PartOffsetRow(
+      i,
+      FocusTraversalOrder(
+        order: NumericFocusOrder((3 + i).toDouble()),
+        child: ValueBox(
+          edited[i] ?? offsets[i],
+          (value) {
+            update(() => edited[i] = value);
+            editor.previewDialogPosition(i, preview());
+          },
+          key: ValueKey('dialog-position-$i'),
+          signed: true,
+          live: true,
+          onFocusChanged: (focused) {
+            if (focused) {
+              editor.previewDialogPosition(i, preview());
+            } else {
+              editor.clearDialogPosition(i);
+            }
+          },
+          onValidityChanged: (ok) => validate(i, ok),
+          onSubmitted: submit,
+        ),
+      ),
+      fieldWidth: 104,
+    ),
+];
+
 Future<T?> _showSizeDialog<T>(
   BuildContext context,
+  Editor editor,
   Offset globalPoint,
   DialogSource? source,
   StatefulWidgetBuilder builder, {
@@ -366,7 +409,7 @@ Future<T?> _showSizeDialog<T>(
         ),
       );
     },
-  );
+  ).whenComplete(editor.clearDialogPosition);
 }
 
 class _PartDialogLayout extends SingleChildLayoutDelegate {

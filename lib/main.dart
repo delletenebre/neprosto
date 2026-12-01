@@ -1632,6 +1632,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           ),
         ),
         Semantics(
+          key: const ValueKey('show-connections'),
+          toggled: e.connectionsHighlighted,
+          child: iconAction(
+            cu.CupertinoIcons.link,
+            '${e.connectionsHighlighted ? s.hideFittings : s.showFittings} (${e.hotkeys[Command.highlightConnections].label})',
+            e.toggleConnectionHighlights,
+            active: e.connectionsHighlighted,
+          ),
+        ),
+        Semantics(
           toggled: showDimensions,
           child: iconAction(
             cu.CupertinoIcons.resize,
@@ -1663,16 +1673,20 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       ),
     ]);
 
-    final editingControls = group([
-      if (!macControls)
-        iconAction(
-          cu.CupertinoIcons.sidebar_left,
-          context.strings.partsTree,
-          toggleParts,
-        ),
-      documentActions,
-      if (macControls) afterDivider(group(drawingTools())),
-    ], spacing: macControls ? 0 : 12);
+    final editingControls = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: macControls ? 0 : 12,
+      children: [
+        if (!macControls)
+          iconAction(
+            cu.CupertinoIcons.sidebar_left,
+            context.strings.partsTree,
+            toggleParts,
+          ),
+        documentActions,
+        if (macControls) Flexible(child: afterDivider(group(drawingTools()))),
+      ],
+    );
     final viewActions = Wrap(
       alignment: WrapAlignment.end,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -1740,6 +1754,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               child: DrawingViewport(
                 e,
                 key: viewportKey,
+                connectionInspectorVisible: !macControls || inspectorVisible,
                 axes: CustomPaint(
                   size: const Size(62, 51),
                   painter: AxesPainter(e.camera, context.colors),

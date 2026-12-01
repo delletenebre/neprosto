@@ -114,6 +114,16 @@ class ConnectionFitting implements FittingChoice {
   final ConnectionKind kind;
   final double diameter, length, pilot;
   final bool maxifix;
+  @override
+  bool operator ==(Object other) =>
+      other is ConnectionFitting &&
+      other.kind == kind &&
+      other.diameter == diameter &&
+      other.length == length &&
+      other.pilot == pilot &&
+      other.maxifix == maxifix;
+  @override
+  int get hashCode => Object.hash(kind, diameter, length, pilot, maxifix);
 
   String get familyLabel => maxifix ? 'Maxifix' : kind.label;
   @override
@@ -123,7 +133,8 @@ class ConnectionFitting implements FittingChoice {
     return switch (kind) {
       ConnectionKind.dowel when diameter == 0 => '$l ${units.symbol}',
       ConnectionKind.dowel ||
-      ConnectionKind.confirmat || ConnectionKind.woodScrew => '$d × $l ${units.symbol}',
+      ConnectionKind.confirmat ||
+      ConnectionKind.woodScrew => '$d × $l ${units.symbol}',
       ConnectionKind.minifix => '$familyLabel Ø$d · $l ${units.symbol}',
       _ => kind.label,
     };
@@ -132,7 +143,8 @@ class ConnectionFitting implements FittingChoice {
   @override
   String get label => switch (kind) {
     ConnectionKind.dowel ||
-    ConnectionKind.confirmat || ConnectionKind.woodScrew => '${kind.label} $sizeLabel',
+    ConnectionKind.confirmat ||
+    ConnectionKind.woodScrew => '${kind.label} $sizeLabel',
     _ => sizeLabel,
   };
 }

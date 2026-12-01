@@ -30,7 +30,13 @@ import 'view_cube.dart';
 part 'connection_placement.dart';
 
 class DrawingViewport extends StatefulWidget {
-  const DrawingViewport(this.editor, {super.key, required this.axes});
+  const DrawingViewport(
+    this.editor, {
+    super.key,
+    required this.axes,
+    this.connectionInspectorVisible = false,
+  });
+  final bool connectionInspectorVisible;
   final Widget axes;
   final Editor editor;
   @override
@@ -1191,14 +1197,17 @@ class DrawingViewportState extends State<DrawingViewport> {
             e.camera.fit(e.framedProject, size);
           } else {
             e.camera.fitPoints(contact.overlap, size);
-            e.camera.target = (e.selectedFitting?.position ?? contact.center).clone();
+            e.camera.target = (e.selectedFitting?.position ?? contact.center)
+                .clone();
             e.camera.pan = Offset.zero;
           }
           e.fitRequested = false;
         }
         final c = e.camera;
+        final positionPreview = e.positionPreview;
         final sig = (
           e.project,
+          positionPreview,
           e.lengthInput,
           e.tool,
           contact,
@@ -1228,6 +1237,7 @@ class DrawingViewportState extends State<DrawingViewport> {
               ? e.rotationPreview(previewAngle)
               : e.project;
           if (doorFrame != null && swing < 1) document = doorFrame(swing);
+          if (positionPreview != null) document = positionPreview;
           if (contact != null) {
             document = Project(document.name, [contact.part, contact.mate]);
           }
@@ -1252,6 +1262,7 @@ class DrawingViewportState extends State<DrawingViewport> {
                         feedback.cursor == SystemMouseCursors.click
                     ? null
                     : hoverPosition,
+                inspected: e.selectedFitting,
               )
             : null;
         final drawing = MouseRegion(
@@ -1445,7 +1456,30 @@ class DrawingViewportState extends State<DrawingViewport> {
               project: e.project,
               child: drawing,
             ),
+            if (connection != null)
+              IgnorePointer(
+                child: CustomPaint(
+                  painter: _ConnectionDimensionPainter(
+                    connection,
+                    context.colors,
+                    DefaultTextStyle.of(context).style,
+                  ),
+                ),
+              ),
             ViewCube(scene, e.setView),
+            if (e.tool == Tool.connection)
+              Positioned(
+                left: 10,
+                top: 9,
+                right: 78,
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: _ConnectionModeBar(
+                    e,
+                    widget.connectionInspectorVisible,
+                  ),
+                ),
+              ),
             Positioned(
               left: 14,
               right: 12,
@@ -1457,10 +1491,11 @@ class DrawingViewportState extends State<DrawingViewport> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   IgnorePointer(child: widget.axes),
-                  if (e.selectedFitting case final fitting?)
-                    _SelectedConnectionActions(e, fitting, connection)
-                  else if (connection != null)
-                    _ConnectionReadout(connection),
+                  if (e.selectedFitting case final fitting?) ...[
+                    if (!widget.connectionInspectorVisible)
+                      _SelectedConnectionActions(e, fitting, connection),
+                  ] else if (connection != null)
+                    IgnorePointer(child: _ConnectionReadout(connection)),
                 ],
               ),
             ),

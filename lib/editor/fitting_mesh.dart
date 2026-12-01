@@ -146,6 +146,7 @@ class _FittingMesh {
   final Scene scene;
   final triangles = <_Triangle>[];
   Rect? bounds;
+  Offset? labelAnchor;
   late final vertices = _vertices();
   static final _light = Vector3(-.35, -.52, .78).normalized();
   late final _eye = scene.camera.eye;
@@ -240,6 +241,7 @@ class _FittingMesh {
           scene.camera.scale *
           (scene.camera.perspective ? scene.camera.projectionFactor(p) : 1);
       final at = _center + Offset(delta.dot(_right), -delta.dot(_up)) * scale;
+      if (labelAnchor == null || at.dy < labelAnchor!.dy) labelAnchor = at;
       bounds = bounds?.expandToInclude(at & Size.zero) ?? at & Size.zero;
       return (
         at: at,

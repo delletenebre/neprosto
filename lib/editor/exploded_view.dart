@@ -2,6 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' as m;
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart'
+    show PhosphorIconsRegular;
 
 import '../l10n/strings.dart';
 import 'canvas_navigation.dart';
@@ -90,12 +93,39 @@ class _ExplodedView extends StatefulWidget {
 }
 
 class _ExplodedViewState extends State<_ExplodedView> {
+  static const maxAmount = 2.0;
   late final offsets = _explodedOffsets(widget.parts, widget.selection);
-  late final exploded = frame(1);
+  late final amount = ValueNotifier(widget.editor.explosionAmount);
+  late Project exploded = frame(amount.value);
+  // Stationary parts already appear at their assembled positions in the solid drawing.
+  late final assembled = Project(
+    widget.parts.name,
+    offsets.keys.map((id) => widget.parts.byId[id]!),
+  );
+  late final assembledPoints = assembled.beams
+      .expand((b) => b.corners)
+      .toList();
+  late final depthPoints = [
+    ...assembledPoints,
+    for (final part in frame(maxAmount).beams) ...part.corners,
+  ];
   final inspectionKey = GlobalKey<ConnectionInspectionState>();
   Size? framedSize;
   Vector3? pivot;
   Camera get camera => widget.camera;
+
+  void changeAmount(double value) {
+    if (amount.value == value) return;
+    widget.editor.explosionAmount = value;
+    exploded = frame(value);
+    amount.value = value;
+  }
+
+  @override
+  void dispose() {
+    amount.dispose();
+    super.dispose();
+  }
 
   Project frame(double t) => Project(
     widget.parts.name,
@@ -110,13 +140,13 @@ class _ExplodedViewState extends State<_ExplodedView> {
     widget.parts.unit,
   );
 
-  Widget canvas(Size size, double t) {
-    final scene = Scene(t == 1 ? exploded : frame(t), camera.copy(), size);
+  Widget canvas(Scene scene, Widget? assembledLayer) {
     return ColoredBox(
       color: context.colors.paper,
       child: Stack(
         fit: StackFit.expand,
         children: [
+          ?assembledLayer,
           ConnectionInspection(
             key: inspectionKey,
             scene: scene,
@@ -132,7 +162,7 @@ class _ExplodedViewState extends State<_ExplodedView> {
                   setState(() => camera.orbit(delta, pivot ?? camera.target)),
               pan: (delta) => setState(() => camera.pan += delta),
               zoom: (factor, at) =>
-                  setState(() => camera.zoom(factor, at, size)),
+                  setState(() => camera.zoom(factor, at, scene.size)),
               child: MouseRegion(
                 cursor: SystemMouseCursors.grab,
                 child: GestureDetector(
@@ -178,9 +208,57 @@ class _ExplodedViewState extends State<_ExplodedView> {
     );
   }
 
+  Widget spacingControl(BuildContext context, double value) => ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 280),
+    child: Row(
+      spacing: 6,
+      children: [
+        Text(context.strings.explosionSpacing),
+        Expanded(
+          child: Semantics(
+            label: context.strings.explosionSpacing,
+            child: m.SliderTheme(
+              data: m.SliderTheme.of(context).copyWith(
+                trackHeight: 4,
+                trackShape: const m.RoundedRectSliderTrackShape(),
+                thumbShape: const m.RoundSliderThumbShape(
+                  enabledThumbRadius: 7,
+                  elevation: 1,
+                ),
+                overlayShape: const m.RoundSliderOverlayShape(
+                  overlayRadius: 12,
+                ),
+              ),
+              child: m.Slider(
+                value: value,
+                max: maxAmount,
+                activeColor: EditorPalette.highlight,
+                inactiveColor: context.colors.line,
+                thumbColor: context.colors.ink,
+                semanticFormatterCallback: (v) => '${(v * 100).round()}%',
+                onChanged: changeAmount,
+              ),
+            ),
+          ),
+        ),
+        SizedBox(
+          width: 38,
+          child: Text(
+            '${(value * 100).round()}%',
+            textAlign: TextAlign.end,
+            style: const TextStyle(
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final s = context.strings;
+    final showAssembled = widget.editor.showAssembledModel;
     return Focus(
       onKeyEvent: (_, event) {
         if (event is KeyDownEvent && !event.synthesized) {
@@ -214,22 +292,73 @@ class _ExplodedViewState extends State<_ExplodedView> {
               builder: (_, box) {
                 final size = box.biggest;
                 if (framedSize != size) {
-                  camera.fit(exploded, size);
+                  camera.fitPoints([
+                    ...assembledPoints,
+                    for (final part in exploded.beams) ...part.corners,
+                  ], size);
                   framedSize = size;
                 }
                 final animation = ModalRoute.of(context)!.animation!;
+                // Both drawings and the guides use one perspective throughout the animation.
+                final projection = camera.copy()..includeDepth(depthPoints);
                 return AnimatedBuilder(
-                  animation: animation,
-                  builder: (_, _) {
+                  animation: Listenable.merge([animation, amount]),
+                  child: showAssembled
+                      ? IgnorePointer(
+                          child: Opacity(
+                            opacity: .32,
+                            child: CustomPaint(
+                              painter: DrawingPainter(
+                                scene: Scene(assembled, projection, size),
+                                colors: context.colors,
+                                selection: const {},
+                                dimensions: false,
+                              ),
+                            ),
+                          ),
+                        )
+                      : null,
+                  builder: (_, assembledLayer) {
                     final t = MediaQuery.disableAnimationsOf(context)
                         ? 1.0
                         : Curves.easeInOutCubic.transform(animation.value);
-                    return canvas(size, t);
+                    return canvas(
+                      Scene(
+                        t == 1 ? exploded : frame(t * amount.value),
+                        projection,
+                        size,
+                      ),
+                      assembledLayer,
+                    );
                   },
                 );
               },
             ),
           ),
+        ),
+        leadingAction: Wrap(
+          spacing: 16,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            DeskButton(
+              icon: Icon(
+                showAssembled
+                    ? PhosphorIconsRegular.eyeSlash
+                    : PhosphorIconsRegular.eye,
+              ),
+              label: Text(
+                showAssembled ? s.hideAssembledModel : s.showAssembledModel,
+              ),
+              onPressed: () => setState(
+                () => widget.editor.showAssembledModel = !showAssembled,
+              ),
+            ),
+            ValueListenableBuilder<double>(
+              valueListenable: amount,
+              builder: (_, value, _) => spacingControl(context, value),
+            ),
+          ],
         ),
         actions: [
           DeskButton(

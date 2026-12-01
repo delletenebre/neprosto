@@ -233,9 +233,18 @@ void main() {
       await mouse.addPointer();
       await mouse.moveTo(at(229));
       await t.pumpAndSettle();
-      expect(find.text('Расстояние от базы · 75 мм'), findsOneWidget);
-      expect(find.text('До ближайшего соединения · 21.7 мм'), findsOneWidget);
-      expect(find.text('От краёв стыка · 225 мм / 135 мм'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp('Расстояние от базы · 75 мм')),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(RegExp('До ближайшего соединения · 21.7 мм')),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(RegExp('От краёв стыка · 225 мм / 135 мм')),
+        findsOneWidget,
+      );
       final axes = find.byWidgetPredicate(
         (w) => w is CustomPaint && w.painter is AxesPainter,
       );
@@ -427,7 +436,10 @@ void main() {
             editor.camera.project(point, t.getSize(drawing)),
       );
       await t.pumpAndSettle();
-      expect(find.textContaining('До ближайшего соединения'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp('До ближайшего соединения')),
+        findsOneWidget,
+      );
       final card = t.getRect(find.byKey(const Key('connection-readout')));
       final axes = t.getRect(find.byKey(const Key('axes')));
       expect(card.bottom, lessThan(axes.top));
@@ -564,7 +576,7 @@ void main() {
       final drawing = find.byKey(const Key('drawing'));
       Offset at(Vector3 p) =>
           t.getTopLeft(drawing) + editor.camera.project(p, t.getSize(drawing));
-      final actions = find.byKey(const ValueKey('selected-connection'));
+      final actions = find.byKey(const ValueKey('connection-inspector'));
       Finder action(String title) =>
           find.descendant(of: actions, matching: find.text(title));
       Future<void> tap(Finder f) async {
@@ -581,7 +593,6 @@ void main() {
       expect(editor.selectedFitting!.kind, EdgeHoleKind.confirmat);
       expect(actions, findsOneWidget);
       final original = editor.project;
-      await tap(action('Изменить'));
       final position = find.descendant(
         of: find.byKey(const ValueKey('connection-edit-position')),
         matching: find.byType(EditableText),
@@ -594,9 +605,7 @@ void main() {
             .onPressed,
         isNull,
       );
-      await tap(find.text('Отмена'));
       expect(editor.project, same(original));
-      await tap(action('Изменить'));
       final size = t.widget<MenuChoice<FittingChoice>>(
         find.byKey(const ValueKey('connection-size-plain')),
       );
@@ -615,7 +624,7 @@ void main() {
       await t.tapAt(at(edited.installedConnections.single.position));
       await t.pumpAndSettle();
       await tap(action('Добавить'));
-      expect(actions, findsNothing);
+      expect(action('Удалить'), findsNothing);
       expect(editor.placingConnections, isTrue);
       expect(find.byKey(const ValueKey('connection-readout')), findsOneWidget);
       await t.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
@@ -649,6 +658,110 @@ void main() {
       await t.pumpAndSettle();
       expect(editor.connectionsHighlighted, isFalse);
       expect(editor.tool, Tool.select);
+    },
+  );
+
+  testWidgets(
+    'The toolbar opens drilling on the bench, a screw fits through the leg, and its centre can snap between marks',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(1300, 840));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final e = Editor(Project.bench())
+        ..select(11)
+        ..select(5, multi: true);
+      await t.pumpWidget(NeprostoApp(editor: e));
+      await t.pumpAndSettle();
+      final toggle = find.byKey(const ValueKey('show-connections'));
+      await t.tap(toggle);
+      await t.pumpAndSettle();
+      final c = e.selectedContact!;
+      final screw = e.connectionFittings[ConnectionClick.plain]!;
+      expect(screw.kind, ConnectionKind.woodScrew);
+      expect(
+        (screw as ConnectionFitting).length,
+        greaterThan(c.mate.size[c.mateFace ~/ 2]),
+      );
+      expect(find.byKey(const ValueKey('connection-mode')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('connection-inspector')),
+        findsOneWidget,
+      );
+      expect(find.text('Габариты сборки'), findsNothing);
+      final drawing = find.byKey(const Key('drawing'));
+      // Move a few screen pixels off the exact centre, on a 25 x 85 mm end face.
+      final at =
+          t.getTopLeft(drawing) +
+          e.camera.project(c.center, t.getSize(drawing)) +
+          const Offset(2, 1);
+      await t.tapAt(at);
+      await t.pumpAndSettle();
+      final installed = e.project.installedConnections.single;
+      expect(installed.kind, EdgeHoleKind.woodScrew);
+      expect(installed.position.distanceTo(c.center), lessThan(1e-6));
+      expect(
+        installed.choice(e.project, e.fittingLibrary)!.sizeLabel,
+        screw.sizeLabel,
+      );
+      expect(installed.drills[5]!.single.through, isTrue);
+      await t.tapAt(at);
+      await t.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('selected-fitting-label')),
+        findsOneWidget,
+      );
+      await t.tap(toggle);
+      await t.pumpAndSettle();
+      expect(e.tool, Tool.select);
+      expect(find.byKey(const ValueKey('connection-inspector')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'A new dowel stays on the previous row in perspective, with free placement for a new row',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(1300, 840));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final e = Editor(Project.bench())
+        ..select(1)
+        ..select(9, multi: true)
+        ..beginConnection(defaultFittings, false, 32);
+      final c = e.selectedContact!;
+      e.camera.facePlane(WorkPlane('', c.center, c.along, c.across));
+      e.camera.perspective = true;
+      await t.pumpWidget(NeprostoApp(editor: e));
+      await t.pumpAndSettle();
+      final drawing = find.byKey(const Key('drawing'));
+      final span = c.limits(c.center, c.along)!;
+      final long = span.$2 - span.$1 > 100 ? c.along : c.across;
+      final cross = long == c.along ? c.across : c.along;
+      Offset at(double u, double v) =>
+          t.getTopLeft(drawing) +
+          e.camera.project(c.center + long * u + cross * v, t.getSize(drawing));
+      await t.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await t.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await t.tapAt(at(-190, 3));
+      await t.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await t.pumpAndSettle();
+      final first = e.project.installedConnections.single.position;
+      expect((first - c.center).dot(cross), closeTo(3, .01));
+      await t.tapAt(at(-70, -8));
+      await t.pumpAndSettle();
+      final second = e.project.installedConnections
+          .singleWhere((f) => f.position.distanceTo(first) > 10)
+          .position;
+      expect((second - first).dot(cross), closeTo(0, .001));
+      final modes = t.widget<MenuChoice<ConnectionMeasure>>(
+        find.byKey(const ValueKey('connection-measure')),
+      );
+      modes.change(ConnectionMeasure.edges);
+      await t.pumpAndSettle();
+      expect(e.connectionMeasure, ConnectionMeasure.edges);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      final control = t.widget<DeskSegments<bool>>(
+        find.byKey(const ValueKey('connection-snap-mode')),
+      );
+      control.change(false);
+      expect(e.snapConnectionCenters, isFalse);
     },
   );
 

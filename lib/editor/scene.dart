@@ -102,6 +102,18 @@ class Camera {
       : 1;
   Vector3 towardEye(Vector3 p) =>
       perspective ? eye - (p - target) / eyeDistance : eye;
+
+  void includeDepth(Iterable<Vector3> points) {
+    if (!perspective) return;
+    final direction = eye;
+    for (final point in points) {
+      eyeDistance = math.max(
+        eyeDistance,
+        (point - target).dot(direction) * 1.25,
+      );
+    }
+  }
+
   (Vector3, Vector3)? clipLine(Vector3 a, Vector3 b) {
     if (perspective) {
       final limit = eyeDistance * .95;
@@ -513,16 +525,7 @@ class Scene {
   Scene(Project document, this.camera, this.size, {LengthInput? input})
     : input = input ?? (unit: document.unit, increment: null),
       project = document.visibleGeometry {
-    if (camera.perspective) {
-      for (final b in project.beams) {
-        for (final p in b.corners) {
-          camera.eyeDistance = math.max(
-            camera.eyeDistance,
-            (p - camera.target).dot(camera.eye) * 1.25,
-          );
-        }
-      }
-    }
+    camera.includeDepth(project.beams.expand((b) => b.corners));
     for (final b in project.beams) {
       final corners = b.corners;
       final normals = List.generate(6, b.faceNormal);

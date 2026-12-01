@@ -49,7 +49,17 @@ Future<Project?> _editGroupSize(
     error = null;
   }
 
-  return _showSizeDialog<Project>(context, position, source, (ctx, update) {
+  Project positioned() {
+    final delta = _offsetTranslation(offsets, editedOffsets);
+    return delta.length2 == 0
+        ? resized
+        : resized.move(ids, delta, withinWorkspace: editor.movementSnapping);
+  }
+
+  return _showSizeDialog<Project>(context, editor, position, source, (
+    ctx,
+    update,
+  ) {
     final s = ctx.strings;
     bool ready() =>
         name.trim().isNotEmpty && invalidFields.isEmpty && error == null;
@@ -62,16 +72,7 @@ Future<Project?> _editGroupSize(
     });
     void apply() {
       if (!ready()) return;
-      var next = resized.withGroupName(group, name);
-      final delta = Vector3.zero();
-      for (final entry in editedOffsets.entries) {
-        delta.add(
-          offsetDirection(entry.key) * (entry.value - offsets[entry.key]),
-        );
-      }
-      if (delta.length2 > 0) {
-        next = next.move(ids, delta, withinWorkspace: editor.movementSnapping);
-      }
+      var next = positioned().withGroupName(group, name);
       final chosen = finish;
       if (chosen != null && chosen != initialFinish) {
         next = next.edit(ids, (b) => b.copy(finish: chosen));
@@ -123,21 +124,16 @@ Future<Project?> _editGroupSize(
               style: TextStyle(color: ctx.colors.danger, fontSize: 12),
             ),
           const SizedBox(height: 8),
-          sectionTitle(s.partOffsets),
-          for (var i = 0; i < 3; i++)
-            PartOffsetRow(
-              i,
-              ValueBox(
-                editedOffsets[i] ?? offsets[i],
-                (v) => update(() => editedOffsets[i] = v),
-                key: ValueKey('dialog-position-$i'),
-                signed: true,
-                live: true,
-                onValidityChanged: (ok) => validate(3 + i, ok),
-                onSubmitted: apply,
-              ),
-              fieldWidth: 104,
-            ),
+          ..._dialogOffsetRows(
+            ctx,
+            editor,
+            offsets,
+            editedOffsets,
+            update,
+            preview: positioned,
+            validate: (i, ok) => validate(3 + i, ok),
+            submit: apply,
+          ),
           const SizedBox(height: 8),
           DeskPropertyGroup(
             rows: [PartFinishButton(finish, (v) => update(() => finish = v))],

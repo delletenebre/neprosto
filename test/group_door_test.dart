@@ -171,7 +171,16 @@ void main() {
       await open();
       await t.enterText(field('group-extent-0'), '1200');
       await t.enterText(field('dialog-position-0'), '50');
+      await t.pumpAndSettle();
+      final guide = editor.positionGuide!;
+      expect(guide.axis, 0);
+      expect(guide.from.x, 0);
+      expect(guide.to.x, 50);
+      expect(editor.positionPreview!.byId[2]!.origin.x, 1220);
+      expect(editor.project, same(project));
       await t.enterText(field('group-dialog-name'), 'Каркас');
+      await t.pumpAndSettle();
+      expect(editor.positionGuide, isNull);
       await t.tap(apply);
       await t.pumpAndSettle();
       final result = editor.project;

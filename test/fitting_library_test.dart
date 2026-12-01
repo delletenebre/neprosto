@@ -38,6 +38,16 @@ void main() {
     final loaded = FittingLibrary.decode(stored).single;
     final doc = Project('', [panel, side]);
     final contact = connectionContacts(doc.beams).first;
+    final editor = Editor(doc)
+      ..fittingLibrary = library
+      ..connectionFittings = {...defaultFittings, ConnectionClick.alt: t};
+    expect(editor.fittingsFor(contact)[ConnectionClick.alt], same(configured));
+    await library.replace([]);
+    expect(
+      editor.fittingsFor(contact)[ConnectionClick.alt],
+      isA<ConnectionFitting>(),
+    );
+    await library.replace([configured]);
     expect(contact.bore(t, contact.center).issue, isNotNull);
     final holes = contact.bore(loaded, contact.center);
     expect(holes.issue, isNull);
@@ -124,7 +134,29 @@ void main() {
       await tap(find.text('Применить'));
       await tap(find.text('Новый крепёж'));
       await fill('fitting-name', 'Шаблон 24');
+      final diagram = find.byKey(const ValueKey('fitting-diagram'));
+      await tester.dragFrom(
+        tester.getCenter(diagram),
+        const Offset(-340, -260),
+      );
+      await tester.pumpAndSettle();
+      String coordinate(String key) => tester
+          .widget<EditableText>(
+            find.descendant(
+              of: find.byKey(ValueKey(key)),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .controller
+          .text;
+      expect(double.parse(coordinate('rule-x-0').replaceAll(',', '.')), 2.5);
+      expect(double.parse(coordinate('rule-y-0').replaceAll(',', '.')), 2.5);
+      await tap(find.text('В центр'));
+      expect(coordinate('rule-x-0'), '30');
       await tap(find.text('Добавить отверстие'));
+      await tester.tapAt(tester.getTopLeft(diagram) + const Offset(3, 3));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('fitting-hole-1')), findsNothing);
       await tap(find.byKey(const ValueKey('fitting-diagram')));
       await tap(find.text('Торец'));
       await fill('rule-x-1', '24');

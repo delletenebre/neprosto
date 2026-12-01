@@ -126,10 +126,18 @@ class Editor extends ChangeNotifier {
   InstalledConnection? selectedFitting;
 
   FittingChoice preferredFitting(ConnectionClick click, PartContact contact) {
-    if (click == ConnectionClick.plain && contact.timberJoint && !hasChosenConnectionFittings) {
-      final screws = ConnectionFitting.values.where((f) => f.kind == ConnectionKind.woodScrew && contact.supports(f));
+    if (click == ConnectionClick.plain &&
+        contact.timberJoint &&
+        !hasChosenConnectionFittings) {
+      final screws = ConnectionFitting.values.where(
+        (f) => f.kind == ConnectionKind.woodScrew && contact.supports(f),
+      );
       final thickness = contact.mate.size[contact.mateFace ~/ 2];
-      final screw = screws.where((f) => f.length - thickness >= f.diameter * 3).firstOrNull ?? screws.firstOrNull;
+      final screw =
+          screws
+              .where((f) => f.length - thickness >= f.diameter * 3)
+              .firstOrNull ??
+          screws.firstOrNull;
       if (screw != null) return screw;
     }
     return connectionFittings[click]!;
@@ -140,17 +148,24 @@ class Editor extends ChangeNotifier {
         .where(contact.supports)
         .where((f) => f is! FittingTemplate || !f.needsDepth)
         .toList();
-    return {
-      for (final click in ConnectionClick.values)
-        click: contact.supports(preferredFitting(click, contact))
-            ? preferredFitting(click, contact)
-            : options.where((f) => f == defaultFittings[click]).firstOrNull ??
-                  options
-                      .where((f) => f == ConnectionFitting.dowel40)
-                      .firstOrNull ??
-                  options.firstOrNull ??
-                  connectionFittings[click]!,
-    };
+    FittingChoice resolve(ConnectionClick click) {
+      final preferred = preferredFitting(click, contact);
+      if (preferred is ConnectionFitting && contact.supports(preferred)) {
+        return preferred;
+      }
+      if (preferred is FittingTemplate) {
+        final current = fittingLibrary.templates
+            .where((t) => t.id == preferred.id && contact.supports(t))
+            .firstOrNull;
+        if (current != null) return current;
+      }
+      return options.where((f) => f == defaultFittings[click]).firstOrNull ??
+          options.where((f) => f == ConnectionFitting.dowel40).firstOrNull ??
+          options.firstOrNull ??
+          defaultFittings[click]!;
+    }
+
+    return {for (final click in ConnectionClick.values) click: resolve(click)};
   }
 
   void inspectConnection(InstalledConnection fitting) {
@@ -204,8 +219,9 @@ class Editor extends ChangeNotifier {
     InstalledConnection fitting,
     FittingChoice choice,
     bool back,
-    double offset,
-  ) {
+    double offset, {
+    double acrossOffset = 0,
+  }) {
     final contact = selectedContact;
     if (contact == null || !project.installedConnections.contains(fitting)) {
       return (
@@ -235,8 +251,9 @@ class Editor extends ChangeNotifier {
       );
     }
     final row = joint.rowCenter(choice, back);
-    var pos = fitting.position + joint.along * offset;
-    if (!joint.isSurface) {
+    var pos =
+        fitting.position + joint.along * offset + joint.across * acrossOffset;
+    if (!joint.usesBothAxes(choice)) {
       pos = pos + joint.across * (row - pos).dot(joint.across);
     }
     final replacement = joint.bore(choice, pos, back: back);
@@ -275,6 +292,8 @@ class Editor extends ChangeNotifier {
       (HardwareKeyboard.instance.isControlPressed ||
           HardwareKeyboard.instance.isMetaPressed);
   bool dimensionsByDefault = true;
+  bool showAssembledModel = true;
+  double explosionAmount = 1;
   bool showHiddenOutlines = false;
   bool showHoleNumbers = true;
   Project get framedProject =>
@@ -312,6 +331,25 @@ class Editor extends ChangeNotifier {
   int rotationAxis = 2;
   int? hoveredSize, focusedSize;
   int? _focusedPositionAxis;
+  ({int axis, Project project})? _dialogPosition;
+  Project? get positionPreview => _dialogPosition?.project;
+
+  void previewDialogPosition(int dim, Project preview) {
+    final next = (axis: dim, project: preview);
+    if (_dialogPosition == next) return;
+    _dialogPosition = next;
+    refresh();
+  }
+
+  void clearDialogPosition([int? dim]) {
+    if (_dialogPosition == null ||
+        dim != null && _dialogPosition!.axis != dim) {
+      return;
+    }
+    _dialogPosition = null;
+    refresh();
+  }
+
   void focusPositionAxis(int dim, bool focused) {
     if (!focused && _focusedPositionAxis != dim) return;
     final next = focused ? dim : null;
@@ -320,11 +358,27 @@ class Editor extends ChangeNotifier {
     refresh();
   }
 
-  ({int axis, Vector3 origin})? get positionGuide {
-    final dim = _focusedPositionAxis;
+  ({int axis, Vector3 from, Vector3 to})? get positionGuide {
+    final dim = _dialogPosition?.axis ?? _focusedPositionAxis;
     if (dim == null || selection.isEmpty) return null;
-    final bounds = Bounds3.points(selected.expand((b) => b.corners));
-    return (axis: dim, origin: bounds.rearLowerLeft);
+    final document = positionPreview ?? project;
+    final ids = selectedGroup == null
+        ? selection
+        : document.assembly(selection.first);
+    final corners = [for (final id in ids) ...?document.byId[id]?.corners];
+    if (corners.isEmpty) return null;
+    final bounds = Bounds3.points(corners);
+    final corner = bounds.rearLowerLeft;
+    // A rotated part or a group need not touch its bounding box at this corner.
+    final to = corners
+        .where((p) => p[dim] == corner[dim])
+        .reduce(
+          (a, b) => a.distanceToSquared(corner) <= b.distanceToSquared(corner)
+              ? a
+              : b,
+        );
+    final from = to - offsetDirection(dim) * document.offsetsOf(bounds)[dim];
+    return (axis: dim, from: from, to: to);
   }
 
   int? get highlightedSize => hoveredSize ?? focusedSize;
@@ -816,6 +870,7 @@ class Editor extends ChangeNotifier {
     hasPlacementChoice = false;
     hoveredSize = focusedSize = null;
     _focusedPositionAxis = null;
+    _dialogPosition = null;
     sketch = null;
     if (!keepPartToPlace) partToPlace = null;
     firstShelf = null;

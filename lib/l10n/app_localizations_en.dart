@@ -12,6 +12,62 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get hideFittings => 'Hide connections';
+
+  @override
+  String get showFittings => 'Show connections';
+
+  @override
+  String get selectJoint => 'Select a joint';
+
+  @override
+  String get placingHardware => 'Placing fittings';
+
+  @override
+  String get fittingHoleDepth => 'Hole depth';
+
+  @override
+  String get fittingDrillDepth => 'Drilling depth';
+
+  @override
+  String get fittingOutside =>
+      'The selected centre is outside the fitting outline.';
+
+  @override
+  String get fittingToCenter => 'Move to centre';
+
+  @override
+  String fittingHoleNumber(int number) {
+    return 'Hole $number';
+  }
+
+  @override
+  String screwEntryThickness(String part, String value) {
+    return 'The screw passes through $part ($value mm). Choose a longer screw.';
+  }
+
+  @override
+  String get measureDatum => 'Datum';
+
+  @override
+  String get measureEdges => 'Joint edges';
+
+  @override
+  String get measureNeighbor => 'Nearest fitting';
+
+  @override
+  String get jointCenterline => 'Centreline';
+
+  @override
+  String get jointCenter => 'Joint centre';
+
+  @override
+  String get snapStepCenters => 'Pitch + centres';
+
+  @override
+  String get snapStepOnly => 'Pitch only';
+
+  @override
   String get layFaceDown => 'Lay this face down';
 
   @override
@@ -130,7 +186,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fittingDepthNeeded =>
-      'This pattern needs a drilling depth. Set Common depth in the fitting editor.';
+      'Enter a drilling depth to use this fitting.';
 
   @override
   String fittingSurfaceNeeded(String surface) {
@@ -141,11 +197,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fittingLoadError => 'Could not read the fitting library.';
 
   @override
-  String get fittingAddPoint => 'Click the diagram to add a hole centre.';
+  String get fittingAddPoint => 'Click inside the outline to place a hole.';
 
   @override
   String get fittingOriginHint =>
-      '0 marks the placement point. X runs right and Y down. Click a hole to edit it.';
+      'Drag a hole or enter its distances from the left and top edges.';
 
   @override
   String get editConnection => 'Edit';
@@ -557,6 +613,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get explodedView => 'Exploded view';
+
+  @override
+  String get explosionSpacing => 'Part spacing';
+
+  @override
+  String get showAssembledModel => 'Show assembled model';
+
+  @override
+  String get hideAssembledModel => 'Hide assembled model';
 
   @override
   String fitShortcut(Object shortcut) {

@@ -111,7 +111,7 @@ class DrawingPainter extends CustomPainter {
   final Vector3? rotationPivot;
   final int rotationAxis;
   final int? highlightedSize;
-  final ({int axis, Vector3 origin})? positionGuide;
+  final ({int axis, Vector3 from, Vector3 to})? positionGuide;
   final bool localRotation;
   final List<Vector3>? rotationBasis;
   final double angle;
@@ -350,7 +350,7 @@ class DrawingPainter extends CustomPainter {
       );
     }
     if (positionGuide case final guide?) {
-      _drawPositionAxis(c, guide.axis, guide.origin);
+      _drawPositionGuide(c, guide.axis, guide.from, guide.to);
     }
     c.restore();
   }
@@ -369,62 +369,33 @@ class DrawingPainter extends CustomPainter {
     );
   }
 
-  void _drawPositionAxis(Canvas c, int dim, Vector3 origin) {
-    final center = project(origin);
-    final forward = offsetDirection(dim);
-    final direction = project(origin + forward) - center;
+  void _drawPositionGuide(Canvas c, int dim, Vector3 from, Vector3 to) {
+    final start = project(from), end = project(to);
+    final direction = end - start;
     final color = colors.axisColor(dim);
     final pen = Paint()
       ..color = color
       ..strokeWidth = 2
       ..strokeCap = StrokeCap.round;
-    Offset label;
-    if (direction.distance <
-        .01 * scene.camera.scale * scene.camera.projectionFactor(origin)) {
-      // The axis points toward or away from the viewer in this projection.
-      c.drawCircle(center, 7, Paint()..color = colors.paper);
-      c.drawCircle(center, 6, pen..style = PaintingStyle.stroke);
-      if (scene.camera.towardEye(origin).dot(forward) > 0) {
-        c.drawCircle(center, 2, pen..style = PaintingStyle.fill);
-      } else {
-        c.drawLine(
-          center - const Offset(3, 3),
-          center + const Offset(3, 3),
-          pen,
-        );
-        c.drawLine(
-          center - const Offset(3, -3),
-          center + const Offset(3, -3),
-          pen,
-        );
-      }
-      label = center + const Offset(0, -19);
-    } else {
-      final unit = direction / direction.distance;
-      final normal = Offset(-unit.dy, unit.dx);
-      final tip = center + unit * 64;
-      final path = Path()
-        ..moveTo(center.dx - unit.dx * 48, center.dy - unit.dy * 48)
-        ..lineTo(tip.dx, tip.dy);
-      for (final side in [-1, 1]) {
-        final wing = tip - unit * 8 + normal * (side * 4);
-        path
-          ..moveTo(tip.dx, tip.dy)
-          ..lineTo(wing.dx, wing.dy);
-      }
-      pen.style = PaintingStyle.stroke;
-      c.drawPath(
-        path,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 4
-          ..color = colors.paper,
-      );
-      c.drawPath(path, pen);
-      c.drawCircle(center, 3.5, pen..style = PaintingStyle.fill);
-      label = tip + unit * 13;
-    }
-    _label(c, label, 'XYZ'[dim], color);
+    final paper = Paint()..color = colors.paper;
+    c.drawLine(start, end, paper..strokeWidth = 4);
+    c.drawLine(start, end, pen);
+
+    // An open ring marks the reference plane, a filled point marks the part.
+    c.drawCircle(start, 6, paper);
+    c.drawCircle(start, 5, pen..style = PaintingStyle.stroke);
+    if (direction.distance > 8) c.drawCircle(end, 5, paper);
+    c.drawCircle(end, 3, pen..style = PaintingStyle.fill);
+
+    final distance = (to - from).dot(offsetDirection(dim));
+    final label =
+        '${'XYZ'[dim]} · ${scene.input.format(distance)} ${scene.input.unit.symbol}';
+    final mid = (start + end) / 2;
+    // Keep both markers visible on short offsets and in an end-on view.
+    final lift =
+        direction.distance < 80 || direction.dx.abs() > direction.dy.abs();
+    final badge = lift ? mid + Offset(0, mid.dy < 25 ? 18 : -18) : mid;
+    _label(c, badge, label, color, keepInView: true);
   }
 
   void _drawSupport(Canvas c, Size size, Beam support) {
@@ -958,6 +929,7 @@ class DrawingPainter extends CustomPainter {
     String value,
     Color color, {
     bool filled = false,
+    bool keepInView = false,
   }) {
     final text = TextPainter(
       text: TextSpan(
@@ -972,6 +944,13 @@ class DrawingPainter extends CustomPainter {
       ),
       textDirection: TextDirection.ltr,
     )..layout();
+    if (keepInView) {
+      final dx = (text.width + 9) / 2, dy = (text.height + 3) / 2;
+      center = Offset(
+        center.dx.clamp(dx, math.max(dx, scene.size.width - dx)),
+        center.dy.clamp(dy, math.max(dy, scene.size.height - dy)),
+      );
+    }
     final rect = Rect.fromCenter(
       center: center,
       width: text.width + 9,

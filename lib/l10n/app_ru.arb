@@ -1,4 +1,8 @@
 {
+  "hideFittings": "Скрыть соединения",
+  "showFittings": "Показать соединения",
+  "selectJoint": "Выбор стыка",
+  "placingHardware": "Размещение крепежа",
   "@screwEntryThickness": {"placeholders": {"part": {"type": "String"}, "value": {"type": "String"}}},
   "@fittingHoleNumber": {"placeholders": {"number": {"type": "int"}}},
   "fittingHoleDepth": "Глубина отверстия",
@@ -70,7 +74,7 @@
   "fittingFace": "Пласть",
   "fittingEdge": "Торец",
   "fittingInvalid": "Проверьте название, размеры и отверстия.",
-  "fittingDepthNeeded": "Для этой схемы нужна глубина сверления. Укажите её в поле «Общая глубина».",
+  "fittingDepthNeeded": "Для установки задайте глубину сверления.",
   "fittingSurfaceNeeded": "Поверхность для этого крепежа — {surface}.",
   "fittingLoadError": "Не удалось прочитать библиотеку крепежей.",
   "fittingAddPoint": "Укажите точку внутри контура крепежа.",
@@ -323,6 +327,9 @@
   "insideAngle": "Внутренний угол",
   "fitToWindow": "Вписать в окно",
   "explodedView": "Взрыв-схема",
+  "explosionSpacing": "Разнесение",
+  "showAssembledModel": "Показать сборку",
+  "hideAssembledModel": "Скрыть сборку",
   "fitShortcut": "Вписать в окно · {shortcut}",
   "@fitShortcut": {
     "placeholders": {

@@ -12,6 +12,62 @@ class AppLocalizationsKy extends AppLocalizations {
   AppLocalizationsKy([String locale = 'ky']) : super(locale);
 
   @override
+  String get hideFittings => 'Бирикмелерди жашыруу';
+
+  @override
+  String get showFittings => 'Бирикмелерди көрсөтүү';
+
+  @override
+  String get selectJoint => 'Бирикмени тандоо';
+
+  @override
+  String get placingHardware => 'Бекиткич орнотуу';
+
+  @override
+  String get fittingHoleDepth => 'Тешиктин тереңдиги';
+
+  @override
+  String get fittingDrillDepth => 'Бургулоо тереңдиги';
+
+  @override
+  String get fittingOutside =>
+      'Тешиктин борбору бекиткичтин контурунан тышкары.';
+
+  @override
+  String get fittingToCenter => 'Борборго';
+
+  @override
+  String fittingHoleNumber(int number) {
+    return '$number-тешик';
+  }
+
+  @override
+  String screwEntryThickness(String part, String value) {
+    return 'Бурама калыңдыгы $value мм болгон «$part» тетигинен өтөт. Узунураак бурама тандаңыз.';
+  }
+
+  @override
+  String get measureDatum => 'Базадан';
+
+  @override
+  String get measureEdges => 'Четтерге чейин';
+
+  @override
+  String get measureNeighbor => 'Жакынкысына чейин';
+
+  @override
+  String get jointCenterline => 'Борбордук сызык';
+
+  @override
+  String get jointCenter => 'Бирикменин борбору';
+
+  @override
+  String get snapStepCenters => 'Кадам жана борборлор';
+
+  @override
+  String get snapStepOnly => 'Кадам гана';
+
+  @override
   String get layFaceDown => 'Ушул бетин ылдый каратып коюу';
 
   @override
@@ -132,7 +188,7 @@ class AppLocalizationsKy extends AppLocalizations {
 
   @override
   String get fittingDepthNeeded =>
-      'Бул схемага бургулоо тереңдиги керек. Редактордогу «Жалпы тереңдик» талаасын толтуруңуз.';
+      'Бекиткичти орнотуу үчүн бургулоо тереңдигин киргизиңиз.';
 
   @override
   String fittingSurfaceNeeded(String surface) {
@@ -144,12 +200,11 @@ class AppLocalizationsKy extends AppLocalizations {
       'Бекиткичтер китепканасын окуу мүмкүн болгон жок.';
 
   @override
-  String get fittingAddPoint =>
-      'Тешиктин борборун кошуу үчүн схеманы чыкылдатыңыз.';
+  String get fittingAddPoint => 'Бекиткичтин контурунун ичинен чекит тандаңыз.';
 
   @override
   String get fittingOriginHint =>
-      '0 — орнотуу чекити. X оңго, Y ылдый багытталган. Түзөтүү үчүн тешикти чыкылдатыңыз.';
+      'Тешикти жылдырыңыз же сол жана үстүңкү четтерден аралыкты киргизиңиз.';
 
   @override
   String get editConnection => 'Өзгөртүү';
@@ -562,6 +617,15 @@ class AppLocalizationsKy extends AppLocalizations {
 
   @override
   String get explodedView => 'Тетиктердин ажыратылган көрүнүшү';
+
+  @override
+  String get explosionSpacing => 'Тетиктердин аралыгы';
+
+  @override
+  String get showAssembledModel => 'Чогултулган моделди көрсөтүү';
+
+  @override
+  String get hideAssembledModel => 'Чогултулган моделди жашыруу';
 
   @override
   String fitShortcut(Object shortcut) {

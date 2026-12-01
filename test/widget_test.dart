@@ -917,74 +917,90 @@ void main() {
     },
   );
 
-  testWidgets('Offset fields guide the rear lower left of a part or group', (
-    t,
-  ) async {
-    await t.binding.setSurfaceSize(const Size(1320, 900));
-    addTearDown(() => t.binding.setSurfaceSize(null));
-    final project = Project.bench().rotate({9}, axis(2), 30);
-    final e = Editor(project)
-      ..select(9)
-      ..setView(ViewAngle.top);
-    await t.pumpWidget(NeprostoApp(editor: e));
-    await t.pumpAndSettle();
-    final drawing = find.byKey(const Key('drawing'));
-    DrawingPainter painter() =>
-        t.widget<CustomPaint>(drawing).painter! as DrawingPainter;
-    Finder field(int dim) => find.byKey(ValueKey('position-$dim'));
-    expect(painter().positionGuide, isNull);
-    await t.ensureVisible(field(0));
-    await t.tap(field(0));
-    await t.pumpAndSettle();
-    final bounds = Bounds3.points(e.single!.corners);
-    final origin = Vector3(bounds.low.x, bounds.high.y, bounds.low.z);
-    final offsets = [origin.x, 360 - origin.y, origin.z];
-    for (var dim = 0; dim < 3; dim++) {
-      if (dim > 0) {
-        await t.sendKeyEvent(LogicalKeyboardKey.tab);
-        await t.pumpAndSettle();
+  testWidgets(
+    'Offset fields measure from the reference plane to a part or group',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(1320, 900));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final project = Project.bench().rotate({9}, axis(2), 30);
+      final e = Editor(project)
+        ..select(9)
+        ..setView(ViewAngle.top);
+      await t.pumpWidget(NeprostoApp(editor: e));
+      await t.pumpAndSettle();
+      final drawing = find.byKey(const Key('drawing'));
+      DrawingPainter painter() =>
+          t.widget<CustomPaint>(drawing).painter! as DrawingPainter;
+      Finder field(int dim) => find.byKey(ValueKey('position-$dim'));
+      expect(painter().positionGuide, isNull);
+      await t.ensureVisible(field(0));
+      await t.tap(field(0));
+      await t.pumpAndSettle();
+      final bounds = Bounds3.points(e.single!.corners);
+      final origin = Vector3(bounds.low.x, bounds.high.y, bounds.low.z);
+      final offsets = [origin.x, 360 - origin.y, origin.z];
+      for (var dim = 0; dim < 3; dim++) {
+        if (dim > 0) {
+          await t.sendKeyEvent(LogicalKeyboardKey.tab);
+          await t.pumpAndSettle();
+        }
+        final guide = painter().positionGuide!;
+        expect(guide.axis, dim);
+        expect(guide.to[dim], origin[dim]);
+        expect(e.single!.corners, contains(guide.to));
+        expect(guide.from[dim], closeTo(dim == 1 ? project.rearY : 0, .001));
+        expect(guide.to - guide.from, offsetDirection(dim) * offsets[dim]);
+        final input = find.descendant(
+          of: field(dim),
+          matching: find.byType(EditableText),
+        );
+        expect(
+          t.widget<EditableText>(input).controller.text,
+          e.lengthInput.format(offsets[dim]),
+        );
+        final start = painter().project(guide.from),
+            end = painter().project(guide.to);
+        final color = painter().colors.axisColor(dim).toARGB32();
+        for (final (method, first, second) in [
+          (#drawLine, start, end),
+          (#drawCircle, start, 5.0),
+          (#drawCircle, end, 3.0),
+        ]) {
+          expect(
+            t.renderObject(drawing),
+            paints..something(
+              (call, args) =>
+                  call == method &&
+                  args[0] == first &&
+                  args[1] == second &&
+                  (args[2] as Paint).color.toARGB32() == color,
+            ),
+          );
+        }
       }
-      expect(painter().positionGuide, (axis: dim, origin: origin));
-      final input = find.descendant(
-        of: field(dim),
-        matching: find.byType(EditableText),
-      );
-      expect(
-        t.widget<EditableText>(input).controller.text,
-        e.lengthInput.format(offsets[dim]),
-      );
-      final center = painter().project(origin);
-      expect(
-        t.renderObject(drawing),
-        paints..something(
-          (method, args) =>
-              method == #drawCircle &&
-              ((args[0] as Offset) - center).distance < .001 &&
-              args[1] == (dim == 2 ? 6 : 3.5) &&
-              (args[2] as Paint).color.toARGB32() ==
-                  painter().colors.axisColor(dim).toARGB32(),
-        ),
-      );
-    }
-    await t.testTextInput.receiveAction(TextInputAction.done);
-    await t.pumpAndSettle();
-    expect(painter().positionGuide, isNull);
-    expect(e.canUndo, isFalse);
-    e.select(5, multi: true);
-    await t.pumpAndSettle();
-    await t.ensureVisible(field(1));
-    await t.tap(field(1));
-    await t.pumpAndSettle();
-    final group = Bounds3.points(e.selected.expand((b) => b.corners));
-    final corner = Vector3(group.low.x, group.high.y, group.low.z);
-    expect(painter().positionGuide, (axis: 1, origin: corner));
-    await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-    await t.pumpAndSettle();
-    final moved = painter().positionGuide!;
-    expect(moved.axis, 1);
-    final expected = corner.clone()..y = 360 - ((360 - corner.y).round() + 1);
-    expect(moved.origin.distanceTo(expected), lessThan(.001));
-  });
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pumpAndSettle();
+      expect(painter().positionGuide, isNull);
+      expect(e.canUndo, isFalse);
+      e.select(5, multi: true);
+      await t.pumpAndSettle();
+      await t.ensureVisible(field(1));
+      await t.tap(field(1));
+      await t.pumpAndSettle();
+      final group = Bounds3.points(e.selected.expand((b) => b.corners));
+      final guide = painter().positionGuide!;
+      expect(guide.axis, 1);
+      expect(guide.from.y, project.rearY);
+      expect(guide.to.y, group.high.y);
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await t.pumpAndSettle();
+      final moved = painter().positionGuide!;
+      expect(moved.axis, 1);
+      final expected = guide.to.clone()
+        ..y = 360 - ((360 - guide.to.y).round() + 1);
+      expect(moved.to.distanceTo(expected), lessThan(.001));
+    },
+  );
 
   testWidgets(
     'Align to reference joins a corner and an edge midpoint in either order',
@@ -1504,6 +1520,9 @@ void main() {
       );
       await open();
       expect(e.highlightedSize, 0);
+      DrawingPainter painter() =>
+          t.widget<CustomPaint>(d).painter! as DrawingPainter;
+      expect(painter().positionGuide, isNull);
       expect(find.text('Тип детали'), findsNothing);
       for (final (i, label) in [
         'X · слева',
@@ -1553,13 +1572,25 @@ void main() {
       expect(t.widget<DeskButton>(apply).onPressed, isNull);
       await t.enterText(input(1), '84');
       await t.enterText(position(0), '-15');
+      await t.pumpAndSettle();
+      final left = painter().positionGuide!;
+      expect(left.axis, 0);
+      expect(left.from.x, 0);
+      expect(left.to.x, -15);
+      expect(
+        painter().scene.project.byId[e.single!.id]!.corners,
+        contains(left.to),
+      );
       await t.enterText(position(1), '1/0');
       await t.pump();
+      expect(painter().positionGuide!.axis, 1);
       expect(t.widget<DeskButton>(apply).onPressed, isNull);
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pumpAndSettle();
       expect(find.byType(DeskDialog), findsNothing);
       expect(e.project, same(before));
+      expect(painter().positionGuide, isNull);
+      expect(painter().scene.project, same(before));
       await open();
       expect(t.widget<DeskTextField>(input(2)).enabled, true);
       await t.enterText(position(1), '300+3');
@@ -1575,8 +1606,15 @@ void main() {
       );
       await t.enterText(position(0), '-15');
       await t.enterText(position(2), '420');
+      await t.pumpAndSettle();
+      final height = painter().positionGuide!;
+      expect(height.axis, 2);
+      expect(height.from, Vector3(height.to.x, height.to.y, 0));
+      expect(height.to.z, 420);
       expect(e.project, same(before));
       await t.enterText(input(2), '12');
+      await t.pumpAndSettle();
+      expect(painter().positionGuide, isNull);
       await t.testTextInput.receiveAction(TextInputAction.done);
       await t.pumpAndSettle();
       expect(find.byType(DeskDialog), findsNothing);

@@ -44,9 +44,13 @@ class PartContact {
   );
 
   bool get isSurface => face >= 4 && mateFace >= 4;
-  bool get timberJoint => part.material == PartMaterial.wood && mate.material == PartMaterial.wood;
+  bool get timberJoint =>
+      part.material == PartMaterial.wood && mate.material == PartMaterial.wood;
   bool usesBothAxes(FittingChoice choice) =>
-      isSurface || timberJoint && (choice.kind == ConnectionKind.dowel || choice.kind == ConnectionKind.woodScrew);
+      isSurface ||
+      timberJoint &&
+          (choice.kind == ConnectionKind.dowel ||
+              choice.kind == ConnectionKind.woodScrew);
   Vector3 defaultBase(FittingChoice choice, bool back) {
     if (usesBothAxes(choice)) {
       return overlap.reduce((a, b) => (a - b).dot(along + across) <= 0 ? a : b);
@@ -54,6 +58,7 @@ class PartContact {
     final row = rowCenter(choice, back);
     return row + along * (limits(row, along)?.$1 ?? 0);
   }
+
   late final Vector3 normal = part.faceNormal(face);
   late final Vector3 along = face < 2 ? part.across : part.along;
   late final Vector3 across = face < 4 ? part.up : part.across;
@@ -194,8 +199,11 @@ class PartContact {
                 part.finish.texture == PartTexture.plywood),
       ConnectionKind.saved => false,
       ConnectionKind.woodScrew =>
-        f.pilot.isFinite && f.pilot > 0 && f.pilot < diameter &&
-        f.length - otherDepth >= diameter && f.length - otherDepth <= depth - 2,
+        f.pilot.isFinite &&
+            f.pilot > 0 &&
+            f.pilot < diameter &&
+            f.length - otherDepth >= diameter &&
+            f.length - otherDepth <= depth - 2,
     };
   }
 
@@ -343,15 +351,7 @@ class PartContact {
       case ConnectionKind.woodScrew:
         final screw = f.kind == ConnectionKind.woodScrew;
         final bit = screw ? EdgeHoleKind.woodScrew : EdgeHoleKind.confirmat;
-        _addBore(
-          first,
-          part,
-          face,
-          point,
-          f.pilot,
-          f.length - otherDepth,
-          bit,
-        );
+        _addBore(first, part, face, point, f.pilot, f.length - otherDepth, bit);
         _addBore(second, mate, mateFace ^ 1, point, f.diameter, null, bit);
       case ConnectionKind.minifix:
         final maxi = f.maxifix;

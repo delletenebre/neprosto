@@ -14,12 +14,21 @@ bool get _freeConnection =>
     HardwareKeyboard.instance.isControlPressed;
 
 class _ConnectionPlacement {
-  _ConnectionPlacement(this.scene, this.contact, this.editor, this.pointer);
+  _ConnectionPlacement(
+    this.scene,
+    this.contact,
+    this.editor,
+    this.pointer, {
+    this.inspected,
+  });
+  final InstalledConnection? inspected;
   final Scene scene;
   final PartContact contact;
   final Editor editor;
   final Offset? pointer;
-  late final fitting = editor.connectionFittings[_connectionClick]!;
+  late final fitting =
+      inspected?.choice(editor.project, editor.fittingLibrary) ??
+      editor.connectionFittings[_connectionClick]!;
   late final twoAxes = contact.usesBothAxes(fitting);
   late final center = contact.rowCenter(fitting, editor.connectionBack);
   late final limits = contact.limits(center, contact.along);
@@ -28,7 +37,9 @@ class _ConnectionPlacement {
   late final double pitch = editor.connectionRuler.pitch;
   late final Vector3? rowAxis = _rowAxis();
   Vector3? _rowAxis() {
-    if (!twoAxes || !editor.snapConnectionCenters || _freeConnection) return null;
+    if (!twoAxes || !editor.snapConnectionCenters || _freeConnection) {
+      return null;
+    }
     final u = limits, v = contact.limits(center, contact.across);
     if (u == null || v == null) return null;
     final w = u.$2 - u.$1, h = v.$2 - v.$1;
@@ -36,11 +47,16 @@ class _ConnectionPlacement {
     if (h >= 2 * w) return contact.across;
     return null;
   }
+
   Vector3 get rowOrigin {
     final last = editor.connectionRowOrigin;
-    return (last != null && contact.marks.any((m) => m.distanceToSquared(last) < 1e-8)
-       ? last : contact.marks.lastOrNull) ?? center;
+    return (last != null &&
+                contact.marks.any((m) => m.distanceToSquared(last) < 1e-8)
+            ? last
+            : contact.marks.lastOrNull) ??
+        center;
   }
+
   late final Vector3 base =
       editor.connectionDatum ??
       contact.defaultBase(fitting, editor.connectionBack);
@@ -51,7 +67,9 @@ class _ConnectionPlacement {
   Vector3? pick(Offset? at, {bool choosingDatum = false}) {
     if (at == null || limits == null) return null;
     final axis = choosingDatum ? null : rowAxis;
-    if (twoAxes && axis == null && contact.normal.dot(scene.camera.towardEye(center)).abs() > .015) {
+    if (twoAxes &&
+        axis == null &&
+        contact.normal.dot(scene.camera.towardEye(center)).abs() > .015) {
       final plane = WorkPlane('', center, contact.along, contact.across);
       final p = scene.camera.onPlane(at, scene.size, plane);
       return p != null && contact.contains(p) ? p : null;
@@ -75,7 +93,7 @@ class _ConnectionPlacement {
     }
     final f0 = scene.camera.projectionFactor(from),
         f1 = scene.camera.projectionFactor(to);
-    return from + (to - from) * (t * f0 / (t * f0 + (1 - t) * f1));
+    return from + (to - from) * (t * f1 / ((1 - t) * f0 + t * f1));
   }
 
   final centeredAxes = <Vector3>[];
@@ -90,15 +108,20 @@ class _ConnectionPlacement {
       final first = editor.connectionRuler.first;
       // On angled overlaps either axis can extend below the default datum.
       final n = math.max(0, ((d.abs() - first) / pitch).round());
-      final stepOffset = custom ? (d / pitch).round() * pitch - d :
-          (d < 0 ? -1 : 1) * (first + n * pitch) - d;
+      final stepOffset = custom
+          ? (d / pitch).round() * pitch - d
+          : (d < 0 ? -1 : 1) * (first + n * pitch) - d;
       if (editor.snapConnectionCenters) {
         final near = (screen(p + axis * toCenter) - screen(p)).distance <= 10;
         final bounds = contact.limits(p, axis);
         final halfWidth = fitting is ConnectionFitting
-            ? contact.diameterFor(fitting as ConnectionFitting) / 2 : 0.0;
+            ? contact.diameterFor(fitting as ConnectionFitting) / 2
+            : 0.0;
         // A narrow rail can be entirely before the first ruler mark.
-        final noMark = !custom && bounds != null && d + bounds.$2 < first + halfWidth &&
+        final noMark =
+            !custom &&
+            bounds != null &&
+            d + bounds.$2 < first + halfWidth &&
             d + bounds.$1 > -first - halfWidth;
         if (near || noMark) {
           centeredAxes.add(axis);
@@ -119,11 +142,14 @@ class _ConnectionPlacement {
       : contact.bore(fitting, point!, back: editor.connectionBack);
   double distance(Vector3 a, Vector3 b) =>
       twoAxes ? a.distanceTo(b) : (a - b).dot(contact.along).abs();
-  late final nearest = point == null || contact.marks.isEmpty
-      ? null
-      : contact.marks.reduce(
-          (a, b) => distance(point!, a) <= distance(point!, b) ? a : b,
-        );
+  Vector3? nearestTo(Vector3 p, {required bool installed}) {
+    final marks = contact.marks.where(
+      (m) => !installed || m.distanceToSquared(p) > 1e-8,
+    );
+    return marks.isEmpty
+        ? null
+        : marks.reduce((a, b) => distance(p, a) <= distance(p, b) ? a : b);
+  }
 
   List<String> measurements(Vector3 at, {bool installed = false}) {
     final unit = editor.displayUnit;
@@ -131,10 +157,12 @@ class _ConnectionPlacement {
     final edges = [
       for (final axis in [contact.along, if (twoAxes) contact.across])
         if (contact.limits(at, axis) case final bounds?) ...[
-          measure(bounds.$1.abs()), measure(bounds.$2.abs()),
+          measure(bounds.$1.abs()),
+          measure(bounds.$2.abs()),
         ],
     ];
-    final distances = contact.marks.where((p) => !installed || p.distanceToSquared(at) > 1e-8)
+    final distances = contact.marks
+        .where((p) => !installed || p.distanceToSquared(at) > 1e-8)
         .map((p) => distance(p, at));
     return [
       '${editorStrings.connectionEdges} · ${edges.join(' / ')}',
@@ -194,8 +222,13 @@ class _ConnectionScalePainter extends CustomPainter {
     if (view.rowAxis case final axis?) {
       final range = contact.limits(view.rowOrigin, axis);
       if (range != null) {
-        canvas.drawLine(view.screen(view.rowOrigin + axis * range.$1), view.screen(view.rowOrigin + axis * range.$2),
-            Paint()..color = colors.accent..strokeWidth = 1.4);
+        canvas.drawLine(
+          view.screen(view.rowOrigin + axis * range.$1),
+          view.screen(view.rowOrigin + axis * range.$2),
+          Paint()
+            ..color = colors.accent
+            ..strokeWidth = 1.4,
+        );
       }
     }
     if (view.editor.snapConnectionCenters && !_freeConnection) {
@@ -204,9 +237,14 @@ class _ConnectionScalePainter extends CustomPainter {
         final interval = contact.limits(view.center, other);
         if (interval == null) continue;
         final snapped = view.centeredAxes.contains(axis);
-        final guide = Paint()..color = colors.accent.withValues(alpha: snapped ? .95 : .35)
-            ..strokeWidth = snapped ? 1.75 : 1;
-        canvas.drawLine(view.screen(view.center + other * interval.$1), view.screen(view.center + other * interval.$2), guide);
+        final guide = Paint()
+          ..color = colors.accent.withValues(alpha: snapped ? .95 : .35)
+          ..strokeWidth = snapped ? 1.75 : 1;
+        canvas.drawLine(
+          view.screen(view.center + other * interval.$1),
+          view.screen(view.center + other * interval.$2),
+          guide,
+        );
       }
       canvas.drawCircle(view.screen(view.center), 3, pen);
     }
@@ -216,35 +254,8 @@ class _ConnectionScalePainter extends CustomPainter {
       Paint()..color = colors.field,
     );
     canvas.drawRect(Rect.fromCenter(center: base, width: 8, height: 8), pen);
-    if (p == null) return;
+    if (p == null || view.editor.selectedFitting != null) return;
     final at = view.screen(p);
-    if (view.nearest case final near?) {
-      final previous = view.screen(near);
-      final span = at - previous;
-      if (span.distance >= 6) {
-        var normal = Offset(-span.dy, span.dx) / span.distance;
-        if (normal.dx < 0 || normal.dx == 0 && normal.dy > 0) normal = -normal;
-        final offset = normal * 14;
-        canvas.drawLine(at + offset, previous + offset, pen);
-        for (final end in [at, previous]) {
-          canvas.drawLine(end + normal * 5, end + normal * 18, pen);
-        }
-        final unit = view.editor.displayUnit;
-        final label = TextPainter(
-          text: TextSpan(text: '${unit.format(view.distance(p, near), digits: 2)} ${unit.symbol}',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: colors.ink)),
-          textDirection: TextDirection.ltr,
-        )..layout(maxWidth: size.width);
-        final extent = Offset(label.width + 10, label.height + 4);
-        final target = (at + previous) * .5 + normal * (18 + .5 * (normal.dx.abs() * extent.dx + normal.dy.abs() * extent.dy));
-        final origin = Offset((target.dx - extent.dx / 2).clamp(0, math.max(0.0, size.width - extent.dx)).toDouble(),
-            (target.dy - extent.dy / 2).clamp(0, math.max(0.0, size.height - extent.dy)).toDouble());
-        final rect = RRect.fromRectAndRadius(origin & Size(extent.dx, extent.dy), const Radius.circular(4));
-        canvas.drawRRect(rect, Paint()..color = colors.field.withValues(alpha: .96));
-        label.paint(canvas, origin + const Offset(5, 2));
-        label.dispose();
-      }
-    }
     final drilling = view.drilling!;
     pen
       ..color = drilling.issue == null ? colors.accent : colors.danger
@@ -273,44 +284,152 @@ class _ConnectionScalePainter extends CustomPainter {
   bool shouldRepaint(_ConnectionScalePainter oldDelegate) => true;
 }
 
+class _ConnectionDimensionPainter extends CustomPainter {
+  const _ConnectionDimensionPainter(this.view, this.colors, this.textStyle);
+  final _ConnectionPlacement view;
+  final EditorPalette colors;
+  final TextStyle textStyle;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = view.point, contact = view.contact;
+    final pen = Paint()
+      ..color = colors.accent
+      ..strokeWidth = 1;
+    final selected = view.editor.selectedFitting;
+    final measured = selected?.position ?? p;
+    final occupied = <Rect>[];
+    void dimension(Vector3 p, Vector3 near) {
+      final previous = view.screen(near);
+      final at = view.screen(p);
+      final span = at - previous;
+      if (span.distance >= 1) {
+        var normal = Offset(-span.dy, span.dx) / span.distance;
+        if (normal.dx < 0 || normal.dx == 0 && normal.dy > 0) normal = -normal;
+        final offset = normal * 14;
+        canvas.drawLine(at + offset, previous + offset, pen);
+        for (final end in [at, previous]) {
+          canvas.drawLine(end + normal * 5, end + normal * 18, pen);
+        }
+        final unit = view.editor.displayUnit;
+        final label = TextPainter(
+          text: TextSpan(
+            text:
+                '${unit.format(p.distanceTo(near), digits: 2)} ${unit.symbol}',
+            style: textStyle.copyWith(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: colors.ink,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout(maxWidth: size.width);
+        final extent = Offset(label.width + 10, label.height + 4);
+        final target =
+            (at + previous) * .5 +
+            normal *
+                (18 +
+                    .5 *
+                        (normal.dx.abs() * extent.dx +
+                            normal.dy.abs() * extent.dy));
+        var origin = Offset(
+          (target.dx - extent.dx / 2)
+              .clamp(0, math.max(0.0, size.width - extent.dx))
+              .toDouble(),
+          (target.dy - extent.dy / 2)
+              .clamp(0, math.max(0.0, size.height - extent.dy))
+              .toDouble(),
+        );
+        for (final used in occupied) {
+          if (used.overlaps(origin & Size(extent.dx, extent.dy))) {
+            origin = Offset(
+              origin.dx,
+              (used.bottom + 3)
+                  .clamp(0, math.max(0.0, size.height - extent.dy))
+                  .toDouble(),
+            );
+          }
+        }
+        occupied.add(origin & Size(extent.dx, extent.dy));
+        final rect = RRect.fromRectAndRadius(
+          origin & Size(extent.dx, extent.dy),
+          const Radius.circular(4),
+        );
+        canvas.drawRRect(
+          rect,
+          Paint()..color = colors.field.withValues(alpha: .96),
+        );
+        label.paint(canvas, origin + const Offset(5, 2));
+        label.dispose();
+      }
+    }
+
+    if (measured != null) {
+      switch (view.editor.connectionMeasure) {
+        case ConnectionMeasure.nearest:
+          final neighbor = view.nearestTo(
+            measured,
+            installed: selected != null,
+          );
+          if (neighbor != null) dimension(measured, neighbor);
+        case ConnectionMeasure.datum:
+          dimension(measured, view.base);
+        case ConnectionMeasure.edges:
+          for (final axis in [
+            contact.along,
+            if (view.twoAxes) contact.across,
+          ]) {
+            final span = contact.limits(measured, axis);
+            if (span == null) continue;
+            dimension(measured, measured + axis * span.$1);
+            dimension(measured, measured + axis * span.$2);
+          }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ConnectionDimensionPainter oldDelegate) => true;
+}
+
 class _ConnectionReadout extends StatelessWidget {
   const _ConnectionReadout(this.view);
   final _ConnectionPlacement view;
-
   @override
   Widget build(BuildContext context) {
     final p = view.point;
-    return DecoratedBox(
-      key: const ValueKey('connection-readout'),
-      decoration: BoxDecoration(
-        color: context.colors.field,
-        border: Border.all(color: context.colors.line),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Align(alignment: AlignmentDirectional.centerStart, widthFactor: 1, child:
-              DeskSegments(view.editor.snapConnectionCenters, {false: context.strings.snapStepOnly, true: context.strings.snapStepCenters}, (value) {
-                view.editor.snapConnectionCenters = value;
-                view.editor.refresh();
-              }, key: const ValueKey('connection-snap-mode'))),
-            Text(
-              '${_connectionClick.label} · ${view.fitting.label}',
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            if (p != null) ...[
-              if (view.centeredAxes.isNotEmpty)
-                Text(view.centeredAxes.length == (view.twoAxes ? 2 : 1) ? context.strings.jointCenter : context.strings.jointCenterline,
-                  style: TextStyle(color: context.colors.accent)),
-              for (final line in view.measurements(p)) Text(line),
-              if (view.drilling?.issue case final issue?)
-                Text(issue, style: TextStyle(color: context.colors.danger)),
+    return Semantics(
+      label: p == null ? null : view.measurements(p).join('. '),
+      child: DecoratedBox(
+        key: const ValueKey('connection-readout'),
+        decoration: BoxDecoration(
+          color: context.colors.field,
+          border: Border.all(color: context.colors.line),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${_connectionClick.label} · ${view.fitting.label}',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              if (p != null) ...[
+                if (view.centeredAxes.isNotEmpty)
+                  Text(
+                    view.centeredAxes.length == (view.twoAxes ? 2 : 1)
+                        ? context.strings.jointCenter
+                        : context.strings.jointCenterline,
+                    style: TextStyle(color: context.colors.accent),
+                  ),
+
+                if (view.drilling?.issue case final issue?)
+                  Text(issue, style: TextStyle(color: context.colors.danger)),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -334,52 +453,126 @@ class _SelectedConnectionActions extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, spacing: 5, children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 5,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 5,
           children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 5,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  fitting.label,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                DeskButton(
+                  onPressed: () => editInstalledConnection(context, editor),
+                  child: Text(s.editConnection),
+                ),
+                DeskButton(
+                  plain: true,
+                  onPressed: () {
+                    if (editor.selectedContact != null) {
+                      editor.connectionRowOrigin = fitting.position;
+                      editor.selectedFitting = null;
+                      editor.refresh();
+                    } else {
+                      showPanelHoles(
+                        context,
+                        editor,
+                        editor.project.byId[fitting.refs.keys.first]!,
+                        spatial: true,
+                      );
+                    }
+                  },
+                  child: Text(s.addConnectionHere),
+                ),
+                DeskButton(
+                  plain: true,
+                  onPressed: editor.deleteFitting,
+                  child: Text(
+                    s.delete,
+                    style: TextStyle(color: context.colors.danger),
+                  ),
+                ),
+              ],
+            ),
+            if (view != null) ConnectionMeasureControl(editor),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ConnectionModeBar extends StatelessWidget {
+  const _ConnectionModeBar(this.editor, this.inspectorVisible);
+  final Editor editor;
+  final bool inspectorVisible;
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final title = editor.selectedFitting != null
+        ? s.editConnectionTitle
+        : editor.placingConnections
+        ? s.placingHardware
+        : s.selectJoint;
+    return DecoratedBox(
+      key: const ValueKey('connection-mode'),
+      decoration: BoxDecoration(
+        color: EditorPalette.highlight,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
+          children: [
+            const Icon(Icons.link, size: 16, color: EditorPalette.onHighlight),
             Text(
-              fitting.label,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            DeskButton(
-              onPressed: () => editInstalledConnection(context, editor),
-              child: Text(s.editConnection),
-            ),
-            DeskButton(
-              plain: true,
-              onPressed: () {
-                if (editor.selectedContact != null) {
-                  editor.connectionRowOrigin = fitting.position;
-                  editor.selectedFitting = null;
-                  editor.refresh();
-                } else {
-                  showPanelHoles(
-                    context,
-                    editor,
-                    editor.project.byId[fitting.refs.keys.first]!,
-                    spatial: true,
-                  );
-                }
-              },
-              child: Text(s.addConnectionHere),
-            ),
-            DeskButton(
-              plain: true,
-              onPressed: editor.deleteFitting,
-              child: Text(
-                s.delete,
-                style: TextStyle(color: context.colors.danger),
+              title,
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                color: EditorPalette.onHighlight,
               ),
+            ),
+            if (!inspectorVisible)
+              DeskIcon(
+                Icons.tune,
+                s.settings,
+                () => showDeskDialog<void>(
+                  context: context,
+                  builder: (ctx) => DeskDialog(
+                    title: Text(s.connectionsTool),
+                    maxWidth: 340,
+                    content: SizedBox(
+                      height: math.min(
+                        460,
+                        MediaQuery.sizeOf(ctx).height * .65,
+                      ),
+                      child: ListenableBuilder(
+                        listenable: editor,
+                        builder: (_, _) => ConnectionInspector(editor),
+                      ),
+                    ),
+                    actions: [
+                      DeskButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: Text(s.done),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            DeskButton(
+              onPressed: () => editor.setTool(Tool.select),
+              child: Text(s.done),
             ),
           ],
         ),
-        if (view != null) Wrap(spacing: 14, runSpacing: 3, children: [
-          for (final line in view!.measurements(fitting.position, installed: true)) Text(line, style: TextStyle(fontSize: 12, color: context.colors.muted)),
-        ]),
-        ]),
       ),
     );
   }

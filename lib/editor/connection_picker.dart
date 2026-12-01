@@ -11,6 +11,8 @@ import 'model.dart';
 import 'hole_dialog.dart';
 import 'palette.dart';
 
+part 'connection_inspector.dart';
+
 typedef _Setup = ({
   Map<ConnectionClick, FittingChoice> fittings,
   bool back,
@@ -72,16 +74,20 @@ Future<void> editInstalledConnection(
   if (result != null &&
       identical(editor.project, original) &&
       identical(editor.selectedFitting, fitting)) {
-    editor.commit(result.$1);
-    final replacement = result.$1.installedConnections
-        .where(
-          (f) =>
-              f.drills.keys.every(editor.selection.contains) &&
-              f.position.distanceToSquared(result.$2) < 1e-8,
-        )
-        .firstOrNull;
-    if (replacement != null) editor.inspectConnection(replacement);
+    _applyFitting(editor, result.$1, result.$2);
   }
+}
+
+void _applyFitting(Editor editor, Project project, Vector3 point) {
+  editor.commit(project);
+  final replacement = project.installedConnections
+      .where(
+        (f) =>
+            f.drills.keys.every(editor.selection.contains) &&
+            f.position.distanceToSquared(point) < 1e-8,
+      )
+      .firstOrNull;
+  if (replacement != null) editor.inspectConnection(replacement);
 }
 
 void pickConnectionPart(BuildContext context, Editor editor, int id) {
@@ -105,9 +111,12 @@ class _ConnectionPicker extends StatefulWidget {
   const _ConnectionPicker(
     this.editor,
     this.contact, {
+    super.key,
+    this.panel = false,
     this.editing,
     this.originalChoice,
   });
+  final bool panel;
   final InstalledConnection? editing;
   final FittingChoice? originalChoice;
   final Editor editor;
@@ -130,7 +139,8 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
   };
   FittingChoice initial(ConnectionClick click) {
     final previous =
-        widget.originalChoice ?? widget.editor.preferredFitting(click, widget.contact);
+        widget.originalChoice ??
+        widget.editor.preferredFitting(click, widget.contact);
     if (previous is ConnectionFitting && widget.contact.supports(previous)) {
       return previous;
     }
@@ -150,7 +160,8 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
         previous;
   }
 
-  late bool back = switch (widget.editing) {
+  late bool back = originalBack;
+  late final originalBack = switch (widget.editing) {
     final f? when f.camPart != null =>
       widget
           .editor
@@ -167,20 +178,22 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
           .back,
     _ => widget.editor.connectionBack,
   };
-  late final startDistance = widget.editing == null
-      ? 0.0
-      : widget.editor.connectionDatum != null
-      ? (widget.editing!.position - widget.editor.connectionDatum!).dot(
-          widget.contact.along,
-        )
-      : -(widget.contact
-                .limits(widget.editing!.position, widget.contact.along)
-                ?.$1 ??
-            0);
+  Vector3 get editBase =>
+      widget.editor.connectionDatum ??
+      widget.contact.defaultBase(widget.originalChoice!, originalBack);
+  double offsetFromBase(Vector3 axis) => widget.editing == null
+      ? 0
+      : (widget.editing!.position - editBase).dot(axis);
+  late final startDistance = offsetFromBase(widget.contact.along);
+  late final startAcross = offsetFromBase(widget.contact.across);
   late final position = LengthEditingController((
     unit: widget.editor.displayUnit,
     increment: null,
   ), startDistance);
+  late final acrossPosition = LengthEditingController((
+    unit: widget.editor.displayUnit,
+    increment: null,
+  ), startAcross);
   late final pitch = LengthEditingController((
     unit: widget.editor.displayUnit,
     increment: null,
@@ -188,8 +201,45 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
   @override
   void dispose() {
     position.dispose();
+    acrossPosition.dispose();
     pitch.dispose();
     super.dispose();
+  }
+
+  ConnectionClick slotInPanel = ConnectionClick.plain;
+  late Map<ConnectionClick, FittingChoice> liveValues =
+      widget.editor.connectionFittings;
+  void changed() {
+    setState(() {});
+    if (widget.panel && widget.editing == null) {
+      final step = pitch.millimeters;
+      final validStep = step != null && step >= .001 && step <= 1e8;
+      widget.editor.hasChosenConnectionFittings = true;
+      widget.editor.beginConnection(
+        choices,
+        back,
+        validStep ? step : widget.editor.connectionRuler.pitch,
+      );
+      liveValues = widget.editor.connectionFittings;
+    }
+  }
+
+  void assign(ConnectionClick click, FittingChoice fitting) {
+    choices[click] = fitting;
+    changed();
+  }
+
+  @override
+  void didUpdateWidget(_ConnectionPicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.panel &&
+        widget.editing == null &&
+        !identical(liveValues, widget.editor.connectionFittings)) {
+      liveValues = widget.editor.connectionFittings;
+      choices.addAll(liveValues);
+      back = widget.editor.connectionBack;
+      pitch.setMillimeters(widget.editor.connectionRuler.pitch);
+    }
   }
 
   Future<void> editSize(
@@ -205,7 +255,7 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
         widget.editing == null ? click : null,
       ),
     );
-    if (result != null && mounted) setState(() => choices[click] = result);
+    if (result != null && mounted) assign(click, result);
   }
 
   void selectKind(ConnectionClick click, ConnectionKind kind) {
@@ -215,9 +265,14 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
         options.where(defaultFittings.values.contains).firstOrNull ??
         options.firstOrNull;
     if (preset != null) {
-      setState(() => choices[click] = preset);
+      assign(click, preset);
     } else {
-      editSize(click, kind == ConnectionKind.woodScrew ? ConnectionFitting.woodScrew : defaultFittings.values.firstWhere((f) => f.kind == kind));
+      editSize(
+        click,
+        kind == ConnectionKind.woodScrew
+            ? ConnectionFitting.woodScrew
+            : defaultFittings.values.firstWhere((f) => f.kind == kind),
+      );
     }
   }
 
@@ -289,12 +344,28 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
                 : null,
             selected: fitting,
             items: [for (final item in sizes) (item, item.sizeLabel)],
-            change: (item) => setState(() => choices[click] = item),
+            change: (item) => assign(click, item),
           )
         : Text(
             fitting.sizeLabel,
             style: TextStyle(fontSize: 12.5, color: context.colors.muted),
           );
+    if (widget.panel) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 6,
+        children: [
+          kindMenu,
+          ?size,
+          if (canCustomize)
+            DeskButton(
+              plain: true,
+              onPressed: () => editSize(click, fitting),
+              child: Text(s.customConnectionSize),
+            ),
+        ],
+      );
+    }
     final fields = width < 285 && size != null
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -361,88 +432,159 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
     final s = context.strings;
     final step = pitch.millimeters;
     final editing = widget.editing, distance = position.millimeters;
-    final replacement = editing != null && distance != null
+    final choice = choices[ConnectionClick.plain]!;
+    final hasAcross = editing != null && widget.contact.usesBothAxes(choice);
+    final across = acrossPosition.millimeters;
+    final dirty =
+        choice != widget.originalChoice ||
+        back != originalBack ||
+        distance != startDistance ||
+        hasAcross && across != startAcross;
+    final replacement =
+        dirty &&
+            editing != null &&
+            distance != null &&
+            (!hasAcross || across != null)
         ? widget.editor.fittingReplacement(
             editing,
-            choices[ConnectionClick.plain]!,
+            choice,
             back,
             distance - startDistance,
+            acrossOffset: hasAcross ? across! - startAcross : 0,
           )
         : null;
-    final active = editing == null
+    final active = editing == null && !widget.panel
         ? choices.values
-        : [choices[ConnectionClick.plain]!];
-    return DeskDialog(
-      maxWidth: 556,
-      title: Text(editing == null ? s.connectionsTool : s.editConnectionTitle),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 10,
-        children: [
+        : [choices[editing == null ? slotInPanel : ConnectionClick.plain]!];
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        Text(
+          '${widget.contact.part.name} · ${widget.contact.mate.name}',
+          style: TextStyle(color: context.colors.muted, fontSize: 12),
+        ),
+        if (active.whereType<FittingTemplate>().any((t) => t.needsDepth))
           Text(
-            '${widget.contact.part.name} · ${widget.contact.mate.name}',
-            style: TextStyle(color: context.colors.muted, fontSize: 12),
+            s.fittingDepthNeeded,
+            style: TextStyle(color: context.colors.muted),
           ),
-          if (active.whereType<FittingTemplate>().any((t) => t.needsDepth))
-            Text(
-              s.fittingDepthNeeded,
-              style: TextStyle(color: context.colors.muted),
+        if (kinds.isEmpty)
+          Text(s.connectionLayoutUnavailable)
+        else ...[
+          if (widget.panel) ...[
+            if (editing == null)
+              DeskSegments(slotInPanel, {
+                ConnectionClick.plain: s.connectionClick,
+                ConnectionClick.alt: 'Alt',
+                ConnectionClick.shift: 'Shift',
+              }, (v) => setState(() => slotInPanel = v)),
+            slot(
+              editing == null ? slotInPanel : ConnectionClick.plain,
+              width: 180,
+              scale: 1,
             ),
-          if (kinds.isEmpty)
-            Text(s.connectionLayoutUnavailable)
-          else ...[
+          ] else
             assignments(),
-            if (replacement?.issue case final issue?)
-              Text(issue, style: TextStyle(color: context.colors.danger)),
-            if (!active.every(widget.contact.supports))
-              Text(
-                s.connectionSizeDoesNotFit,
-                style: TextStyle(color: context.colors.danger),
-              ),
-            if (active.any(
-              (f) =>
-                  f.kind == ConnectionKind.minifix ||
-                  f.kind == ConnectionKind.pocket,
-            ))
-              Row(
-                spacing: 12,
-                children: [
-                  Expanded(child: Text(s.drillingFace)),
-                  Flexible(
-                    child: Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: DeskSegments(back, {
-                        false: s.faceA,
-                        true: s.faceB,
-                      }, (v) => setState(() => back = v)),
-                    ),
-                  ),
-                ],
-              ),
+          if (replacement?.issue case final issue?)
+            Text(issue, style: TextStyle(color: context.colors.danger)),
+          if (!active.every(widget.contact.supports))
+            Text(
+              s.connectionSizeDoesNotFit,
+              style: TextStyle(color: context.colors.danger),
+            ),
+          if (active.any(
+            (f) =>
+                f.kind == ConnectionKind.minifix ||
+                f.kind == ConnectionKind.pocket,
+          ))
             Row(
               spacing: 12,
               children: [
-                Expanded(
-                  child: Text(editing == null ? s.markPitch : s.baseDistance),
-                ),
-                SizedBox(
-                  width: 85,
-                  child: DraftLengthField(
-                    editing == null ? pitch : position,
-                    () => setState(() {}),
-                    key: ValueKey(
-                      editing == null
-                          ? 'connection-tool-pitch'
-                          : 'connection-edit-position',
-                    ),
+                Expanded(child: Text(s.drillingFace)),
+                Flexible(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: DeskSegments(back, {false: s.faceA, true: s.faceB}, (
+                      v,
+                    ) {
+                      back = v;
+                      changed();
+                    }),
                   ),
                 ),
               ],
             ),
-          ],
+          Row(
+            spacing: 12,
+            children: [
+              Expanded(
+                child: Text(
+                  editing == null
+                      ? s.markPitch
+                      : hasAcross
+                      ? 'X · ${s.measureDatum}'
+                      : s.baseDistance,
+                ),
+              ),
+              SizedBox(
+                width: 85,
+                child: DraftLengthField(
+                  editing == null ? pitch : position,
+                  changed,
+                  key: ValueKey(
+                    editing == null
+                        ? 'connection-tool-pitch'
+                        : 'connection-edit-position',
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (hasAcross)
+            Row(
+              spacing: 12,
+              children: [
+                Expanded(child: Text('Y · ${s.measureDatum}')),
+                SizedBox(
+                  width: 85,
+                  child: DraftLengthField(
+                    acrossPosition,
+                    changed,
+                    key: const ValueKey('connection-edit-across'),
+                  ),
+                ),
+              ],
+            ),
         ],
-      ),
+      ],
+    );
+    if (widget.panel) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          content,
+          if (editing != null)
+            DeskButton(
+              primary: true,
+              onPressed: replacement?.project == null
+                  ? null
+                  : () => _applyFitting(
+                      widget.editor,
+                      replacement!.project!,
+                      replacement.point!,
+                    ),
+              child: Text(s.apply),
+            ),
+        ],
+      );
+    }
+    return DeskDialog(
+      maxWidth: 556,
+      title: Text(editing == null ? s.connectionsTool : s.editConnectionTitle),
+      content: content,
       leadingAction: editing != null
           ? null
           : DeskButton(
@@ -539,7 +681,9 @@ class _ConnectionSizeDialogState extends State<_ConnectionSizeDialog> {
   Widget build(BuildContext context) {
     final s = context.strings;
     final base = widget.fitting;
-    final screw = base.kind == ConnectionKind.confirmat || base.kind == ConnectionKind.woodScrew;
+    final screw =
+        base.kind == ConnectionKind.confirmat ||
+        base.kind == ConnectionKind.woodScrew;
     final d = diameter.millimeters,
         l = length.millimeters,
         p = pilot.millimeters;
@@ -567,8 +711,14 @@ class _ConnectionSizeDialogState extends State<_ConnectionSizeDialog> {
       };
       if (!widget.contact.supports(result)) {
         final c = widget.contact;
-        issue = base.kind == ConnectionKind.woodScrew && l - c.mate.size[c.mateFace ~/ 2] < d
-          ? s.screwEntryThickness(c.mate.name, mm(c.mate.size[c.mateFace ~/ 2])) : s.connectionSizeDoesNotFit;
+        issue =
+            base.kind == ConnectionKind.woodScrew &&
+                l - c.mate.size[c.mateFace ~/ 2] < d
+            ? s.screwEntryThickness(
+                c.mate.name,
+                mm(c.mate.size[c.mateFace ~/ 2]),
+              )
+            : s.connectionSizeDoesNotFit;
       }
     }
     final cam = base.kind == ConnectionKind.minifix;
@@ -582,8 +732,7 @@ class _ConnectionSizeDialogState extends State<_ConnectionSizeDialog> {
         children: [
           measure(cam ? s.camHousingDiameter : s.holeDiameter, diameter),
           measure(cam ? s.camCenterInset : s.length, length),
-          if (screw)
-            measure(s.connectionPilotDiameter, pilot),
+          if (screw) measure(s.connectionPilotDiameter, pilot),
           if (issue != null)
             Text(issue, style: TextStyle(color: context.colors.danger)),
         ],

@@ -101,6 +101,108 @@ abstract class AppLocalizations {
     Locale('ru'),
   ];
 
+  /// No description provided for @hideFittings.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скрыть соединения'**
+  String get hideFittings;
+
+  /// No description provided for @showFittings.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показать соединения'**
+  String get showFittings;
+
+  /// No description provided for @selectJoint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбор стыка'**
+  String get selectJoint;
+
+  /// No description provided for @placingHardware.
+  ///
+  /// In ru, this message translates to:
+  /// **'Размещение крепежа'**
+  String get placingHardware;
+
+  /// No description provided for @fittingHoleDepth.
+  ///
+  /// In ru, this message translates to:
+  /// **'Глубина отверстия'**
+  String get fittingHoleDepth;
+
+  /// No description provided for @fittingDrillDepth.
+  ///
+  /// In ru, this message translates to:
+  /// **'Глубина сверления'**
+  String get fittingDrillDepth;
+
+  /// No description provided for @fittingOutside.
+  ///
+  /// In ru, this message translates to:
+  /// **'Центр отверстия находится за контуром крепежа.'**
+  String get fittingOutside;
+
+  /// No description provided for @fittingToCenter.
+  ///
+  /// In ru, this message translates to:
+  /// **'В центр'**
+  String get fittingToCenter;
+
+  /// No description provided for @fittingHoleNumber.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отверстие {number}'**
+  String fittingHoleNumber(int number);
+
+  /// No description provided for @screwEntryThickness.
+  ///
+  /// In ru, this message translates to:
+  /// **'Саморез проходит через деталь «{part}» толщиной {value} мм. Выберите большую длину.'**
+  String screwEntryThickness(String part, String value);
+
+  /// No description provided for @measureDatum.
+  ///
+  /// In ru, this message translates to:
+  /// **'От базы'**
+  String get measureDatum;
+
+  /// No description provided for @measureEdges.
+  ///
+  /// In ru, this message translates to:
+  /// **'До краёв'**
+  String get measureEdges;
+
+  /// No description provided for @measureNeighbor.
+  ///
+  /// In ru, this message translates to:
+  /// **'До соседнего'**
+  String get measureNeighbor;
+
+  /// No description provided for @jointCenterline.
+  ///
+  /// In ru, this message translates to:
+  /// **'Центральная линия'**
+  String get jointCenterline;
+
+  /// No description provided for @jointCenter.
+  ///
+  /// In ru, this message translates to:
+  /// **'Центр стыка'**
+  String get jointCenter;
+
+  /// No description provided for @snapStepCenters.
+  ///
+  /// In ru, this message translates to:
+  /// **'Шаг и центры'**
+  String get snapStepCenters;
+
+  /// No description provided for @snapStepOnly.
+  ///
+  /// In ru, this message translates to:
+  /// **'Только шаг'**
+  String get snapStepOnly;
+
   /// No description provided for @layFaceDown.
   ///
   /// In ru, this message translates to:
@@ -314,7 +416,7 @@ abstract class AppLocalizations {
   /// No description provided for @fittingDepthNeeded.
   ///
   /// In ru, this message translates to:
-  /// **'Для этой схемы нужна глубина сверления. Укажите её в поле «Общая глубина».'**
+  /// **'Для установки задайте глубину сверления.'**
   String get fittingDepthNeeded;
 
   /// No description provided for @fittingSurfaceNeeded.
@@ -332,13 +434,13 @@ abstract class AppLocalizations {
   /// No description provided for @fittingAddPoint.
   ///
   /// In ru, this message translates to:
-  /// **'Щёлкните на схеме, чтобы добавить центр отверстия.'**
+  /// **'Укажите точку внутри контура крепежа.'**
   String get fittingAddPoint;
 
   /// No description provided for @fittingOriginHint.
   ///
   /// In ru, this message translates to:
-  /// **'0 — точка установки. X направлен вправо, Y вниз. Щёлкните отверстие для правки.'**
+  /// **'Перетащите отверстие или задайте отступы от левого и верхнего краёв.'**
   String get fittingOriginHint;
 
   /// No description provided for @editConnection.
@@ -1089,6 +1191,24 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Взрыв-схема'**
   String get explodedView;
+
+  /// No description provided for @explosionSpacing.
+  ///
+  /// In ru, this message translates to:
+  /// **'Разнесение'**
+  String get explosionSpacing;
+
+  /// No description provided for @showAssembledModel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показать сборку'**
+  String get showAssembledModel;
+
+  /// No description provided for @hideAssembledModel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скрыть сборку'**
+  String get hideAssembledModel;
 
   /// No description provided for @fitShortcut.
   ///

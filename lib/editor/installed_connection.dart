@@ -27,7 +27,9 @@ class InstalledConnection {
     return switch (kind) {
       EdgeHoleKind.confirmat || EdgeHoleKind.woodScrew
           when bores.length == 2 && bores.where((d) => d.through).length == 1 =>
-        (kind == EdgeHoleKind.woodScrew ? ConnectionFitting.screw : ConnectionFitting.confirmat)(
+        (kind == EdgeHoleKind.woodScrew
+            ? ConnectionFitting.screw
+            : ConnectionFitting.confirmat)(
           bores.firstWhere((d) => d.through).diameter,
           total,
           bores.firstWhere((d) => !d.through).diameter,
@@ -73,7 +75,9 @@ class InstalledConnection {
     if (drills.length == 2 && all.length == 2) {
       final diameter = all.map((b) => b.diameter).reduce(math.max);
       final total = all.fold(0.0, (sum, bore) => sum + bore.depth);
-      if (kind == EdgeHoleKind.confirmat || kind == EdgeHoleKind.dowel || kind == EdgeHoleKind.woodScrew) {
+      if (kind == EdgeHoleKind.confirmat ||
+          kind == EdgeHoleKind.dowel ||
+          kind == EdgeHoleKind.woodScrew) {
         final length = kind == EdgeHoleKind.dowel ? total - 2 : total;
         return '${kind!.label} · Ø${d(diameter)} × ${d(length)} ${editorStrings.mm}';
       }

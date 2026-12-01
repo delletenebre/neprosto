@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/rendering.dart' show PictureLayer, RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show Slider;
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:neprosto/editor/controller.dart';
 import 'package:neprosto/editor/desktop.dart';
@@ -49,6 +50,14 @@ void main() {
     final preview = find.byWidgetPredicate(
       (w) => w is CustomPaint && w.foregroundPainter is DrawingPainter,
     );
+    final assembled = find.descendant(
+      of: find.byType(DeskDialog),
+      matching: find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is DrawingPainter,
+      ),
+    );
+    Scene assembledScene() =>
+        (t.widget<CustomPaint>(assembled).painter! as DrawingPainter).scene;
     Scene scene() =>
         (t.widget<CustomPaint>(preview).foregroundPainter! as DrawingPainter)
             .scene;
@@ -59,6 +68,11 @@ void main() {
 
     await press(LogicalKeyboardKey.keyP);
     expect(scene().project.byId.keys, [1, 2, 3, 5]);
+    expect(assembledScene().project.beams, project.visibleGeometry.beams);
+    final opacity = t.widget<Opacity>(
+      find.ancestor(of: assembled, matching: find.byType(Opacity)).first,
+    );
+    expect(opacity.opacity, inExclusiveRange(0, 1));
     expect(
       scene().project.byId[1]!.origin,
       isNot(scene().project.byId[2]!.origin),
@@ -71,6 +85,13 @@ void main() {
     await t.drag(preview, const Offset(50, 10), kind: PointerDeviceKind.mouse);
     await t.pumpAndSettle();
     expect(scene().camera.yaw, isNot(yaw));
+    expect(assembledScene().camera, same(scene().camera));
+    final rotated = scene().camera.copy();
+    await t.tap(find.text('Скрыть сборку'));
+    await t.pumpAndSettle();
+    expect(assembled, findsNothing);
+    expect(scene().camera.yaw, rotated.yaw);
+    expect(scene().camera.scale, rotated.scale);
     await press(LogicalKeyboardKey.keyP);
     expect(preview, findsNothing);
     expect(e.camera.yaw, camera.yaw);
@@ -82,6 +103,10 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('Взрыв-схема · P'));
     await t.pumpAndSettle();
+    expect(assembled, findsNothing);
+    await t.tap(find.text('Показать сборку'));
+    await t.pumpAndSettle();
+    expect(assembledScene().project.beams, [project.byId[1], project.byId[3]]);
     expect(scene().project.byId[1]!.origin, isNot(panel.origin));
     expect(scene().project.byId[2], same(project.byId[2]));
     expect(scene().project.byId[3]!.origin, isNot(project.byId[3]!.origin));
@@ -93,10 +118,36 @@ void main() {
 
     e.select(5);
     await press(LogicalKeyboardKey.keyP);
+    expect(assembledScene().project.beams.single, same(project.byId[5]));
     final moved = scene().project.beams.where(
       (part) => part.origin != project.byId[part.id]!.origin,
     );
     expect(moved.single.id, 5);
+    final slider = find.byType(Slider);
+    final original = project.byId[5]!.origin;
+    final travel = scene().project.byId[5]!.origin - original;
+    final initialView = scene().camera.copy();
+    final track = t.getRect(slider);
+    expect(find.text('100%'), findsOneWidget);
+    await t.dragFrom(track.center, Offset(track.width / 2, 0));
+    await t.pumpAndSettle();
+    expect(find.text('200%'), findsOneWidget);
+    expect(scene().project.byId[5]!.origin, original + travel * 2);
+    expect(scene().project.byId[1], same(project.byId[1]));
+    expect(assembledScene().project.byId[5]!.origin, original);
+    expect(scene().camera.target, initialView.target);
+    expect(scene().camera.scale, initialView.scale);
+    await t.dragFrom(
+      track.centerRight - const Offset(1, 0),
+      Offset(-track.width, 0),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('0%'), findsOneWidget);
+    expect(scene().project.byId[5]!.origin, original);
+    await press(LogicalKeyboardKey.keyP);
+    await press(LogicalKeyboardKey.keyP);
+    expect(find.text('0%'), findsOneWidget);
+    expect(scene().project.byId[5]!.origin, original);
     await press(LogicalKeyboardKey.keyP);
     expect(e.project, same(project));
   });

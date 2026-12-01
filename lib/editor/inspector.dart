@@ -11,6 +11,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart'
 import 'assembly.dart';
 import 'joint.dart';
 import 'alignment_panel.dart';
+import 'connection_picker.dart';
 import 'joint_dialog.dart';
 import 'end_cut_dialog.dart';
 import 'rabbet_dialog.dart';
@@ -202,6 +203,7 @@ class Inspector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (e.tool == Tool.connection) return ConnectionInspector(e);
     if (e.tool == Tool.move) return placementPanel(context);
     final part = e.single, selected = e.selected;
     final group = e.selectedGroup;

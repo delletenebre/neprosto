@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui show Vertices, VertexMode;
+import 'dart:ui' as ui show Vertices, VertexMode, ImageFilter;
 import 'dart:ui' show ViewFocusEvent, ViewFocusState;
 
 import 'package:flutter/services.dart';
@@ -90,7 +90,8 @@ class ConnectionInspectionState extends State<ConnectionInspection>
   @override
   void didUpdateWidget(ConnectionInspection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.scene != oldWidget.scene || widget.project != oldWidget.project) {
+    if (widget.scene != oldWidget.scene ||
+        widget.project != oldWidget.project) {
       _cached = null;
       _hitAt = null;
     }
@@ -175,13 +176,17 @@ class ConnectionInspectionState extends State<ConnectionInspection>
     final at = active && (alt || widget.showAll) ? pointer : null;
     final hover = at == null ? null : pick(at);
     final all = widget.showAll;
-    final selection = active && widget.selected != null ?
-        _geometry.where((m) => m.fitting == widget.selected).firstOrNull : null;
+    final selection = active && widget.selected != null
+        ? _geometry.where((m) => m.fitting == widget.selected).firstOrNull
+        : null;
     final bounds = selection?.bounds;
     final showHover = alt && hover != null && hover != widget.selected;
     final label = showHover ? hover : selection?.fitting;
-    final anchor = showHover ? at :
-        bounds != null && bounds.overlaps(Offset.zero & widget.scene.size) ? bounds.topCenter : null;
+    final anchor = showHover
+        ? at
+        : bounds != null && bounds.overlaps(Offset.zero & widget.scene.size)
+        ? selection?.labelAnchor
+        : null;
     return MouseRegion(
       opaque: false,
       onEnter: (e) => track(e.localPosition),
@@ -210,10 +215,20 @@ class ConnectionInspectionState extends State<ConnectionInspection>
                 child: CustomSingleChildLayout(
                   delegate: _FittingLabelPosition(anchor),
                   child: DecoratedBox(
-                    key: ValueKey(showHover ? 'connection-hover-label' : 'selected-fitting-label'),
+                    key: ValueKey(
+                      showHover
+                          ? 'connection-hover-label'
+                          : 'selected-fitting-label',
+                    ),
                     decoration: BoxDecoration(
-                      color: showHover ? context.colors.field : EditorPalette.highlight,
-                      border: Border.all(color: showHover ? context.colors.line : EditorPalette.onHighlight),
+                      color: showHover
+                          ? context.colors.field
+                          : EditorPalette.highlight,
+                      border: Border.all(
+                        color: showHover
+                            ? context.colors.line
+                            : EditorPalette.onHighlight,
+                      ),
                       borderRadius: BorderRadius.circular(5),
                     ),
                     child: Padding(
@@ -226,7 +241,9 @@ class ConnectionInspectionState extends State<ConnectionInspection>
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: showHover ? context.colors.ink : EditorPalette.onHighlight,
+                          color: showHover
+                              ? context.colors.ink
+                              : EditorPalette.onHighlight,
                         ),
                       ),
                     ),
@@ -257,6 +274,37 @@ class _InspectionPainter extends CustomPainter {
     ]) {
       final bounds = mesh.bounds?.inflate(2).intersect(viewport);
       if (bounds == null || bounds.isEmpty || mesh.triangles.isEmpty) continue;
+      if (mesh.fitting == selected) {
+        // Dilate the projected silhouette, then punch out its interior so
+        // the stock remains visible through the highlighted solid.
+        canvas.saveLayer(bounds, Paint());
+        canvas.saveLayer(
+          bounds,
+          Paint()
+            ..imageFilter = ui.ImageFilter.dilate(radiusX: 1.6, radiusY: 1.6)
+            ..colorFilter = const ColorFilter.mode(
+              EditorPalette.onHighlight,
+              BlendMode.srcIn,
+            ),
+        );
+        canvas.drawVertices(mesh.vertices, BlendMode.src, Paint());
+        canvas.restore();
+        canvas.drawVertices(
+          mesh.vertices,
+          BlendMode.src,
+          Paint()..blendMode = BlendMode.dstOut,
+        );
+        canvas.restore();
+        if (mesh.labelAnchor case final tip?) {
+          canvas.drawLine(
+            tip,
+            tip - const Offset(0, 15),
+            Paint()
+              ..color = EditorPalette.onHighlight
+              ..strokeWidth = 1.4,
+          );
+        }
+      }
       canvas.saveLayer(
         bounds,
         Paint()
@@ -264,9 +312,20 @@ class _InspectionPainter extends CustomPainter {
             255,
             255,
             255,
-            mesh.fitting == selected ? .90 : mesh.fitting == hover ? .74 : selected == null ? .44 : .28,
+            mesh.fitting == selected
+                ? .90
+                : mesh.fitting == hover
+                ? .74
+                : selected == null
+                ? .44
+                : .28,
           )
-          ..colorFilter = mesh.fitting == selected ? ColorFilter.mode(EditorPalette.highlight.withValues(alpha: .55), BlendMode.srcATop) : null,
+          ..colorFilter = mesh.fitting == selected
+              ? ColorFilter.mode(
+                  EditorPalette.highlight.withValues(alpha: .55),
+                  BlendMode.srcATop,
+                )
+              : null,
       );
       canvas.drawVertices(
         mesh.vertices,
@@ -274,27 +333,15 @@ class _InspectionPainter extends CustomPainter {
         Paint()..color = const Color(0xffffffff),
       );
       canvas.restore();
-      if (mesh.fitting == selected) {
-        final rect = mesh.bounds!.inflate(3);
-        final path = Path();
-        for (final x in [-1.0, 1.0]) {
-          for (final y in [-1.0, 1.0]) {
-            final corner = rect.center + Offset(x * rect.width / 2, y * rect.height / 2);
-            path.moveTo(corner.dx - x * math.min(6, rect.width / 3), corner.dy);
-            path.lineTo(corner.dx, corner.dy);
-            path.lineTo(corner.dx, corner.dy - y * math.min(6, rect.height / 3));
-          }
-        }
-        final pen = Paint()..style = PaintingStyle.stroke..strokeJoin = StrokeJoin.round;
-        canvas.drawPath(path, pen..color = EditorPalette.onHighlight..strokeWidth = 3);
-        canvas.drawPath(path, pen..color = EditorPalette.highlight..strokeWidth = 1.5);
-      }
     }
   }
 
   @override
   bool shouldRepaint(_InspectionPainter old) =>
-      geometry != old.geometry || selected != old.selected || hover != old.hover || all != old.all;
+      geometry != old.geometry ||
+      selected != old.selected ||
+      hover != old.hover ||
+      all != old.all;
 }
 
 class _FittingLabelPosition extends SingleChildLayoutDelegate {

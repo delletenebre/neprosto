@@ -244,8 +244,13 @@ class _TemplateEditorState extends State<_TemplateEditor> {
     super.dispose();
   }
 
-  Widget field(String label, LengthEditingController c, String key) => SizedBox(
-    width: 100,
+  Widget field(
+    String label,
+    LengthEditingController c,
+    String key, {
+    double width = 100,
+  }) => SizedBox(
+    width: width,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 3,
@@ -321,116 +326,196 @@ class _TemplateEditorState extends State<_TemplateEditor> {
             children: [
               field(s.width, width, 'fitting-width'),
               field(s.fittingHeight, height, 'fitting-height'),
-              field(s.fittingDrillDepth, depth, 'fitting-depth'),
+              field(s.fittingDrillDepth, depth, 'fitting-depth', width: 140),
             ],
           ),
-          LayoutBuilder(builder: (context, box) {
-            final diagram = Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [
-          _FittingDiagram(
-            width: draft.width,
-            height: draft.height,
-            bores: bores,
-            selected: selected,
-            adding: adding,
-            select: select,
-            add: addAt,
-            move: (i, p) => setState(() {
-              rules[i].x.setMillimeters(p.dx);
-              rules[i].y.setMillimeters(p.dy);
-            }),
-          ),
-          Text(
-            adding ? s.fittingAddPoint : s.fittingOriginHint,
-            style: TextStyle(fontSize: 12, color: context.colors.muted),
-          ),
-          Wrap(
-            spacing: 4,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              for (var i = 0; i < rules.length; i++)
-                DeskButton(
-                  key: ValueKey('fitting-hole-$i'),
-                  active: selected == i,
-                  onPressed: () => select(i),
-                  child: Text('${i + 1}'),
-                ),
-              DeskButton(
-                icon: const Icon(CupertinoIcons.plus, size: 15),
-                label: Text(s.addHole),
-                active: adding,
-                onPressed: () => setState(() => adding = !adding),
-              ),
-              DeskIcon(
-                CupertinoIcons.trash,
-                s.delete,
-                rules.length <= 1
-                    ? null
-                    : () => setState(() {
-                        retired.add(rules.removeAt(selected));
-                        selected = math.min(selected, rules.length - 1);
-                        adding = false;
-                      }),
-              ),
-            ],
-          ),
-            ]);
-            final inspector = DecoratedBox(decoration: BoxDecoration(color: context.colors.chrome, borderRadius: BorderRadius.circular(8)),
-              child: Padding(padding: const EdgeInsets.all(10),child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 9, children: [
-                Text(s.fittingHoleNumber(selected + 1), style: const TextStyle(fontWeight: FontWeight.w600)),
-          DeskSegments(rule.surface, {
-            for (final surface in MountSurface.values) surface: surface.label,
-          }, (v) => setState(() => rule.surface = v)),
-          Wrap(
-            spacing: 12,
-            runSpacing: 5,
-            children: [
-              field(s.fromLeft, rule.x, 'rule-x-$selected'),
-              field(s.fromTop, rule.y, 'rule-y-$selected'),
-              field(s.holeDiameter, rule.diameter, 'rule-diameter-$selected'),
-            ],
-          ),
-          Wrap(
-            spacing: 10,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              MenuChoice<_DepthMode>(
-                label: switch (rule.mode) {
-                  _DepthMode.common => depth.millimeters == null ? s.fittingCommonDepth : '${s.fittingHoleDepth} · ${mm(depth.millimeters!)} ${s.mm}',
-                  _DepthMode.custom => s.blindHole,
-                  _DepthMode.through => s.throughHole,
-                },
-                selected: rule.mode,
-                items: [
-                  (_DepthMode.common, s.fittingCommonDepth),
-                  (_DepthMode.custom, s.blindHole),
-                  (_DepthMode.through, s.throughHole),
+          LayoutBuilder(
+            builder: (context, box) {
+              final diagram = Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: [
+                  _FittingDiagram(
+                    width: draft.width,
+                    height: draft.height,
+                    bores: bores,
+                    selected: selected,
+                    adding: adding,
+                    select: select,
+                    add: addAt,
+                    move: (i, p) => setState(() {
+                      rules[i].x.setMillimeters(p.dx);
+                      rules[i].y.setMillimeters(p.dy);
+                    }),
+                  ),
+                  Text(
+                    adding ? s.fittingAddPoint : s.fittingOriginHint,
+                    style: TextStyle(fontSize: 12, color: context.colors.muted),
+                  ),
+                  Wrap(
+                    spacing: 4,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      for (var i = 0; i < rules.length; i++)
+                        DeskButton(
+                          key: ValueKey('fitting-hole-$i'),
+                          active: selected == i,
+                          onPressed: () => select(i),
+                          child: Text('${i + 1}'),
+                        ),
+                      DeskButton(
+                        icon: const Icon(CupertinoIcons.plus, size: 15),
+                        label: Text(s.addHole),
+                        active: adding,
+                        onPressed: () => setState(() => adding = !adding),
+                      ),
+                      DeskIcon(
+                        CupertinoIcons.trash,
+                        s.delete,
+                        rules.length <= 1
+                            ? null
+                            : () => setState(() {
+                                retired.add(rules.removeAt(selected));
+                                selected = math.min(selected, rules.length - 1);
+                                adding = false;
+                              }),
+                      ),
+                    ],
+                  ),
                 ],
-                change: (v) => setState(() {
-                  rule.mode = v;
-                  if (v == _DepthMode.custom &&
-                      rule.depth.millimeters == null) {
-                    rule.depth.setMillimeters(depth.millimeters ?? 10);
-                  }
-                }),
-              ),
-              if (rule.mode == _DepthMode.custom)
-                field(s.rabbetDepth, rule.depth, 'rule-depth-$selected'),
-            ],
+              );
+              final inspector = DecoratedBox(
+                decoration: BoxDecoration(
+                  color: context.colors.chrome,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 9,
+                    children: [
+                      Text(
+                        s.fittingHoleNumber(selected + 1),
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      DeskSegments(rule.surface, {
+                        for (final surface in MountSurface.values)
+                          surface: surface.label,
+                      }, (v) => setState(() => rule.surface = v)),
+                      for (final (label, controller, key) in [
+                        (s.fromLeft, rule.x, 'rule-x-$selected'),
+                        (s.fromTop, rule.y, 'rule-y-$selected'),
+                        (
+                          s.holeDiameter,
+                          rule.diameter,
+                          'rule-diameter-$selected',
+                        ),
+                      ])
+                        Row(
+                          spacing: 8,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                label,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: context.colors.muted,
+                                ),
+                              ),
+                            ),
+                            SizedBox(
+                              width: 82,
+                              child: Semantics(
+                                label: label,
+                                child: DraftLengthField(
+                                  controller,
+                                  changed,
+                                  key: ValueKey(key),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          MenuChoice<_DepthMode>(
+                            label: switch (rule.mode) {
+                              _DepthMode.common =>
+                                depth.millimeters == null
+                                    ? s.fittingCommonDepth
+                                    : '${s.fittingHoleDepth} · ${mm(depth.millimeters!)} ${s.mm}',
+                              _DepthMode.custom => s.blindHole,
+                              _DepthMode.through => s.throughHole,
+                            },
+                            selected: rule.mode,
+                            items: [
+                              (_DepthMode.common, s.fittingCommonDepth),
+                              (_DepthMode.custom, s.blindHole),
+                              (_DepthMode.through, s.throughHole),
+                            ],
+                            change: (v) => setState(() {
+                              rule.mode = v;
+                              if (v == _DepthMode.custom &&
+                                  rule.depth.millimeters == null) {
+                                rule.depth.setMillimeters(
+                                  depth.millimeters ?? 10,
+                                );
+                              }
+                            }),
+                          ),
+                          if (rule.mode == _DepthMode.custom)
+                            field(
+                              s.rabbetDepth,
+                              rule.depth,
+                              'rule-depth-$selected',
+                            ),
+                        ],
+                      ),
+                      if (rule.value case final h?
+                          when h.x < 0 ||
+                              h.y < 0 ||
+                              h.x > draft.width ||
+                              h.y > draft.height)
+                        Text(
+                          s.fittingOutside,
+                          style: TextStyle(
+                            color: context.colors.danger,
+                            fontSize: 12,
+                          ),
+                        ),
+                      DeskButton(
+                        plain: true,
+                        onPressed: () => setState(() {
+                          rule.x.setMillimeters(draft.width / 2);
+                          rule.y.setMillimeters(draft.height / 2);
+                        }),
+                        child: Text(s.fittingToCenter),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+              return box.maxWidth < 585
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 10,
+                      children: [diagram, inspector],
+                    )
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 12,
+                      children: [
+                        Expanded(child: diagram),
+                        SizedBox(width: 240, child: inspector),
+                      ],
+                    );
+            },
           ),
-                if (rule.value case final h? when h.x < 0 || h.y < 0 || h.x > draft.width || h.y > draft.height)
-                  Text(s.fittingOutside, style: TextStyle(color: context.colors.danger, fontSize: 12)),
-                DeskButton(plain: true, onPressed: () => setState(() {
-                  rule.x.setMillimeters(draft.width / 2);
-                  rule.y.setMillimeters(draft.height / 2);
-                }),child: Text(s.fittingToCenter)),
-              ])));
-            return box.maxWidth < 585
-              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [diagram, inspector])
-              : Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12,
-                    children: [Expanded(child: diagram), SizedBox(width: 240, child: inspector)]);
-          }),
           if (issue != null && (draft.label.isNotEmpty || name.text.isNotEmpty))
             Text(issue, style: TextStyle(color: context.colors.danger))
           else if (draft.needsDepth)
@@ -491,18 +576,23 @@ class _FittingDiagramState extends State<_FittingDiagram> {
           widget.width.clamp(1, 1e8),
           widget.height.clamp(1, 1e8),
         );
-        final scale = math.max(.000001, math.min(
-          (box.maxWidth - 40) / body.width,
-          (box.maxHeight - 34) / body.height,
-        ));
+        final scale = math.max(
+          .000001,
+          math.min(
+            (box.maxWidth - 66) / body.width,
+            (box.maxHeight - 45) / body.height,
+          ),
+        );
         final origin = box.biggest.center(Offset.zero) - body.center * scale;
         Offset constrain(Offset p, double diameter) {
           double fit(double v, double side) {
             final margin = math.min(side / 2, diameter / 2);
             return v.roundToDouble().clamp(margin, side - margin).toDouble();
           }
+
           return Offset(fit(p.dx, body.width), fit(p.dy, body.height));
         }
+
         Offset screen(Offset p) => origin + p * scale;
         int? hitAt(Offset at) {
           var nearest = double.infinity;
@@ -520,112 +610,127 @@ class _FittingDiagramState extends State<_FittingDiagram> {
 
         final colors = context.colors;
         return ClipRect(
-          child: MouseRegion(cursor: widget.adding ? SystemMouseCursors.precise : MouseCursor.defer, child: GestureDetector(
-            key: const ValueKey('fitting-diagram'),
-            behavior: HitTestBehavior.opaque,
-            onTapUp: (ev) {
-              if (widget.adding) {
-                final at = (ev.localPosition - origin) / scale;
-                if (body.contains(at)) widget.add(constrain(at, widget.bores[widget.selected]?.diameter ?? 5));
-                return;
-              }
-              final hit = hitAt(ev.localPosition);
-              if (hit != null) widget.select(hit);
-            },
-            dragStartBehavior: DragStartBehavior.down,
-            onPanStart: (ev) {
-              final i = hitAt(ev.localPosition);
-              if (i == null || widget.adding) return;
-              final h = widget.bores[i]!;
-              drag = (
-                index: i,
-                scale: scale,
-                point: Offset(h.x, h.y),
-                pointer: ev.localPosition,
-              );
-              widget.select(i);
-            },
-            onPanUpdate: (ev) {
-              final d = drag;
-              if (d != null) {
-                widget.move(
-                  d.index,
-                  constrain(d.point + (ev.localPosition - d.pointer) / d.scale, widget.bores[d.index]?.diameter ?? 5),
+          child: MouseRegion(
+            cursor: widget.adding
+                ? SystemMouseCursors.precise
+                : MouseCursor.defer,
+            child: GestureDetector(
+              key: const ValueKey('fitting-diagram'),
+              behavior: HitTestBehavior.opaque,
+              onTapUp: (ev) {
+                if (widget.adding) {
+                  final at = (ev.localPosition - origin) / scale;
+                  if (body.contains(at)) {
+                    widget.add(
+                      constrain(
+                        at,
+                        widget.bores[widget.selected]?.diameter ?? 5,
+                      ),
+                    );
+                  }
+                  return;
+                }
+                final hit = hitAt(ev.localPosition);
+                if (hit != null) widget.select(hit);
+              },
+              dragStartBehavior: DragStartBehavior.down,
+              onPanStart: (ev) {
+                final i = hitAt(ev.localPosition);
+                if (i == null || widget.adding) return;
+                final h = widget.bores[i]!;
+                drag = (
+                  index: i,
+                  scale: scale,
+                  point: Offset(h.x, h.y),
+                  pointer: ev.localPosition,
                 );
-              }
-            },
-            onPanEnd: (_) => drag = null,
-            onPanCancel: () => drag = null,
-            child: ColoredBox(
-              color: colors.paper,
-              child: Stack(
-                children: [
-                  Positioned.fromRect(
-                    rect: Rect.fromPoints(origin, screen(body.bottomRight)),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: colors.chrome,
-                        border: Border.all(color: colors.muted),
-                      ),
+                widget.select(i);
+              },
+              onPanUpdate: (ev) {
+                final d = drag;
+                if (d != null) {
+                  widget.move(
+                    d.index,
+                    constrain(
+                      d.point + (ev.localPosition - d.pointer) / d.scale,
+                      widget.bores[d.index]?.diameter ?? 5,
                     ),
-                  ),
-                  Positioned(
-                    left: origin.dx - 9,
-                    top: origin.dy - 11,
-                    child: Text(
-                      '0',
-                      style: TextStyle(fontSize: 10, color: colors.ink),
-                    ),
-                  ),
-                  if (widget.bores[widget.selected] case final h?)
-                    Positioned.fill(
-                      child: CustomPaint(
-                        painter: _FittingDimensions(
-                          h,
-                          widget.bores.nonNulls,
-                          screen,
-                          context.colors,
-                          DefaultTextStyle.of(context).style,
+                  );
+                }
+              },
+              onPanEnd: (_) => drag = null,
+              onPanCancel: () => drag = null,
+              child: ColoredBox(
+                color: colors.paper,
+                child: Stack(
+                  children: [
+                    Positioned.fromRect(
+                      rect: Rect.fromPoints(origin, screen(body.bottomRight)),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: colors.chrome,
+                          border: Border.all(color: colors.muted),
                         ),
                       ),
                     ),
-                  for (final (i, h) in widget.bores.indexed)
-                    if (h != null)
-                      Positioned.fromRect(
-                        rect: Rect.fromCircle(
-                          center: screen(Offset(h.x, h.y)),
-                          radius: math.max(5, h.diameter * scale / 2),
-                        ),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            shape: h.surface == MountSurface.face
-                                ? BoxShape.circle
-                                : BoxShape.rectangle,
-                            color: i == widget.selected
-                                ? EditorPalette.highlight
-                                : colors.panel,
-                            border: Border.all(color: colors.ink),
+                    Positioned(
+                      left: origin.dx - 9,
+                      top: origin.dy - 11,
+                      child: Text(
+                        '0',
+                        style: TextStyle(fontSize: 10, color: colors.ink),
+                      ),
+                    ),
+                    if (widget.bores[widget.selected] case final h?)
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: _FittingDimensions(
+                            h,
+                            widget.bores.nonNulls,
+                            screen,
+                            context.colors,
+                            DefaultTextStyle.of(context).style,
                           ),
-                          child: Center(
-                            child: FittedBox(
-                              child: Text(
-                                '${i + 1}',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: i == widget.selected
-                                      ? EditorPalette.onHighlight
-                                      : colors.ink,
+                        ),
+                      ),
+                    for (final (i, h) in widget.bores.indexed)
+                      if (h != null)
+                        Positioned.fromRect(
+                          rect: Rect.fromCircle(
+                            center: screen(Offset(h.x, h.y)),
+                            radius: math.max(5, h.diameter * scale / 2),
+                          ),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: h.surface == MountSurface.face
+                                  ? BoxShape.circle
+                                  : BoxShape.rectangle,
+                              color: i == widget.selected
+                                  ? EditorPalette.highlight
+                                  : colors.panel,
+                              border: Border.all(color: colors.ink),
+                            ),
+                            child: Center(
+                              child: FittedBox(
+                                child: Text(
+                                  '${i + 1}',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: i == widget.selected
+                                        ? EditorPalette.onHighlight
+                                        : colors.ink,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
-        ));
+        );
       },
     ),
   );
@@ -650,29 +755,15 @@ class _FittingDimensions extends CustomPainter {
     final pen = Paint()
       ..color = colors.muted
       ..strokeWidth = 1;
-    for (final horizontal in [true, false]) {
-      final candidates = holes.where(
-        (h) =>
-            h != selected &&
-            h.surface == selected.surface &&
-            (horizontal ? (h.y - selected.y).abs() : (h.x - selected.x).abs()) <
-                .001,
-      );
-      double delta(FittingBore h) =>
-          horizontal ? (h.x - selected.x).abs() : (h.y - selected.y).abs();
-      final edge = horizontal ? Offset(0, selected.y) : Offset(selected.x, 0);
-      final other = candidates.isEmpty ? null : candidates.reduce((p, q) => delta(p) <= delta(q) ? p : q);
-      final b = screen(other == null ? edge : Offset(other.x, other.y));
-      if ((b - a).distance < 23) continue;
-      final normal = horizontal ? const Offset(0, 1) : const Offset(1, 0);
-      final from = a - normal * 11, to = b - normal * 11;
+    void measure(Offset from, Offset to, Offset normal, double value) {
+      if (value.abs() < .001) return;
       canvas.drawLine(from, to, pen);
       for (final at in [from, to]) {
         canvas.drawLine(at - normal * 2, at + normal * 2, pen);
       }
       final label = TextPainter(
         text: TextSpan(
-          text: mm(other == null ? (horizontal ? selected.x : selected.y) : delta(other)),
+          text: mm(value),
           style: textStyle.copyWith(fontSize: 10, color: colors.ink),
         ),
         textDirection: TextDirection.ltr,
@@ -686,6 +777,34 @@ class _FittingDimensions extends CustomPainter {
       canvas.drawRect(box, Paint()..color = colors.field);
       label.paint(canvas, box.topLeft + const Offset(2, 0));
       label.dispose();
+    }
+
+    final zero = screen(Offset.zero);
+    for (final horizontal in [true, false]) {
+      final normal = horizontal ? const Offset(0, 1) : const Offset(1, 0);
+      final edgePoint = horizontal
+          ? Offset(zero.dx, a.dy)
+          : Offset(a.dx, zero.dy);
+      final offset =
+          normal * (horizontal ? a.dy - zero.dy + 10 : a.dx - zero.dx + 16);
+      final edgeStart = a - offset, edgeEnd = edgePoint - offset;
+      canvas.drawLine(a, edgeStart, Paint()..color = colors.line);
+      measure(edgeStart, edgeEnd, normal, horizontal ? selected.x : selected.y);
+      final candidates = holes.where(
+        (h) =>
+            h != selected &&
+            h.surface == selected.surface &&
+            (horizontal ? (h.y - selected.y).abs() : (h.x - selected.x).abs()) <
+                .001,
+      );
+      if (candidates.isEmpty) continue;
+      double delta(FittingBore h) =>
+          horizontal ? (h.x - selected.x).abs() : (h.y - selected.y).abs();
+      final other = candidates.reduce((a, b) => delta(a) <= delta(b) ? a : b);
+      final b = screen(Offset(other.x, other.y));
+      if ((b - a).distance >= 28) {
+        measure(a - normal * 10, b - normal * 10, normal, delta(other));
+      }
     }
   }
 

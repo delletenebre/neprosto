@@ -12,6 +12,61 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get hideFittings => 'Скрыть соединения';
+
+  @override
+  String get showFittings => 'Показать соединения';
+
+  @override
+  String get selectJoint => 'Выбор стыка';
+
+  @override
+  String get placingHardware => 'Размещение крепежа';
+
+  @override
+  String get fittingHoleDepth => 'Глубина отверстия';
+
+  @override
+  String get fittingDrillDepth => 'Глубина сверления';
+
+  @override
+  String get fittingOutside => 'Центр отверстия находится за контуром крепежа.';
+
+  @override
+  String get fittingToCenter => 'В центр';
+
+  @override
+  String fittingHoleNumber(int number) {
+    return 'Отверстие $number';
+  }
+
+  @override
+  String screwEntryThickness(String part, String value) {
+    return 'Саморез проходит через деталь «$part» толщиной $value мм. Выберите большую длину.';
+  }
+
+  @override
+  String get measureDatum => 'От базы';
+
+  @override
+  String get measureEdges => 'До краёв';
+
+  @override
+  String get measureNeighbor => 'До соседнего';
+
+  @override
+  String get jointCenterline => 'Центральная линия';
+
+  @override
+  String get jointCenter => 'Центр стыка';
+
+  @override
+  String get snapStepCenters => 'Шаг и центры';
+
+  @override
+  String get snapStepOnly => 'Только шаг';
+
+  @override
   String get layFaceDown => 'Положить этой гранью вниз';
 
   @override
@@ -128,8 +183,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get fittingInvalid => 'Проверьте название, размеры и отверстия.';
 
   @override
-  String get fittingDepthNeeded =>
-      'Для этой схемы нужна глубина сверления. Укажите её в поле «Общая глубина».';
+  String get fittingDepthNeeded => 'Для установки задайте глубину сверления.';
 
   @override
   String fittingSurfaceNeeded(String surface) {
@@ -140,12 +194,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get fittingLoadError => 'Не удалось прочитать библиотеку крепежей.';
 
   @override
-  String get fittingAddPoint =>
-      'Щёлкните на схеме, чтобы добавить центр отверстия.';
+  String get fittingAddPoint => 'Укажите точку внутри контура крепежа.';
 
   @override
   String get fittingOriginHint =>
-      '0 — точка установки. X направлен вправо, Y вниз. Щёлкните отверстие для правки.';
+      'Перетащите отверстие или задайте отступы от левого и верхнего краёв.';
 
   @override
   String get editConnection => 'Изменить';
@@ -557,6 +610,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get explodedView => 'Взрыв-схема';
+
+  @override
+  String get explosionSpacing => 'Разнесение';
+
+  @override
+  String get showAssembledModel => 'Показать сборку';
+
+  @override
+  String get hideAssembledModel => 'Скрыть сборку';
 
   @override
   String fitShortcut(Object shortcut) {

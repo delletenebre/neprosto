@@ -695,6 +695,7 @@ void main() {
           find.descendant(of: bar, matching: find.byTooltip(label));
       final magnet = control('Магнит при перемещении');
       final dimensions = control('Скрыть размеры');
+      final connections = find.byKey(const ValueKey('show-connections'));
 
       for (final width in [1380.0, 880.0, 790.0]) {
         await t.binding.setSurfaceSize(Size(width, 800));
@@ -714,6 +715,7 @@ void main() {
           plane,
           grid,
           magnet,
+          connections,
           dimensions,
           zoomOut,
           zoomIn,
@@ -727,7 +729,8 @@ void main() {
           (redo, save),
           (plane, grid),
           (grid, magnet),
-          (magnet, dimensions),
+          (magnet, connections),
+          (connections, dimensions),
           (zoomOut, zoomIn),
         ]) {
           final first = t.getRect(a), second = t.getRect(b);
