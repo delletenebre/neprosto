@@ -191,7 +191,13 @@ Future<Uint8List> _renderDrawingPdf(
     ),
   );
   final sheets = _PartSheets(
-    doc, parts, font, format, margins, pageTheme, job.anglePrecision,
+    doc,
+    parts,
+    font,
+    format,
+    margins,
+    pageTheme,
+    job.anglePrecision,
   );
   if (job.assembly.isNotEmpty) {
     sheets.addAssembly(job.assembly, job.project.visibleGeometry);
@@ -323,10 +329,15 @@ class _PartSheets {
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.stretch,
               children: [
-                pw.Text(view == ViewAngle.iso ? s.drawingIsometric : view.label),
+                pw.Text(
+                  view == ViewAngle.iso ? s.drawingIsometric : view.label,
+                ),
                 pw.Expanded(
                   child: pw.Center(
-                    child: pw.Image(pw.MemoryImage(views[view]!), fit: pw.BoxFit.contain),
+                    child: pw.Image(
+                      pw.MemoryImage(views[view]!),
+                      fit: pw.BoxFit.contain,
+                    ),
                   ),
                 ),
               ],
@@ -335,7 +346,11 @@ class _PartSheets {
           pw.Widget row(ViewAngle left, ViewAngle right) => pw.Expanded(
             child: pw.Row(
               crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-              children: [projection(left), pw.SizedBox(width: 18), projection(right)],
+              children: [
+                projection(left),
+                pw.SizedBox(width: 18),
+                projection(right),
+              ],
             ),
           );
           final bounds = model.partBounds;
@@ -344,9 +359,14 @@ class _PartSheets {
           return pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
-              heading(s.drawingAssembledModel, s.pieceCount(model.beams.length)),
+              heading(
+                s.drawingAssembledModel,
+                s.pieceCount(model.beams.length),
+              ),
               if (size != null)
-                pw.Text('${s.assemblyDimensions} · ${length(size.x)} × ${length(size.y)} × ${length(size.z)} ${unit.symbol}'),
+                pw.Text(
+                  '${s.assemblyDimensions} · ${length(size.x)} × ${length(size.y)} × ${length(size.z)} ${unit.symbol}',
+                ),
               pw.SizedBox(height: 12),
               row(ViewAngle.iso, ViewAngle.top),
               pw.Divider(color: PdfColors.grey300, thickness: .5),
@@ -610,9 +630,13 @@ class _PartSheets {
             '${s.endCut} · ${stockCut(part, true, precision: anglePrecision)}',
           ),
         if (part.rabbets.isNotEmpty)
-          pw.Text('${s.rabbetTitle} · ${stockRabbets(part, unit, formatLength: parts.input.formatDimension)}'),
+          pw.Text(
+            '${s.rabbetTitle} · ${stockRabbets(part, unit, formatLength: parts.input.formatDimension)}',
+          ),
         if (part.banding.edges.isNotEmpty)
-          pw.Text('${s.edgeBanding} · ${stockBanding(part, unit, formatLength: parts.input.formatDimension)}'),
+          pw.Text(
+            '${s.edgeBanding} · ${stockBanding(part, unit, formatLength: parts.input.formatDimension)}',
+          ),
       ],
     );
   }

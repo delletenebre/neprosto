@@ -1408,6 +1408,18 @@ abstract class AppLocalizations {
   /// **'Показать сборку'**
   String get showAssembledModel;
 
+  /// No description provided for @drawingAssembledModel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Модель в сборе'**
+  String get drawingAssembledModel;
+
+  /// No description provided for @drawingIsometric.
+  ///
+  /// In ru, this message translates to:
+  /// **'Изометрия'**
+  String get drawingIsometric;
+
   /// No description provided for @hideAssembledModel.
   ///
   /// In ru, this message translates to:

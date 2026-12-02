@@ -736,6 +736,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get showAssembledModel => 'Show assembled model';
 
   @override
+  String get drawingAssembledModel => 'Assembled model';
+
+  @override
+  String get drawingIsometric => 'Isometric view';
+
+  @override
   String get hideAssembledModel => 'Hide assembled model';
 
   @override

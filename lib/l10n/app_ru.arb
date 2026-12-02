@@ -372,6 +372,8 @@
   "drawingPrintError": "Не удалось открыть печать схемы. Попробуйте ещё раз.",
   "explosionSpacing": "Разнесение",
   "showAssembledModel": "Показать сборку",
+  "drawingAssembledModel": "Модель в сборе",
+  "drawingIsometric": "Изометрия",
   "hideAssembledModel": "Скрыть сборку",
   "fitShortcut": "Вписать в окно · {shortcut}",
   "@fitShortcut": {

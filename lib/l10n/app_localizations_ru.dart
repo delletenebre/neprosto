@@ -733,6 +733,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get showAssembledModel => 'Показать сборку';
 
   @override
+  String get drawingAssembledModel => 'Модель в сборе';
+
+  @override
+  String get drawingIsometric => 'Изометрия';
+
+  @override
   String get hideAssembledModel => 'Скрыть сборку';
 
   @override

@@ -237,6 +237,8 @@
   "drawingPrintError": "Схеманы басып чыгаруу мүмкүн болгон жок. Кайра аракет кылыңыз.",
   "explosionSpacing": "Тетиктердин аралыгы",
   "showAssembledModel": "Чогултулган моделди көрсөтүү",
+  "drawingAssembledModel": "Чогултулган модель",
+  "drawingIsometric": "Изометрия",
   "hideAssembledModel": "Чогултулган моделди жашыруу",
   "fitShortcut": "Терезеге батыруу · {shortcut}",
   "right": "Оңго",

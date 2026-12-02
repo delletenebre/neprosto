@@ -14,6 +14,7 @@ import 'package:neprosto/editor/model.dart';
 import 'package:neprosto/editor/part_finish.dart';
 import 'package:neprosto/editor/print_drilling.dart';
 import 'package:neprosto/editor/project_templates.dart';
+import 'package:neprosto/editor/step.dart';
 import 'package:neprosto/l10n/strings.dart';
 import 'package:neprosto/main.dart';
 import 'package:pdf/pdf.dart';
@@ -58,18 +59,20 @@ int pageCount(Uint8List document) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  test('part codes continue after Z and sizes use the project units', () {
+  test('part codes continue after Z and sizes use the selected step', () {
     final beam = Project.bench().beams.first;
     final parts = explodedPartGroups(
       List.generate(
         28,
-        (i) => beam.copy(id: 100 + i, size: beam.size + axis(0) * i.toDouble()),
+        (i) => beam.copy(id: 100 + i, size: beam.size + axis(0) * (.1 * i)),
       ),
-      LengthUnit.centimeter,
+      (unit: LengthUnit.centimeter, increment: .25),
     );
     expect(parts.first.ids, [100]);
     expect(parts.first.name, beam.name);
-    expect(parts.first.dimensions, '120 × 8.4 × 3.6 см');
+    expect(parts.first.dimensions, '120 × 8.5 × 3.5 см');
+    expect(parts[1].dimensions, parts.first.dimensions);
+    expect(parts[1].ids, [101]);
     expect(parts.skip(25).map((p) => p.code), ['Z', 'AA', 'AB']);
   });
 
@@ -77,7 +80,10 @@ void main() {
     'a partial drawing keeps the letters and counts its visible instances',
     () {
       final bench = Project.bench();
-      final groups = explodedPartGroups(bench.beams, bench.unit);
+      final groups = explodedPartGroups(
+        bench.beams,
+        EditStep().input(bench.unit),
+      );
       expect(groups.map((g) => (g.code, g.name, g.ids.length)), [
         ('A', 'Планка сиденья', 4),
         ('B', 'Ножка', 4),
@@ -86,7 +92,7 @@ void main() {
       ]);
       final partial = explodedPartGroups(
         [for (final b in bench.beams) b.copy(hidden: b.id == 6)],
-        bench.unit,
+        EditStep().input(bench.unit),
         includedIds: {5, 6, 8, 11},
       );
       expect(partial.map((g) => g.code), ['B', 'D']);
@@ -144,7 +150,7 @@ void main() {
         ),
         panel.copy(id: 9, startCut: (y: 2, z: 0)),
         panel.copy(id: 10, rabbets: {RabbetEdge.topLeft: (width: 1, depth: 2)}),
-      ], LengthUnit.millimeter);
+      ], EditStep().input(LengthUnit.millimeter));
       expect(groups.map((g) => g.ids), [
         [1],
         [2, 3],
@@ -170,7 +176,7 @@ void main() {
       }, (b) => b.copy(hidden: true));
       final parts = DrawingParts(
         hidden,
-        project.unit,
+        EditStep().input(project.unit),
         FittingLibrary(),
         editorStrings,
       );
@@ -214,7 +220,7 @@ void main() {
     );
     final parts = DrawingParts(
       project,
-      project.unit,
+      EditStep().input(project.unit),
       FittingLibrary(),
       editorStrings,
     );
@@ -249,7 +255,7 @@ void main() {
       );
       final parts = DrawingParts(
         Project('P', [part, other]),
-        LengthUnit.centimeter,
+        EditStep().input(LengthUnit.centimeter),
         FittingLibrary(),
         editorStrings,
       );
@@ -284,7 +290,9 @@ void main() {
       final doc = await explodedDrawingPdf((
         image: samplePng(),
         project: project,
-        unit: project.unit,
+        input: EditStep().input(project.unit),
+        anglePrecision: AnglePrecision.tenth,
+        assembly: const {},
         templates: const [],
         strings: editorStrings,
         legend: [],
@@ -313,14 +321,16 @@ void main() {
     );
     final parts = DrawingParts(
       project,
-      project.unit,
+      EditStep().input(project.unit),
       FittingLibrary(),
       editorStrings,
     );
     final doc = await explodedDrawingPdf((
       image: samplePng(),
       project: project,
-      unit: project.unit,
+      input: EditStep().input(project.unit),
+      anglePrecision: AnglePrecision.tenth,
+      assembly: const {},
       templates: const [],
       strings: editorStrings,
       legend: parts.groups,
@@ -438,10 +448,16 @@ void main() {
         await t.pumpAndSettle();
         expect(spinner, findsNothing);
         expect(t.widget<DeskButton>(printButton).onPressed, isNotNull);
+        expect(
+          RegExp(r'/Subtype\s*/Image\b')
+              .allMatches(latin1.decode(preview.document))
+              .length,
+          greaterThanOrEqualTo(5),
+        );
         return pageCount(preview.document);
       }
 
-      expect(await printPages(), 4);
+      expect(await printPages(), 5);
       expect(annotations().scene.camera.yaw, yaw);
       expect(editor.explosionAmount, 1.15);
       await t.tap(find.text('Обозначения'));
@@ -455,7 +471,7 @@ void main() {
       await t.pumpAndSettle();
       expect(layer, findsNothing);
       expect(legend, findsNothing);
-      expect(await printPages(), 4);
+      expect(await printPages(), 5);
     },
     variant: TargetPlatformVariant({
       TargetPlatform.macOS,

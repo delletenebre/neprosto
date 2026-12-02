@@ -740,6 +740,12 @@ class AppLocalizationsKy extends AppLocalizations {
   String get showAssembledModel => 'Чогултулган моделди көрсөтүү';
 
   @override
+  String get drawingAssembledModel => 'Чогултулган модель';
+
+  @override
+  String get drawingIsometric => 'Изометрия';
+
+  @override
   String get hideAssembledModel => 'Чогултулган моделди жашыруу';
 
   @override

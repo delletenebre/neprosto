@@ -53,7 +53,12 @@ Future<Map<ViewAngle, Uint8List>> _renderAssemblyViews(Project project) async {
   const size = Size(420, 245);
   const resolution = 3;
   final cameras = {
-    for (final view in [ViewAngle.iso, ViewAngle.top, ViewAngle.front, ViewAngle.right])
+    for (final view in [
+      ViewAngle.iso,
+      ViewAngle.top,
+      ViewAngle.front,
+      ViewAngle.right,
+    ])
       view: Camera()..view(view),
   };
   cameras[ViewAngle.iso]!
@@ -62,9 +67,11 @@ Future<Map<ViewAngle, Uint8List>> _renderAssemblyViews(Project project) async {
   for (final camera in cameras.values) {
     camera.fitPoints(points, size);
   }
-  final orthographicScale = [ViewAngle.top, ViewAngle.front, ViewAngle.right]
-      .map((view) => cameras[view]!.scale)
-      .reduce(math.min);
+  final orthographicScale = [
+    ViewAngle.top,
+    ViewAngle.front,
+    ViewAngle.right,
+  ].map((view) => cameras[view]!.scale).reduce(math.min);
   final views = <ViewAngle, Uint8List>{};
   for (final entry in cameras.entries) {
     final camera = entry.value;

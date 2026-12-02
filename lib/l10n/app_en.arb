@@ -244,6 +244,8 @@
   "drawingPrintError": "Couldn’t print the drawing. Please try again.",
   "explosionSpacing": "Part spacing",
   "showAssembledModel": "Show assembled model",
+  "drawingAssembledModel": "Assembled model",
+  "drawingIsometric": "Isometric view",
   "hideAssembledModel": "Hide assembled model",
   "fitShortcut": "Fit to window · {shortcut}",
   "right": "Right",
