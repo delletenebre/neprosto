@@ -12,10 +12,12 @@ enum ProjectTabChoice { opened, create }
 Future<ProjectTabChoice?> chooseProjectForTab(
   BuildContext context,
   List<RecentProject> recent, {
-  required Future<bool> Function(RecentProject?) onOpen,
+  required Future<bool> Function(RecentProject?, [ProjectInput?]) onOpen,
+  Future<ProjectInput?> Function()? selectFile,
   DialogSource? source,
 }) {
   var opening = false;
+  var latestAttempt = 0;
   String? error;
   return showDeskDialog<ProjectTabChoice>(
     context: context,
@@ -25,16 +27,33 @@ Future<ProjectTabChoice?> chooseProjectForTab(
         final strings = ctx.strings;
         Future<void> open([RecentProject? project]) async {
           if (opening) return;
-          update(() {
-            opening = true;
-            error = null;
-          });
+          final attempt = ++latestAttempt;
           try {
-            if (await onOpen(project) && ctx.mounted) {
+            ProjectInput? selected;
+            if (selectFile != null) {
+              cancelProjectFileSelection();
+              if (project == null) {
+                // Safari can leave a picker unanswered. Keep the chooser usable
+                // until the user has actually selected a file.
+                selected = await selectFile();
+                if (attempt != latestAttempt ||
+                    selected == null ||
+                    !ctx.mounted ||
+                    ModalRoute.isCurrentOf(ctx) != true) {
+                  return;
+                }
+              }
+            }
+            update(() {
+              opening = true;
+              error = null;
+            });
+            if (await onOpen(project, selected) && ctx.mounted) {
               Navigator.pop(ctx, ProjectTabChoice.opened);
               return;
             }
           } catch (failure) {
+            if (attempt != latestAttempt) return;
             error = projectOpenErrorMessage(failure);
           }
           if (ctx.mounted) update(() => opening = false);
@@ -96,7 +115,7 @@ Future<ProjectTabChoice?> chooseProjectForTab(
         );
       },
     ),
-  );
+  ).whenComplete(cancelProjectFileSelection);
 }
 
 class RecentProjectList extends StatelessWidget {

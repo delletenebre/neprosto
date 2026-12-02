@@ -10,8 +10,12 @@ import 'package:flutter/services.dart';
 import 'bazis/binary.dart';
 import 'bazis/model.dart';
 import 'drawing.dart';
-import 'file_picker_activation.dart'
-    if (dart.library.js_interop) 'file_picker_activation_web.dart';
+import 'project_file_picker.dart'
+    if (dart.library.js_interop) 'project_file_picker_web.dart';
+
+export 'project_file_picker.dart'
+    if (dart.library.js_interop) 'project_file_picker_web.dart'
+    show canShowFilePicker, cancelProjectFileSelection;
 import 'model.dart';
 import 'palette.dart';
 import 'scene.dart';
@@ -46,30 +50,26 @@ class ProjectFile {
   );
 }
 
-Future<({Project project, ProjectFile? file, int omitted})?> openProject({
+typedef ProjectInput = ({String name, Future<Uint8List> Function() readBytes});
+
+Future<ProjectInput?> chooseProjectInput() => pickProjectFile([
+  projectType,
+  bazisType,
+  const XTypeGroup(label: 'PRO100', extensions: ['sto', 'meb']),
+  XTypeGroup(label: editorStrings.brusDrafts, extensions: ['brus']),
+], editorStrings.open);
+
+Future<({Project project, ProjectFile? file, int omitted})?> openProject(
+  ProjectInput input, {
   Future<Project?> Function(Project)? confirmPro100Bands,
 }) async {
-  // A blocked input.click() emits neither a selection nor a cancellation.
-  if (!canShowFilePicker) {
-    throw StateError('Opening a file requires a user gesture');
-  }
-  final input = await openFile(
-    acceptedTypeGroups: [
-      projectType,
-      bazisType,
-      const XTypeGroup(label: 'PRO100', extensions: ['sto', 'meb']),
-      XTypeGroup(label: editorStrings.brusDrafts, extensions: ['brus']),
-    ],
-    confirmButtonText: editorStrings.open,
-  );
-  if (input == null) return null;
   if (!kIsWeb) {
     return readProjectFile(
-      ProjectFile(input.path),
+      ProjectFile(input.name),
       confirmPro100Bands: confirmPro100Bands,
     );
   }
-  final result = _decodeFile(input.name, await input.readAsBytes());
+  final result = _decodeFile(input.name, await input.readBytes());
   final project = _isPro100(input.name) && confirmPro100Bands != null
       ? await confirmPro100Bands(result.project)
       : result.project;

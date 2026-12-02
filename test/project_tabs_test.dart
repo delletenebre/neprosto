@@ -15,6 +15,7 @@ import 'package:neprosto/editor/parts_list.dart';
 import 'package:neprosto/l10n/app_localizations.dart';
 import 'package:neprosto/l10n/strings.dart';
 import 'package:neprosto/editor/model.dart';
+import 'package:neprosto/editor/project_picker.dart';
 import 'package:neprosto/editor/project_tab_bar.dart';
 import 'package:neprosto/editor/project_tabs.dart';
 import 'package:neprosto/editor/storage.dart';
@@ -107,6 +108,57 @@ void main() {
       TargetPlatform.windows,
     }),
   );
+
+  testWidgets('An unanswered browser picker allows retry and dismissal', (
+    t,
+  ) async {
+    await t.pumpWidget(NeprostoApp(editor: Editor(Project.bench())));
+    await t.pumpAndSettle();
+    final context = t.element(find.byType(Workspace));
+    final requests = <Completer<ProjectInput?>>[];
+    final opened = <String>[];
+    Future<ProjectTabChoice?> show() => chooseProjectForTab(
+      context,
+      [],
+      selectFile: () {
+        final request = Completer<ProjectInput?>();
+        requests.add(request);
+        return request.future;
+      },
+      onOpen: (_, [input]) async {
+        opened.add(input!.name);
+        return true;
+      },
+    );
+    ProjectInput input(String name) =>
+        (name: name, readBytes: () async => Uint8List(0));
+    final button = find.text(editorStrings.openProjectMenu);
+    final cancelled = show();
+    await t.pumpAndSettle();
+    await t.tap(button);
+    await t.pumpAndSettle();
+    await t.tap(find.text(editorStrings.cancel));
+    await t.pumpAndSettle();
+    expect(await cancelled, isNull);
+    requests.single.complete(input('late'));
+    await t.pumpAndSettle();
+    expect(opened, isEmpty);
+
+    final retried = show();
+    await t.pumpAndSettle();
+    await t.tap(button);
+    await t.pumpAndSettle();
+    await t.tap(button);
+    await t.pumpAndSettle();
+    expect(requests, hasLength(3));
+    requests[1].complete(input('stale'));
+    await t.pumpAndSettle();
+    expect(opened, isEmpty);
+    requests.last.complete(input('second'));
+    await t.pumpAndSettle();
+    expect(await retried, ProjectTabChoice.opened);
+    expect(opened, ['second']);
+  });
 
   testWidgets('The plus button opens files and reopens recent projects', (
     t,

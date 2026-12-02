@@ -26,8 +26,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'editor/controller.dart';
 import 'editor/connection_picker.dart';
 import 'editor/hotkeys.dart';
-import 'editor/file_picker_activation.dart'
-    if (dart.library.js_interop) 'editor/file_picker_activation_web.dart';
 import 'editor/grid_controls.dart';
 import 'editor/grid_visibility.dart';
 import 'editor/settings.dart';
@@ -484,6 +482,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    cancelProjectFileSelection();
     WidgetsBinding.instance.removeObserver(this);
     FocusManager.instance.removeEarlyKeyEventHandler(dimensionTab);
     HardwareKeyboard.instance.removeHandler(keyEvent);
@@ -1119,7 +1118,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   Future<Project?> _importBands(Project project) async =>
       mounted ? choosePro100BandThickness(context, project) : null;
 
-  Future<bool> _openDocument(RecentProject? recent) async {
+  Future<bool> _openDocument(
+    RecentProject? recent, [
+    ProjectInput? selected,
+  ]) async {
     if (recent != null) {
       final existing = tabs.forDocument(recent.id);
       if (existing != null) {
@@ -1132,8 +1134,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         return true;
       }
     }
+    if (recent == null) {
+      selected ??= await chooseProjectInput();
+      if (!mounted || selected == null) return false;
+    }
     final input = recent == null
-        ? await openProject(confirmPro100Bands: _importBands)
+        ? await openProject(selected!, confirmPro100Bands: _importBands)
         : await readProjectFile(recent.file!, confirmPro100Bands: _importBands);
     if (!mounted || input == null) return false;
     if (input.omitted > 0) {
@@ -1168,8 +1174,18 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     RecentProject? recent,
   }) async {
     if (fileBusy) return;
-    fileBusy = true;
+    ProjectInput? selected;
+    var ownsLock = false;
     try {
+      if (kIsWeb) {
+        cancelProjectFileSelection();
+        if (action == 'open' && canShowFilePicker) {
+          selected = await chooseProjectInput();
+          if (!mounted || selected == null || fileBusy) return;
+        }
+      }
+      fileBusy = true;
+      ownsLock = true;
       FocusManager.instance.primaryFocus?.unfocus();
       FocusManager.instance.applyFocusChangesIfNeeded();
       if (autosaving case final pending?) await pending;
@@ -1184,11 +1200,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 ? null
                 : GlobalObjectKey(document).currentContext,
           );
-      if (action == 'addTab' || (action == 'open' && !canShowFilePicker)) {
+      if (action == 'addTab' ||
+          (kIsWeb && action == 'open' && selected == null)) {
         final choice = await chooseProjectForTab(
           context,
           tabs.recent,
           onOpen: _openDocument,
+          selectFile: kIsWeb ? chooseProjectInput : null,
           source: source,
         );
         if (!mounted || choice == null) return;
@@ -1266,7 +1284,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           }
           tabs.close(document);
         case 'open' || 'recent':
-          if (!await _openDocument(recent)) return;
+          if (!await _openDocument(recent, selected)) return;
         case 'new' || 'blank':
           final choice = action == 'blank'
               ? (template: null, unit: e.displayUnit)
@@ -1316,7 +1334,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           : context.strings.saveProjectError;
       e.refresh();
     } finally {
-      fileBusy = false;
+      if (ownsLock) fileBusy = false;
     }
   }
 
