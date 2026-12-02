@@ -101,7 +101,7 @@ void main() {
     e.select(1);
     e.select(3, multi: true);
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Взрыв-схема · P'));
+    await t.tap(find.byTooltip('Схема · P'));
     await t.pumpAndSettle();
     expect(assembled, findsNothing);
     await t.tap(find.text('Показать сборку'));

@@ -22,6 +22,7 @@ import 'exploded_print.dart';
 import 'hotkeys.dart';
 import 'model.dart';
 import 'palette.dart';
+import 'print_drilling.dart';
 import 'scene.dart';
 import 'view_cube.dart';
 
@@ -149,6 +150,12 @@ class _ExplodedViewState extends State<_ExplodedView> {
               as RenderRepaintBoundary;
       final strings = context.strings;
       final name = widget.parts.name;
+      final parts = DrawingParts(
+        widget.editor.project,
+        widget.editor.displayUnit,
+        widget.editor.fittingLibrary,
+        strings,
+      );
       final legend = widget.editor.showExplodedLegend
           ? groups
           : <ExplodedPartGroup>[];
@@ -171,8 +178,7 @@ class _ExplodedViewState extends State<_ExplodedView> {
         onLayout: (format) => explodedDrawingPdf(
           format: format,
           image: png,
-          projectName: name,
-          strings: strings,
+          parts: parts,
           legend: legend,
           dimensions: dimensions,
           amount: spacing,

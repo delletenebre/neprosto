@@ -178,7 +178,7 @@ void main() {
         StockRow([board]),
       ]),
     );
-    for (final sheet in book.tables.values) {
+    for (final sheet in [book['Заготовки'], book['Детали']]) {
       expect(sheet.rows[0].last!.value.toString(), 'Выборка фальца');
       expect(
         sheet.rows[1].last!.value.toString(),

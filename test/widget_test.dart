@@ -755,6 +755,7 @@ void main() {
         return null;
       });
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      expect(inside('Для БАЗИС-Раскрой'), findsNothing);
       await t.tap(inside('Экспорт в Excel'));
       await t.pumpAndSettle();
       expect(

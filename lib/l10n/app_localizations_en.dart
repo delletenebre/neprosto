@@ -693,7 +693,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fitToWindow => 'Fit to window';
 
   @override
-  String get explodedView => 'Exploded view';
+  String get explodedView => 'Diagram';
+
+  @override
+  String get drawingPartCode => 'Code';
+
+  @override
+  String get drawingHardware => 'Hardware schedule';
+
+  @override
+  String get drawingTotal => 'Total';
+
+  @override
+  String get drawingBores => 'Drilling plan';
+
+  @override
+  String get drawingUnits => 'Schematic, dimensions in';
+
+  @override
+  String get drawingDatumOrigin => 'Datum coordinates from stock origin';
+
+  @override
+  String get drawingProjectParts => 'Project parts';
 
   @override
   String get printDrawing => 'Print';
@@ -2328,9 +2349,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get partProperties => 'Part properties';
-
-  @override
-  String get bazisExport => 'For BAZIS Cutting';
 
   @override
   String get partType => 'Part type';

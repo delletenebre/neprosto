@@ -160,11 +160,11 @@ void main() {
       finish: FinishPreset.whiteBoard.finish,
     );
     final excel = Excel.decodeBytes(
-      encodeBazisCutList([
+      encodePartsWorkbook(LengthUnit.centimeter, [
         StockRow([a, b]),
       ]),
     );
-    expect(excel.tables.keys, ['Панели']);
+    expect(excel.getDefaultSheet(), 'Панели');
     final rows = excel['Панели'].rows;
     expect(rows, hasLength(3));
     expect(rows.first.map((v) => v!.value.toString()), [
@@ -387,7 +387,7 @@ void main() {
         StockRow([part]),
       ]),
     );
-    for (final sheet in book.tables.values) {
+    for (final sheet in [book['Заготовки'], book['Детали']]) {
       expect(sheet.rows.first.last!.value.toString(), 'Отверстия (см)');
       final drillList = sheet.rows[1].last!.value.toString().split('\n');
       expect(drillList, hasLength(3));

@@ -1327,8 +1327,50 @@ abstract class AppLocalizations {
   /// No description provided for @explodedView.
   ///
   /// In ru, this message translates to:
-  /// **'Взрыв-схема'**
+  /// **'Схема'**
   String get explodedView;
+
+  /// No description provided for @drawingPartCode.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обозначение'**
+  String get drawingPartCode;
+
+  /// No description provided for @drawingHardware.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ведомость крепежа'**
+  String get drawingHardware;
+
+  /// No description provided for @drawingTotal.
+  ///
+  /// In ru, this message translates to:
+  /// **'Всего'**
+  String get drawingTotal;
+
+  /// No description provided for @drawingBores.
+  ///
+  /// In ru, this message translates to:
+  /// **'Карта присадки'**
+  String get drawingBores;
+
+  /// No description provided for @drawingUnits.
+  ///
+  /// In ru, this message translates to:
+  /// **'Схематично, размеры указаны в'**
+  String get drawingUnits;
+
+  /// No description provided for @drawingDatumOrigin.
+  ///
+  /// In ru, this message translates to:
+  /// **'Координаты базы от начала детали'**
+  String get drawingDatumOrigin;
+
+  /// No description provided for @drawingProjectParts.
+  ///
+  /// In ru, this message translates to:
+  /// **'Позиции проекта'**
+  String get drawingProjectParts;
 
   /// No description provided for @printDrawing.
   ///
@@ -4304,12 +4346,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Свойства детали'**
   String get partProperties;
-
-  /// No description provided for @bazisExport.
-  ///
-  /// In ru, this message translates to:
-  /// **'Для БАЗИС-Раскрой'**
-  String get bazisExport;
 
   /// No description provided for @partType.
   ///

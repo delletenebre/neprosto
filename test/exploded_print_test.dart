@@ -10,6 +10,8 @@ import 'package:neprosto/editor/exploded_annotations.dart';
 import 'package:neprosto/editor/exploded_print.dart';
 import 'package:neprosto/editor/model.dart';
 import 'package:neprosto/editor/part_finish.dart';
+import 'package:neprosto/editor/print_drilling.dart';
+import 'package:neprosto/editor/project_templates.dart';
 import 'package:neprosto/l10n/strings.dart';
 import 'package:neprosto/main.dart';
 import 'package:pdf/pdf.dart';
@@ -40,6 +42,10 @@ class _PrintPreview extends PrintingPlatform {
     return false;
   }
 }
+
+Uint8List samplePng() => base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC',
+);
 
 int pageCount(Uint8List document) {
   final pdf = latin1.decode(document);
@@ -150,27 +156,171 @@ void main() {
     },
   );
 
-  test('a long legend continues across sheets', () async {
+  test(
+    'the hardware schedule counts installations on the complete project',
+    () {
+      final project = FurnitureTemplate.hoodCabinet.build(
+        LengthUnit.millimeter,
+      );
+      final hidden = project.edit({
+        project.beams.first.id,
+      }, (b) => b.copy(hidden: true));
+      final parts = DrawingParts(
+        hidden,
+        project.unit,
+        FittingLibrary(),
+        editorStrings,
+      );
+      expect(
+        parts.groups.expand((g) => g.ids),
+        unorderedEquals(project.byId.keys),
+      );
+      expect(parts.hardware['Шкант 8 × 30 мм'], 32);
+      expect(parts.hardware['Конфирмат 7 × 50 мм'], 32);
+      expect(
+        parts.hardware.values.reduce((a, b) => a + b),
+        project.installedConnections.length,
+      );
+      expect(hidden.byId[project.beams.first.id]!.hidden, isTrue);
+    },
+  );
+
+  test('a through screw is drilled from the outside of the mating panel', () {
+    final shelf = Beam(
+      1,
+      'Полка',
+      Vector3.zero(),
+      Vector3(360, 210, 19),
+      axis(0),
+      axis(1),
+      finish: FinishPreset.whiteBoard.finish,
+    );
+    final side = shelf.copy(
+      id: 2,
+      origin: Vector3(0, 210, 90),
+      size: Vector3(360, 90, 19),
+      across: -axis(2),
+    );
+    final joint = connectionContacts([shelf, side])
+        .firstWhere((j) => j.part.id == 1);
+    final drill = joint.bore(ConnectionFitting.screw7x50, joint.center);
+    expect(drill.issue, isNull);
+    final project = Project(
+      'P',
+      [shelf, side].map((b) => withDrillLayout(b, drill.layouts[b.id]!)),
+    );
+    final parts = DrawingParts(
+      project,
+      project.unit,
+      FittingLibrary(),
+      editorStrings,
+    );
+    final mark = parts.variants(parts.groups.last).keys.single.single;
+    expect((mark.face, mark.depth, mark.diameter), (5, null, 7));
+  });
+
+  test(
+    'drilling sheets preserve the datum, entry face and transverse shaft',
+    () {
+      final part = Project.bench().beams.first.copy(
+        size: Vector3(420, 180, 18),
+        holes: [
+          const PanelHole(20, 40, 5, datum: (u: 50, v: 30)),
+          const PanelHole(
+            30,
+            50,
+            15,
+            fromEnd: true,
+            fromFarEdge: true,
+            depth: 12,
+            back: true,
+            anchorFace: 0,
+            boringEdge: PanelEdge.end,
+            boltBore: (diameter: 8, faceOffset: 6),
+          ),
+        ],
+      );
+      final other = part.copy(
+        id: 2,
+        holes: [const PanelHole(20, 40, 5), part.holes.last],
+      );
+      final parts = DrawingParts(
+        Project('P', [part, other]),
+        LengthUnit.centimeter,
+        FittingLibrary(),
+        editorStrings,
+      );
+      final variants = parts.variants(parts.groups.single);
+      expect(variants.values, [
+        [1],
+        [2],
+      ]);
+      final marks = variants.keys.first;
+      final face = marks.singleWhere((m) => m.face == 4);
+      expect(face.center - face.datum, const Offset(-30, 10));
+      expect(face.depth, isNull);
+      final back = marks.singleWhere((m) => m.face == 5);
+      expect(back.datum, face.center);
+      expect(back.center, const Offset(390, 130));
+      final shaft = marks.singleWhere((m) => m.face == 1);
+      expect(shaft.center, const Offset(130, 12));
+      expect(shaft.datum, const Offset(180, 18));
+      expect((shaft.diameter, shaft.depth), (8, 30));
+      expect(parts.hardware, isEmpty);
+    },
+  );
+
+  test('a dense drilling setup continues on full-sized drawings', () async {
+    final beam = Project.bench().beams.first.copy(
+      holes: [
+        for (int i = 0; i < 12; i++) PanelHole(40.0 + 60 * i, 25, 5, depth: 12),
+      ],
+    );
+    final project = Project('P', [beam]);
+    final parts = DrawingParts(
+      project,
+      project.unit,
+      FittingLibrary(),
+      editorStrings,
+    );
+    for (final format in [PdfPageFormat.a4, PdfPageFormat.a4.landscape]) {
+      final doc = await explodedDrawingPdf(
+        format: format,
+        image: samplePng(),
+        parts: parts,
+        legend: [],
+        dimensions: false,
+        amount: 1,
+      );
+      // Assembly, schedule, one part drawing and three drilling sheets.
+      expect(pageCount(doc), 6);
+    }
+  });
+
+  test('a long legend and specification continue across sheets', () async {
     final beam = Project.bench().beams.first;
-    final parts = explodedPartGroups(
+    final project = Project(
+      'Скамья',
       List.generate(
         100,
         (i) => beam.copy(id: i + 1, size: beam.size + axis(0) * i.toDouble()),
       ),
-      LengthUnit.millimeter,
+    );
+    final parts = DrawingParts(
+      project,
+      project.unit,
+      FittingLibrary(),
+      editorStrings,
     );
     final doc = await explodedDrawingPdf(
       format: PdfPageFormat.a4,
-      image: base64Decode(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC',
-      ),
-      projectName: 'Скамья',
-      strings: editorStrings,
-      legend: parts,
+      image: samplePng(),
+      parts: parts,
+      legend: parts.groups,
       dimensions: true,
       amount: 1,
     );
-    expect(pageCount(doc), greaterThan(2));
+    expect(pageCount(doc), greaterThan(102));
   });
 
   testWidgets(
@@ -255,7 +405,7 @@ void main() {
         return pageCount(preview.document);
       }
 
-      expect(await printPages(), 1);
+      expect(await printPages(), 6);
       expect(annotations().scene.camera.yaw, yaw);
       expect(editor.explosionAmount, 1.15);
       await t.tap(find.text('Обозначения'));
@@ -269,7 +419,7 @@ void main() {
       await t.pumpAndSettle();
       expect(layer, findsNothing);
       expect(legend, findsNothing);
-      expect(await printPages(), 1);
+      expect(await printPages(), 6);
     },
     variant: TargetPlatformVariant({
       TargetPlatform.macOS,

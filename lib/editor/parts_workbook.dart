@@ -142,10 +142,7 @@ String stockHoles(Beam part, LengthUnit unit) {
 
 /// Column names match the Russian BAZIS cutting-job import dialog. Cutting
 /// sizes are always millimetres and each project position gets its own row.
-Uint8List encodeBazisCutList(List<StockRow> rows) {
-  final book = Excel.createExcel();
-  book.rename(book.getDefaultSheet()!, 'Панели');
-  final sheet = book['Панели'];
+void _writeBazisPanels(Sheet sheet, List<StockRow> rows) {
   const columns = [
     'Позиция',
     'Наименование',
@@ -176,12 +173,13 @@ Uint8List encodeBazisCutList(List<StockRow> rows) {
   }
   sheet.setColumnWidth(1, 38);
   sheet.setColumnWidth(2, 28);
-  return Uint8List.fromList(book.encode()!);
 }
 
 Uint8List encodePartsWorkbook(LengthUnit unit, List<StockRow> rows) {
   final book = Excel.createExcel();
-  book.rename(book.getDefaultSheet()!, editorStrings.stock);
+  const panels = 'Панели';
+  book.rename(book.getDefaultSheet()!, panels);
+  _writeBazisPanels(book[panels], rows);
   final summary = book[editorStrings.stock],
       details = book[editorStrings.partsLabel];
   final hasBanding = rows.any((r) => r.sample.banding.edges.isNotEmpty);

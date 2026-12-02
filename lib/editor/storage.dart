@@ -167,11 +167,8 @@ Future<bool> savePartsWorkbook(
   Project p,
   List<StockRow> rows, {
   required LengthUnit unit,
-  bool bazis = false,
 }) async {
-  final stem = bazis
-      ? '${_fileStem(p)} - BAZIS'
-      : editorStrings.partsFilename(_fileStem(p));
+  final stem = editorStrings.partsFilename(_fileStem(p));
   final name = '$stem.xlsx';
   final location = kIsWeb
       ? null
@@ -181,7 +178,7 @@ Future<bool> savePartsWorkbook(
         );
   if (!kIsWeb && location == null) return false;
   await XFile.fromData(
-    bazis ? encodeBazisCutList(rows) : encodePartsWorkbook(unit, rows),
+    encodePartsWorkbook(unit, rows),
     name: name,
     mimeType:
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

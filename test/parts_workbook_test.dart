@@ -14,7 +14,7 @@ num number(Data? cell) => switch (cell?.value) {
 
 void main() {
   test(
-    'Excel omits trailing zeros and keeps numeric dimensions on both sheets',
+    'Stock and parts sheets omit trailing zeros and keep numeric dimensions',
     () {
       final part = Beam(
         1,
@@ -29,7 +29,7 @@ void main() {
           StockRow([part]),
         ]),
       );
-      for (final sheet in book.tables.values) {
+      for (final sheet in [book['Заготовки'], book['Детали']]) {
         final sizes = sheet.rows[1].sublist(1, 4);
         expect(sizes.map(number), [1195.04, 15.5, 12.001]);
         expect(sizes.map((c) => c!.cellStyle!.numberFormat.formatCode), [
@@ -72,7 +72,8 @@ void main() {
         editorStrings = lookupAppLocalizations(Locale(locale));
         for (final unit in LengthUnit.values) {
           final book = Excel.decodeBytes(encodePartsWorkbook(unit, rows));
-          expect(book.tables.keys, orderedEquals([stock, parts]));
+          expect(book.tables.keys, orderedEquals(['Панели', stock, parts]));
+          expect(number(book['Панели'].rows[1][4]), 620);
           final summary = book[stock].rows, details = book[parts].rows;
           expect(summary, hasLength(3));
           expect(details, hasLength(4));

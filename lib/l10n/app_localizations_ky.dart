@@ -697,7 +697,28 @@ class AppLocalizationsKy extends AppLocalizations {
   String get fitToWindow => 'Терезеге батыруу';
 
   @override
-  String get explodedView => 'Тетиктердин ажыратылган көрүнүшү';
+  String get explodedView => 'Схема';
+
+  @override
+  String get drawingPartCode => 'Белгилениши';
+
+  @override
+  String get drawingHardware => 'Бекиткичтердин тизмеси';
+
+  @override
+  String get drawingTotal => 'Жалпы';
+
+  @override
+  String get drawingBores => 'Бургулоо схемасы';
+
+  @override
+  String get drawingUnits => 'Схемадагы өлчөм бирдиги';
+
+  @override
+  String get drawingDatumOrigin => 'Деталдын башынан базанын координаттары';
+
+  @override
+  String get drawingProjectParts => 'Долбоордогу тетиктер';
 
   @override
   String get printDrawing => 'Басып чыгаруу';
@@ -2336,9 +2357,6 @@ class AppLocalizationsKy extends AppLocalizations {
 
   @override
   String get partProperties => 'Тетиктин касиеттери';
-
-  @override
-  String get bazisExport => 'БАЗИС-Раскрой үчүн';
 
   @override
   String get partType => 'Тетиктин түрү';

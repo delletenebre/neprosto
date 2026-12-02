@@ -690,7 +690,28 @@ class AppLocalizationsRu extends AppLocalizations {
   String get fitToWindow => 'Вписать в окно';
 
   @override
-  String get explodedView => 'Взрыв-схема';
+  String get explodedView => 'Схема';
+
+  @override
+  String get drawingPartCode => 'Обозначение';
+
+  @override
+  String get drawingHardware => 'Ведомость крепежа';
+
+  @override
+  String get drawingTotal => 'Всего';
+
+  @override
+  String get drawingBores => 'Карта присадки';
+
+  @override
+  String get drawingUnits => 'Схематично, размеры указаны в';
+
+  @override
+  String get drawingDatumOrigin => 'Координаты базы от начала детали';
+
+  @override
+  String get drawingProjectParts => 'Позиции проекта';
 
   @override
   String get printDrawing => 'Печать';
@@ -2327,9 +2348,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get partProperties => 'Свойства детали';
-
-  @override
-  String get bazisExport => 'Для БАЗИС-Раскрой';
 
   @override
   String get partType => 'Тип детали';

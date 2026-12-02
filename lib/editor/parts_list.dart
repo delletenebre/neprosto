@@ -32,7 +32,7 @@ class _PartsListState extends State<PartsList> {
   bool exporting = false;
   String? exportMessage;
 
-  Future<void> exportWorkbook(Project project, {bool bazis = false}) async {
+  Future<void> exportWorkbook(Project project) async {
     if (exporting) return;
     final entries = rows(project, forExport: true);
     if (entries.isEmpty) return;
@@ -47,7 +47,6 @@ class _PartsListState extends State<PartsList> {
         project,
         entries,
         unit: widget.editor.displayUnit,
-        bazis: bazis,
       )) {
         message = kIsWeb ? strings.downloadStarted : strings.excelFileSaved;
       }
@@ -229,12 +228,6 @@ class _PartsListState extends State<PartsList> {
               exportMessage!,
               style: TextStyle(color: context.colors.muted, fontSize: 12),
             ),
-          DeskButton(
-            onPressed: entries.isEmpty || exporting
-                ? null
-                : () => exportWorkbook(p, bazis: true),
-            label: Text(context.strings.bazisExport),
-          ),
           DeskButton(
             onPressed: entries.isEmpty || exporting
                 ? null
