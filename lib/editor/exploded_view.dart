@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show PictureRecorder;
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoActivityIndicator;
 import 'package:flutter/foundation.dart'
@@ -44,6 +45,54 @@ Future<void> showExplodedView(BuildContext context, Editor editor) {
       editor: editor,
     ),
   );
+}
+
+Future<Map<ViewAngle, Uint8List>> _renderAssemblyViews(Project project) async {
+  final model = Project(project.name, project.visibleGeometry.beams);
+  final points = model.beams.expand((part) => part.corners).toList();
+  const size = Size(420, 245);
+  const resolution = 3;
+  final cameras = {
+    for (final view in [ViewAngle.iso, ViewAngle.top, ViewAngle.front, ViewAngle.right])
+      view: Camera()..view(view),
+  };
+  cameras[ViewAngle.iso]!
+    ..yaw = -math.pi / 4
+    ..pitch = math.atan(math.sqrt(.5));
+  for (final camera in cameras.values) {
+    camera.fitPoints(points, size);
+  }
+  final orthographicScale = [ViewAngle.top, ViewAngle.front, ViewAngle.right]
+      .map((view) => cameras[view]!.scale)
+      .reduce(math.min);
+  final views = <ViewAngle, Uint8List>{};
+  for (final entry in cameras.entries) {
+    final camera = entry.value;
+    if (entry.key != ViewAngle.iso) camera.scale = orthographicScale;
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder)..scale(resolution.toDouble());
+    canvas.drawColor(const Color(0xffffffff), BlendMode.src);
+    DrawingPainter(
+      scene: Scene(model, camera, size),
+      selection: const {},
+      dimensions: false,
+    ).paint(canvas, size);
+    final picture = recorder.endRecording();
+    try {
+      final image = await picture.toImage(
+        (size.width * resolution).round(),
+        (size.height * resolution).round(),
+      );
+      try {
+        views[entry.key] = await encodePrintImage(image);
+      } finally {
+        image.dispose();
+      }
+    } finally {
+      picture.dispose();
+    }
+  }
+  return views;
 }
 
 /// Keep coincident parts in separate layers, including duplicate panels.
@@ -124,7 +173,7 @@ class _ExplodedViewState extends State<_ExplodedView> {
   final drawingKey = GlobalKey();
   late final groups = explodedPartGroups(
     widget.editor.project.beams,
-    widget.editor.displayUnit,
+    widget.editor.lengthInput,
     includedIds: offsets.keys.toSet(),
   );
   bool printing = false;
@@ -155,7 +204,8 @@ class _ExplodedViewState extends State<_ExplodedView> {
       final name = widget.parts.name;
       final editor = widget.editor;
       final project = editor.project;
-      final unit = editor.displayUnit;
+      final input = editor.lengthInput;
+      final anglePrecision = editor.step.anglePrecision;
       final templates = editor.fittingLibrary.templates;
       final legend = widget.editor.showExplodedLegend
           ? groups
@@ -172,12 +222,16 @@ class _ExplodedViewState extends State<_ExplodedView> {
         image.dispose();
       }
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      final assembly = await _renderAssemblyViews(project);
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       final job = (
         project: project,
-        unit: unit,
+        input: input,
+        anglePrecision: anglePrecision,
         templates: templates,
         strings: strings,
         image: picture,
+        assembly: assembly,
         legend: legend,
         dimensions: dimensions,
         amount: spacing,

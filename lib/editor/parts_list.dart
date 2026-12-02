@@ -11,6 +11,7 @@ import 'desktop.dart';
 import 'drawing.dart';
 import 'model.dart';
 import 'parts_workbook.dart';
+import 'step.dart';
 import 'storage.dart';
 
 class PartsList extends StatefulWidget {
@@ -101,7 +102,7 @@ class _PartsListState extends State<PartsList> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.editor,
     builder: (_, _) {
-      final p = widget.editor.project, unit = widget.editor.displayUnit;
+      final p = widget.editor.project, input = widget.editor.lengthInput;
       final entries = rows(p);
       final count = query.text.trim().isEmpty
           ? context.strings.pieceCount(p.beams.length)
@@ -123,7 +124,7 @@ class _PartsListState extends State<PartsList> {
                 children: [
                   Expanded(
                     child: Text(
-                      '${p.name} · $count · ${unit.title.toLowerCase()}',
+                      '${p.name} · $count · ${input.unit.title.toLowerCase()}',
                       style: TextStyle(
                         fontSize: 12,
                         color: context.colors.muted,
@@ -206,7 +207,7 @@ class _PartsListState extends State<PartsList> {
                                       child: Text(
                                         n == 4
                                             ? '${row.parts.length}'
-                                            : unit.formatStockLength(
+                                            : input.formatStockLength(
                                                 row.number(n),
                                               ),
                                         style: mono,

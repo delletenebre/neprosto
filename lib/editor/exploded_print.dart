@@ -14,13 +14,17 @@ import 'part_finish.dart';
 import 'parts_workbook.dart';
 import 'print_drilling.dart';
 import 'print_part_view.dart';
+import 'scene.dart' show ViewAngle;
+import 'step.dart';
 
 typedef DrawingPrintJob = ({
   Project project,
-  LengthUnit unit,
+  LengthInput input,
+  AnglePrecision anglePrecision,
   List<FittingTemplate> templates,
   AppLocalizations strings,
   Uint8List image,
+  Map<ViewAngle, Uint8List> assembly,
   List<ExplodedPartGroup> legend,
   bool dimensions,
   double amount,
@@ -61,7 +65,7 @@ Future<Uint8List> _renderDrawingPdf(
   if (!kIsWeb) editorStrings = strings;
   final parts = DrawingParts(
     job.project,
-    job.unit,
+    job.input,
     FittingLibrary(templates: job.templates),
     strings,
   );
@@ -186,7 +190,13 @@ Future<Uint8List> _renderDrawingPdf(
       ],
     ),
   );
-  await _PartSheets(doc, parts, font, format, margins, pageTheme).add();
+  final sheets = _PartSheets(
+    doc, parts, font, format, margins, pageTheme, job.anglePrecision,
+  );
+  if (job.assembly.isNotEmpty) {
+    sheets.addAssembly(job.assembly, job.project.visibleGeometry);
+  }
+  await sheets.add();
   return doc.save(enableEventLoopBalancing: kIsWeb);
 }
 
@@ -204,6 +214,7 @@ class _PartSheets {
     this.paper,
     this.margins,
     this.theme,
+    this.anglePrecision,
   );
   final pw.Document doc;
   final DrawingParts parts;
@@ -211,8 +222,9 @@ class _PartSheets {
   final PdfPageFormat paper;
   final pw.EdgeInsets margins;
   final pw.PageTheme Function(PdfPageFormat format) theme;
+  final AnglePrecision anglePrecision;
   AppLocalizations get s => parts.strings;
-  LengthUnit get unit => parts.unit;
+  LengthUnit get unit => parts.input.unit;
 
   pw.Widget heading(String title, String trailing) => pw.Column(
     children: [
@@ -301,6 +313,51 @@ class _PartSheets {
       pw.Text(hexColor(b.finish.rgb)),
     ],
   );
+
+  void addAssembly(Map<ViewAngle, Uint8List> views, Project model) {
+    doc.addPage(
+      pw.Page(
+        pageTheme: theme(paper.landscape),
+        build: (ctx) {
+          pw.Widget projection(ViewAngle view) => pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                pw.Text(view == ViewAngle.iso ? s.drawingIsometric : view.label),
+                pw.Expanded(
+                  child: pw.Center(
+                    child: pw.Image(pw.MemoryImage(views[view]!), fit: pw.BoxFit.contain),
+                  ),
+                ),
+              ],
+            ),
+          );
+          pw.Widget row(ViewAngle left, ViewAngle right) => pw.Expanded(
+            child: pw.Row(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [projection(left), pw.SizedBox(width: 18), projection(right)],
+            ),
+          );
+          final bounds = model.partBounds;
+          final size = bounds == null ? null : bounds.high - bounds.low;
+          final length = parts.input.formatStockLength;
+          return pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+            children: [
+              heading(s.drawingAssembledModel, s.pieceCount(model.beams.length)),
+              if (size != null)
+                pw.Text('${s.assemblyDimensions} · ${length(size.x)} × ${length(size.y)} × ${length(size.z)} ${unit.symbol}'),
+              pw.SizedBox(height: 12),
+              row(ViewAngle.iso, ViewAngle.top),
+              pw.Divider(color: PdfColors.grey300, thickness: .5),
+              row(ViewAngle.front, ViewAngle.right),
+              footer(ctx),
+            ],
+          );
+        },
+      ),
+    );
+  }
 
   Future<void> add() async {
     final hardware = parts.hardware.entries.toList()
@@ -494,7 +551,7 @@ class _PartSheets {
             part: part,
             face: face,
             font: font.getFont(ctx),
-            unit: unit,
+            input: parts.input,
             bores: [
               for (final m in marks)
                 if (m.face == face || m.depth == null && (m.face ^ 1) == face)
@@ -540,7 +597,7 @@ class _PartSheets {
           [
             [
               for (final d in [0, 1, 2])
-                pw.Text(unit.formatStockLength(part.size[d])),
+                pw.Text(parts.input.formatStockLength(part.size[d])),
               color(part),
             ],
           ],
@@ -548,13 +605,14 @@ class _PartSheets {
         ),
         if (part.bevelled)
           pw.Text(
-            '${s.stockLength} · ${unit.formatStockLength(blankLength(part))} ${unit.symbol}     '
-            '${s.startCut} · ${stockCut(part, false)}     ${s.endCut} · ${stockCut(part, true)}',
+            '${s.stockLength} · ${parts.input.formatStockLength(blankLength(part))} ${unit.symbol}     '
+            '${s.startCut} · ${stockCut(part, false, precision: anglePrecision)}     '
+            '${s.endCut} · ${stockCut(part, true, precision: anglePrecision)}',
           ),
         if (part.rabbets.isNotEmpty)
-          pw.Text('${s.rabbetTitle} · ${stockRabbets(part, unit)}'),
+          pw.Text('${s.rabbetTitle} · ${stockRabbets(part, unit, formatLength: parts.input.formatDimension)}'),
         if (part.banding.edges.isNotEmpty)
-          pw.Text('${s.edgeBanding} · ${stockBanding(part, unit)}'),
+          pw.Text('${s.edgeBanding} · ${stockBanding(part, unit, formatLength: parts.input.formatDimension)}'),
       ],
     );
   }
@@ -570,8 +628,8 @@ class _PartSheets {
     required bool showIds,
   }) {
     final face = setup.face, datum = setup.datum;
-    final f = unit.formatDrillDimension;
-    final faceSize = unit == LengthUnit.millimeter ? f : unit.formatStockLength;
+    final f = parts.input.formatDimension;
+    final faceSize = parts.input.formatStockLength;
     doc.addPage(
       pw.Page(
         pageTheme: theme(format),
@@ -601,7 +659,7 @@ class _PartSheets {
                 part: part,
                 face: face,
                 font: font.getFont(ctx),
-                unit: unit,
+                input: parts.input,
                 bores: marks,
                 datum: datum,
                 firstNumber: firstNumber,

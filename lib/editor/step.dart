@@ -81,6 +81,12 @@ extension LengthInputValues on LengthInput {
     final digits = dot < 0 ? 0 : stepText.length - dot - 1;
     return unit.format(mm, digits: digits);
   }
+
+  String formatDimension(double mm) => format(round(mm));
+
+  String formatStockLength(double mm) => unit == LengthUnit.inch
+      ? unit.formatStockLength(round(mm))
+      : formatDimension(mm);
 }
 
 class EditStep {

@@ -21,6 +21,7 @@ import 'drawing.dart';
 import 'model.dart';
 import 'part_menu.dart';
 import 'part_type_picker.dart';
+import 'step.dart';
 
 class PartsPanel extends StatefulWidget {
   final Editor editor;
@@ -70,6 +71,7 @@ class _PartsPanelState extends State<PartsPanel> {
 
   Widget partRow(BuildContext row, Beam b) {
     final active = e.selection.contains(b.id);
+    final size = e.lengthInput.formatStockLength;
     void select([SerialTapUpDetails? tap]) {
       final k = HardwareKeyboard.instance;
       final multi = k.isShiftPressed || k.isMetaPressed || k.isControlPressed;
@@ -151,7 +153,7 @@ class _PartsPanelState extends State<PartsPanel> {
                           ),
                         ),
                         Text(
-                          '${e.displayUnit.formatStockLength(b.size.x)} × ${e.displayUnit.formatStockLength(b.size.y)} × ${e.displayUnit.formatStockLength(b.size.z)}',
+                          '${size(b.size.x)} × ${size(b.size.y)} × ${size(b.size.z)}',
                           style: mono.copyWith(
                             fontSize: 10,
                             color: b.hidden

@@ -7,6 +7,7 @@ import 'package:vector_math/vector_math_64.dart' show Matrix4;
 
 import 'model.dart';
 import 'print_drilling.dart';
+import 'step.dart';
 
 /// An outside view of the actual machined profile. U always increases right.
 bool printVUp(int face) => face == 1 || face == 2 || face == 5;
@@ -15,7 +16,7 @@ pw.Widget printPartView({
   required Beam part,
   required int face,
   required PdfFont font,
-  required LengthUnit unit,
+  required LengthInput input,
   required List<PrintBore> bores,
   Offset? datum,
   int firstNumber = 1,
@@ -122,7 +123,7 @@ pw.Widget printPartView({
         }
         line(Offset(origin.dx, dimY), Offset(end.dx, dimY));
         text(
-          unit.formatStockLength(length),
+          input.formatStockLength(length),
           Offset((origin.dx + end.dx) / 2, dimY - 14),
         );
         for (final y in [origin.dy, end.dy]) {
@@ -130,7 +131,7 @@ pw.Widget printPartView({
           line(Offset(dimX - 2, y - 3), Offset(dimX + 2, y + 3));
         }
         line(Offset(dimX, origin.dy), Offset(dimX, end.dy));
-        final verticalValue = unit.formatStockLength(height);
+        final verticalValue = input.formatStockLength(height);
         text(
           verticalValue,
           Offset(
@@ -142,7 +143,7 @@ pw.Widget printPartView({
         _boreDimensions(
           canvas,
           font,
-          unit,
+          input,
           bores,
           firstNumber,
           datum,
@@ -220,7 +221,7 @@ PdfColor boreDimensionColor(int number) =>
 void _boreDimensions(
   PdfGraphics canvas,
   PdfFont font,
-  LengthUnit unit,
+  LengthInput input,
   List<PrintBore> bores,
   int firstNumber,
   Offset datum,
@@ -284,7 +285,7 @@ void _boreDimensions(
           line(x - 1.7, y - 2.7, x + 1.7, y + 2.7);
         }
         final offset = bores[i].center - datum;
-        final distance = unit.formatDrillDimension(
+        final distance = input.formatDimension(
           vertical ? offset.dy : offset.dx,
         );
         final label = '№$number  $distance';

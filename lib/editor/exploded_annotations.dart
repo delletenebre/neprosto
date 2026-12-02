@@ -7,6 +7,7 @@ import 'model.dart';
 import 'palette.dart';
 import 'parts_workbook.dart' show StockRow, stockShape;
 import 'scene.dart';
+import 'step.dart';
 
 typedef ExplodedPartGroup = ({
   List<int> ids,
@@ -17,7 +18,7 @@ typedef ExplodedPartGroup = ({
 
 List<ExplodedPartGroup> explodedPartGroups(
   Iterable<Beam> parts,
-  LengthUnit unit, {
+  LengthInput input, {
   Set<int>? includedIds,
 }) {
   String code(int index) {
@@ -49,7 +50,7 @@ List<ExplodedPartGroup> explodedPartGroups(
           ? first.name
           : StockRow(members).name,
       dimensions:
-          '${[first.size.x, first.size.y, first.size.z].map(unit.formatStockLength).join(' × ')} ${unit.symbol}',
+          '${[first.size.x, first.size.y, first.size.z].map(input.formatStockLength).join(' × ')} ${input.unit.symbol}',
     ));
   }
   return legend;

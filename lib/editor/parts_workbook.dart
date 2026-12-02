@@ -7,6 +7,7 @@ import 'package:excel/excel.dart';
 import 'model.dart';
 import 'part_finish.dart';
 import 'joint.dart';
+import 'step.dart';
 
 class StockRow {
   final List<Beam> parts;
@@ -84,10 +85,15 @@ double blankLength(Beam b) {
           2;
 }
 
-String stockCut(Beam b, bool end) {
+String stockCut(Beam b, bool end, {AnglePrecision? precision}) {
   final cut = end ? b.endCut : b.startCut;
-  final width = markingAngle(cut.y, b.size.y);
-  final thickness = markingAngle(cut.z, b.size.z);
+  double angle(double offset, double span) {
+    final value = markingAngle(offset, span);
+    return precision?.round(value) ?? value;
+  }
+
+  final width = angle(cut.y, b.size.y);
+  final thickness = angle(cut.z, b.size.z);
   final marks = [
     if (width.abs() >= 1e-6)
       '${mm(width.abs())}° ${width > 0 ? editorStrings.positiveWidth : editorStrings.negativeWidth}',
@@ -97,7 +103,11 @@ String stockCut(Beam b, bool end) {
   return marks.isEmpty ? '0°' : marks.join(' · ');
 }
 
-String stockBanding(Beam part, LengthUnit unit) {
+String stockBanding(
+  Beam part,
+  LengthUnit unit, {
+  String Function(double)? formatLength,
+}) {
   final band = part.banding;
   if (band.edges.isEmpty) return '';
   final sides = [
@@ -105,14 +115,22 @@ String stockBanding(Beam part, LengthUnit unit) {
       if (band.edges.contains(edge))
         '${edge.alongWidth ? editorStrings.lengthInitial : editorStrings.widthInitial}${edge.atMax ? '+' : '−'}',
   ].join(', ');
-  return '${unit.format(band.thickness)} × ${unit.format(band.width ?? part.size.z)} ${unit.symbol} · ${hexColor(band.rgb)} · $sides';
+  final format = formatLength ?? unit.format;
+  return '${format(band.thickness)} × ${format(band.width ?? part.size.z)} ${unit.symbol} · ${hexColor(band.rgb)} · $sides';
 }
 
-String stockRabbets(Beam part, LengthUnit unit) => [
-  for (final edge in RabbetEdge.values)
-    if (part.rabbets[edge] case final cut?)
-      '${edge.label} · ${unit.format(cut.width)} × ${unit.format(cut.depth)} ${unit.symbol}',
-].join('\n');
+String stockRabbets(
+  Beam part,
+  LengthUnit unit, {
+  String Function(double)? formatLength,
+}) {
+  final format = formatLength ?? unit.format;
+  return [
+    for (final edge in RabbetEdge.values)
+      if (part.rabbets[edge] case final cut?)
+        '${edge.label} · ${format(cut.width)} × ${format(cut.depth)} ${unit.symbol}',
+  ].join('\n');
+}
 
 String stockHoles(Beam part, LengthUnit unit) {
   final s = editorStrings;

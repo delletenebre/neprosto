@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import '../l10n/app_localizations.dart';
 import 'exploded_annotations.dart';
 import 'model.dart';
+import 'step.dart';
 
 /// Coordinates are millimetres on the named stock face. The horizontal axis
 /// follows length (width on an end), the vertical axis width or thickness.
@@ -23,16 +24,10 @@ typedef PrintBore = ({
 
 typedef BoreSetup = ({int face, Offset datum, String fitting, String note});
 
-extension DrillDimensionFormat on LengthUnit {
-  String formatDrillDimension(double mm) => this == LengthUnit.millimeter
-      ? format((mm * 10).roundToDouble() / 10, digits: 1)
-      : format(mm);
-}
-
 class DrawingParts {
-  DrawingParts(Project source, this.unit, FittingLibrary library, this.strings)
+  DrawingParts(Project source, this.input, FittingLibrary library, this.strings)
     : project = _assembly(source) {
-    groups = explodedPartGroups(project.beams, unit);
+    groups = explodedPartGroups(project.beams, input);
     for (final fitting in project.installedConnections) {
       final choice = fitting.choice(project, library);
       final name = choice is FittingTemplate
@@ -66,7 +61,8 @@ class DrawingParts {
   }
 
   final Project project;
-  final LengthUnit unit;
+  final LengthInput input;
+  LengthUnit get unit => input.unit;
   final AppLocalizations strings;
   late final List<ExplodedPartGroup> groups;
   final hardware = <String, int>{};
@@ -188,7 +184,7 @@ class DrawingParts {
           diameter: hole.diameter,
           depth: hole.depth,
           note:
-              '15° · ${strings.connectionPilotDiameter} Ø${unit.formatDrillDimension(pocketPilotDiameter)} ${unit.symbol} · ${strings.pocketShoulder}',
+              '15° · ${strings.connectionPilotDiameter} Ø${input.formatDimension(pocketPilotDiameter)} ${unit.symbol} · ${strings.pocketShoulder}',
         );
       } else {
         yield (
