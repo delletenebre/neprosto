@@ -1,12 +1,103 @@
 import Cocoa
 import FlutterMacOS
+import PDFKit
 
 private final class PopupSelection: NSObject {
   var index: Int?
   @objc func selectItem(_ sender: NSMenuItem) { index = sender.tag }
 }
 
+// PDFKit's print operation uses one orientation for the entire job. AppKit
+// asks this view for each page before creating that page's printing context.
+private final class DrawingPrintView: NSView {
+  private let document: PDFDocument
+  private var drawingScale: CGFloat = 1
+
+  init(document: PDFDocument, pageSize: NSSize) {
+    self.document = document
+    let side = max(pageSize.width, pageSize.height)
+    super.init(frame: NSRect(x: 0, y: 0, width: side, height: side))
+  }
+
+  required init?(coder: NSCoder) { return nil }
+
+  override func knowsPageRange(_ range: NSRangePointer) -> Bool {
+    range.pointee = NSRange(location: 1, length: document.pageCount)
+    return true
+  }
+
+  override func rectForPage(_ number: Int) -> NSRect {
+    guard number > 0, number <= document.pageCount,
+          let page = document.page(at: number - 1),
+          let info = NSPrintOperation.current?.printInfo else { return .zero }
+    let size = page.bounds(for: .mediaBox).size
+    info.orientation = size.width > size.height ? .landscape : .portrait
+    let paper = info.paperSize
+    drawingScale = min(1, paper.width / size.width, paper.height / size.height)
+    return NSRect(x: 0, y: 0, width: size.width * drawingScale, height: size.height * drawingScale)
+  }
+
+  override func locationOfPrintRect(_ rect: NSRect) -> NSPoint {
+    guard let info = NSPrintOperation.current?.printInfo else { return .zero }
+    return NSPoint(x: (info.paperSize.width - rect.width * info.scalingFactor) / 2,
+                   y: (info.paperSize.height - rect.height * info.scalingFactor) / 2)
+  }
+
+  override func draw(_ dirtyRect: NSRect) {
+    guard let number = NSPrintOperation.current?.currentPage, number > 0, number <= document.pageCount,
+          let page = document.page(at: number - 1),
+          let context = NSGraphicsContext.current?.cgContext else { return }
+    context.saveGState()
+    context.scaleBy(x: drawingScale, y: drawingScale)
+    page.draw(with: .mediaBox, to: context)
+    context.restoreGState()
+  }
+}
+
 class MainFlutterWindow: NSWindow {
+  private var drawingPrintResult: FlutterResult?
+
+  private func registerDrawingPrint(_ controller: FlutterViewController) {
+    let channel = FlutterMethodChannel(name: "neprosto/print-drawing", binaryMessenger: controller.engine.binaryMessenger)
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "print" else { result(FlutterMethodNotImplemented); return }
+      guard let window = self, window.drawingPrintResult == nil,
+            let args = call.arguments as? [String: Any],
+            let bytes = args["document"] as? FlutterStandardTypedData,
+            let title = args["name"] as? String else {
+        result(FlutterError(code: "print_drawing", message: "Cannot start print job", details: nil))
+        return
+      }
+      window.drawingPrintResult = result
+      DispatchQueue.global(qos: .userInitiated).async {
+        let document = PDFDocument(data: bytes.data)
+        let pageSize = document?.page(at: 0)?.bounds(for: .mediaBox).size
+        DispatchQueue.main.async {
+          guard let document = document, let size = pageSize else {
+            window.drawingPrintResult = nil
+            result(FlutterError(code: "print_drawing", message: "Cannot open PDF for printing", details: nil))
+            return
+          }
+          let info = NSPrintInfo.shared.copy() as! NSPrintInfo
+          info.paperSize = NSSize(width: min(size.width, size.height), height: max(size.width, size.height))
+          info.orientation = size.width > size.height ? .landscape : .portrait
+          let operation = NSPrintOperation(view: DrawingPrintView(document: document, pageSize: size), printInfo: info)
+          operation.jobTitle = title
+          operation.printPanel.options.formUnion([.showsPreview, .showsPaperSize, .showsScaling])
+          operation.runModal(for: window, delegate: window,
+                             didRun: #selector(MainFlutterWindow.finishedDrawingPrint(_:success:contextInfo:)),
+                             contextInfo: nil)
+        }
+      }
+    }
+  }
+
+  @objc private func finishedDrawingPrint(_ operation: NSPrintOperation, success: Bool, contextInfo: UnsafeMutableRawPointer?) {
+    let result = drawingPrintResult
+    drawingPrintResult = nil
+    result?(success)
+  }
+
   private func registerProjectFiles(_ controller: FlutterViewController) {
     let channel = FlutterMethodChannel(name: "neprosto/project-files", binaryMessenger: controller.engine.binaryMessenger)
     channel.setMethodCallHandler { call, result in
@@ -172,6 +263,7 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     registerProjectFiles(flutterViewController)
+    registerDrawingPrint(flutterViewController)
 
     let popup = FlutterMethodChannel(name: "neprosto/popup", binaryMessenger: flutterViewController.engine.binaryMessenger)
     popup.setMethodCallHandler { [weak self, weak flutterViewController] call, result in

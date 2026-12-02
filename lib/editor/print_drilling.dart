@@ -23,6 +23,12 @@ typedef PrintBore = ({
 
 typedef BoreSetup = ({int face, Offset datum, String fitting, String note});
 
+extension DrillDimensionFormat on LengthUnit {
+  String formatDrillDimension(double mm) => this == LengthUnit.millimeter
+      ? format((mm * 10).roundToDouble() / 10, digits: 1)
+      : format(mm);
+}
+
 class DrawingParts {
   DrawingParts(Project source, this.unit, FittingLibrary library, this.strings)
     : project = _assembly(source) {
@@ -182,7 +188,7 @@ class DrawingParts {
           diameter: hole.diameter,
           depth: hole.depth,
           note:
-              '15° · ${strings.connectionPilotDiameter} Ø${unit.format(pocketPilotDiameter)} ${unit.symbol} · ${strings.pocketShoulder}',
+              '15° · ${strings.connectionPilotDiameter} Ø${unit.formatDrillDimension(pocketPilotDiameter)} ${unit.symbol} · ${strings.pocketShoulder}',
         );
       } else {
         yield (

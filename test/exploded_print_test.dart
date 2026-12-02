@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoActivityIndicator;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -39,6 +41,7 @@ class _PrintPreview extends PrintingPlatform {
     bool forceCustomPrintPaper,
   ) async {
     document = await onLayout(format);
+    expect(identical(document, await onLayout(format)), isTrue);
     return false;
   }
 }
@@ -277,23 +280,25 @@ void main() {
       ],
     );
     final project = Project('P', [beam]);
-    final parts = DrawingParts(
-      project,
-      project.unit,
-      FittingLibrary(),
-      editorStrings,
-    );
     for (final format in [PdfPageFormat.a4, PdfPageFormat.a4.landscape]) {
-      final doc = await explodedDrawingPdf(
-        format: format,
+      final doc = await explodedDrawingPdf((
         image: samplePng(),
-        parts: parts,
+        project: project,
+        unit: project.unit,
+        templates: const [],
+        strings: editorStrings,
         legend: [],
         dimensions: false,
         amount: 1,
-      );
+      ), format);
       // Assembly, schedule, one part drawing and three drilling sheets.
       expect(pageCount(doc), 6);
+      final boxes = RegExp(r'/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]')
+          .allMatches(latin1.decode(doc));
+      final landscape = boxes.map(
+        (m) => double.parse(m[1]!) > double.parse(m[2]!),
+      );
+      expect(landscape, [true, false, true, true, true, true]);
     }
   });
 
@@ -312,15 +317,18 @@ void main() {
       FittingLibrary(),
       editorStrings,
     );
-    final doc = await explodedDrawingPdf(
-      format: PdfPageFormat.a4,
+    final doc = await explodedDrawingPdf((
       image: samplePng(),
-      parts: parts,
+      project: project,
+      unit: project.unit,
+      templates: const [],
+      strings: editorStrings,
       legend: parts.groups,
       dimensions: true,
       amount: 1,
-    );
-    expect(pageCount(doc), greaterThan(102));
+    ), PdfPageFormat.a4);
+    // Fifty paired overview pages follow the multipage legend and schedule.
+    expect(pageCount(doc), inInclusiveRange(54, 99));
   });
 
   testWidgets(
@@ -333,6 +341,16 @@ void main() {
       final previous = PrintingPlatform.instance;
       PrintingPlatform.instance = preview;
       addTearDown(() => PrintingPlatform.instance = previous);
+      const channel = MethodChannel('neprosto/print-drawing');
+      if (defaultTargetPlatform == TargetPlatform.macOS) {
+        final messenger = t.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          expect(call.method, 'print');
+          preview.document = call.arguments['document'] as Uint8List;
+          return false; // Cancel the native sheet.
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      }
 
       final editor = Editor(Project.bench())..explosionAmount = 1.15;
       await t.pumpWidget(NeprostoApp(editor: editor));
@@ -393,19 +411,37 @@ void main() {
       expect(yaw, isNot(initialYaw));
 
       Future<int> printPages() async {
-        final button = t.widget<DeskButton>(
-          find.widgetWithText(DeskButton, 'Печать'),
+        final printButton = find.widgetWithText(DeskButton, 'Печать');
+        final spinner = find.descendant(
+          of: printButton,
+          matching: find.byType(CupertinoActivityIndicator),
         );
+        final start =
+            t.widget<DeskButton>(printButton).onPressed!
+                as Future<void> Function();
+        final originalSize = t.getSize(printButton);
+        final label = find.descendant(
+          of: printButton,
+          matching: find.text('Печать'),
+        );
+        final originalLabel = t.getRect(label);
         await t.runAsync(() async {
-          final printing = (button.onPressed! as Future<void> Function())();
+          final printing = start();
           await t.pump();
+          expect(spinner, findsOneWidget);
+          expect(t.getSize(spinner), const Size.square(14));
+          expect(t.getRect(label), originalLabel);
+          expect(t.widget<DeskButton>(printButton).onPressed, isNull);
+          expect(t.getSize(printButton), originalSize);
           await printing.timeout(const Duration(seconds: 30));
         });
         await t.pumpAndSettle();
+        expect(spinner, findsNothing);
+        expect(t.widget<DeskButton>(printButton).onPressed, isNotNull);
         return pageCount(preview.document);
       }
 
-      expect(await printPages(), 6);
+      expect(await printPages(), 4);
       expect(annotations().scene.camera.yaw, yaw);
       expect(editor.explosionAmount, 1.15);
       await t.tap(find.text('Обозначения'));
@@ -419,7 +455,7 @@ void main() {
       await t.pumpAndSettle();
       expect(layer, findsNothing);
       expect(legend, findsNothing);
-      expect(await printPages(), 6);
+      expect(await printPages(), 4);
     },
     variant: TargetPlatformVariant({
       TargetPlatform.macOS,

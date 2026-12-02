@@ -1,5 +1,8 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
+
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoActivityIndicator;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
 
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
@@ -17,12 +20,12 @@ import 'connection_inspection.dart';
 import 'desktop.dart';
 import 'drawing.dart';
 import 'drawing_text.dart';
+import 'print_image.dart' if (dart.library.js_interop) 'print_image_web.dart';
 import 'exploded_annotations.dart';
 import 'exploded_print.dart';
 import 'hotkeys.dart';
 import 'model.dart';
 import 'palette.dart';
-import 'print_drilling.dart';
 import 'scene.dart';
 import 'view_cube.dart';
 
@@ -150,12 +153,10 @@ class _ExplodedViewState extends State<_ExplodedView> {
               as RenderRepaintBoundary;
       final strings = context.strings;
       final name = widget.parts.name;
-      final parts = DrawingParts(
-        widget.editor.project,
-        widget.editor.displayUnit,
-        widget.editor.fittingLibrary,
-        strings,
-      );
+      final editor = widget.editor;
+      final project = editor.project;
+      final unit = editor.displayUnit;
+      final templates = editor.fittingLibrary.templates;
       final legend = widget.editor.showExplodedLegend
           ? groups
           : <ExplodedPartGroup>[];
@@ -164,26 +165,53 @@ class _ExplodedViewState extends State<_ExplodedView> {
       final image = await boundary.toImage(
         pixelRatio: math.min(4, 4000 / boundary.size.longestSide),
       );
-      late Uint8List png;
+      late Uint8List picture;
       try {
-        final data = (await image.toByteData(format: ui.ImageByteFormat.png))!;
-        png = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+        picture = await encodePrintImage(image);
       } finally {
         image.dispose();
       }
-      if (!mounted) return;
-      await Printing.layoutPdf(
-        name: '$name · ${strings.explodedView}',
-        format: PdfPageFormat.a4.landscape,
-        onLayout: (format) => explodedDrawingPdf(
-          format: format,
-          image: png,
-          parts: parts,
-          legend: legend,
-          dimensions: dimensions,
-          amount: spacing,
-        ),
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      final job = (
+        project: project,
+        unit: unit,
+        templates: templates,
+        strings: strings,
+        image: picture,
+        legend: legend,
+        dimensions: dimensions,
+        amount: spacing,
       );
+      final title = '$name · ${strings.explodedView}';
+      final format = PdfPageFormat.a4.landscape;
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
+        // AppKit's dynamic layout callback waits on the platform thread.
+        // Send the finished pages to the native print sheet in one call.
+        final pdf = await explodedDrawingPdf(job, format);
+        if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+        await const MethodChannel('neprosto/print-drawing')
+            .invokeMethod<bool>('print', {'document': pdf, 'name': title});
+      } else {
+        PdfPageFormat? lastFormat;
+        late Future<Uint8List> document;
+        await Printing.layoutPdf(
+          name: title,
+          format: format,
+          onLayout: (format) {
+            if (format != lastFormat) {
+              lastFormat = format;
+              // The Windows print driver uses a single device orientation per job.
+              document = explodedDrawingPdf(
+                job,
+                format,
+                fixedPaperOrientation:
+                    !kIsWeb && defaultTargetPlatform == TargetPlatform.windows,
+              );
+            }
+            return document;
+          },
+        );
+      }
     } catch (_) {
       if (mounted) printError = context.strings.drawingPrintError;
     } finally {
@@ -567,7 +595,12 @@ class _ExplodedViewState extends State<_ExplodedView> {
         ),
         actions: [
           DeskButton(
-            icon: const Icon(PhosphorIconsRegular.printer),
+            icon: printing
+                ? const SizedBox.square(
+                    dimension: 15,
+                    child: Center(child: CupertinoActivityIndicator(radius: 7)),
+                  )
+                : const Icon(PhosphorIconsRegular.printer),
             label: Text(s.printDrawing),
             onPressed: printing ? null : printDrawing,
           ),
