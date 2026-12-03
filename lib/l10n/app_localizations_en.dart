@@ -1461,6 +1461,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Angle along the length of the part from horizontal. Enter 0° to level the part.';
 
   @override
+  String get partPlanAngleHint =>
+      'Rotation from the X axis in top view. For vertical parts, the angle is measured along the width.';
+
+  @override
   String nonStandardPartAngle(String angle) {
     return 'Non-standard angle · $angle°';
   }

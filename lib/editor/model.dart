@@ -20,6 +20,13 @@ part 'door.dart';
 
 Vector3 axis(int i) => Vector3.zero()..[i] = 1;
 Vector3 offsetDirection(int i) => i == 1 ? -axis(i) : axis(i);
+
+// An edge has the same heading when viewed from either end.
+double lineAngle(double degrees) {
+  final angle = degrees % 180;
+  return angle > 90 ? angle - 180 : angle;
+}
+
 String mm(double value) {
   final rounded = (value * 100).round() / 100;
   return rounded == rounded.truncateToDouble()
@@ -262,6 +269,15 @@ class Beam {
       math.atan2(along.z, math.sqrt(along.x * along.x + along.y * along.y)) *
       180 /
       math.pi;
+
+  // A vertical length has no heading. Use its width in the horizontal plane.
+  Vector3 get _headingReference =>
+      along.x * along.x + along.y * along.y < 1e-16 ? across : along;
+
+  double get planAngle {
+    final direction = _headingReference;
+    return lineAngle(math.atan2(direction.y, direction.x) * 180 / math.pi);
+  }
 
   double? get nonStandardAngle {
     // The marker displays hundredths of a degree.
@@ -848,13 +864,17 @@ class Project {
     if (part == null || !degrees.isFinite || degrees.abs() > 90) return this;
     final delta = degrees - part.inclination;
     if (delta.abs() < 1e-9) return this;
-    final along = part.along;
-    var normal = Vector3(along.y, -along.x, 0);
-    // A vertical length has no heading. Use the width to establish one.
-    if (normal.length2 < 1e-16) {
-      normal = Vector3(part.across.y, -part.across.x, 0);
-    }
+    final reference = part._headingReference;
+    final normal = Vector3(reference.y, -reference.x, 0);
     return rotate({part.id}, normal.normalized(), delta);
+  }
+
+  Project setPlanAngle(int id, double degrees) {
+    final part = byId[id];
+    if (part == null || !degrees.isFinite) return this;
+    final delta = lineAngle(degrees - part.planAngle);
+    if (delta.abs() < 1e-9) return this;
+    return rotate({id}, axis(2), delta);
   }
 
   Project _rotateAround(

@@ -2208,7 +2208,7 @@ void main() {
       expect(editor.single!.size.y, 40);
     },
   );
-  testWidgets('Inclination and project-plane angles can be set exactly', (
+  testWidgets('Inclination and plan rotation can be edited independently', (
     t,
   ) async {
     await t.binding.setSurfaceSize(const Size(1280, 800));
@@ -2246,24 +2246,92 @@ void main() {
     editor.undo();
     expect(editor.project, same(tilted));
 
-    editor.setTool(Tool.rotate);
-    editor.chooseRotationAxis(0);
+    final planAngle = field(const ValueKey('plan-angle-1'));
+    expect(value(planAngle), '90');
+    expect(t.getRect(planAngle).left, t.getRect(inclination).left);
+    await t.enterText(planAngle, '30.125');
+    await t.testTextInput.receiveAction(TextInputAction.done);
     await t.pumpAndSettle();
-    final absolute = field(
-      const ValueKey(('absolute-angle', 0, StockAxis.length)),
+    expect(editor.single!.planAngle, closeTo(30.125, 1e-10));
+    expect(value(inclination), '-0.520856');
+    expect(
+      Bounds3.points(editor.single!.corners).center.distanceTo(center),
+      lessThan(1e-9),
     );
-    expect(find.text('Угол к оси Y'), findsOneWidget);
-    expect(value(absolute), '-0.520856');
-    await t.enterText(absolute, '-0.1256789');
+    await t.enterText(inclination, '20');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(editor.single!.inclination, closeTo(20, 1e-10));
+    expect(value(planAngle), '30.125');
+    editor.undo();
+    editor.undo();
     await t.pumpAndSettle();
     expect(editor.project, same(tilted));
-    expect(editor.displayed.byId[1]!.inclination, closeTo(-.1256789, 1e-10));
-    await t.enterText(absolute, '0');
+
+    final rotate = find.descendant(
+      of: find.byType(Inspector),
+      matching: find.byTooltip('Повернуть деталь'),
+    );
+    expect(t.getCenter(rotate).dy, t.getCenter(inclination).dy);
+    final thickness = field(const ValueKey('size-1-2'));
+    expect(t.getRect(inclination).left, t.getRect(thickness).left);
+    await t.tap(rotate);
+    await t.pumpAndSettle();
+    expect(editor.tool, Tool.rotate);
+    final dialog = find.byType(DeskDialog);
+    final tilt = find.descendant(of: dialog, matching: inclination);
+    final turn = find.descendant(of: dialog, matching: planAngle);
+    expect(value(tilt), '-0.520856');
+    expect(value(turn), '90');
+    expect(
+      find.descendant(of: dialog, matching: find.text('Наклон')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: dialog, matching: find.text('Длина')),
+      findsNothing,
+    );
+    await t.enterText(turn, '35');
+    await t.pumpAndSettle();
+    expect(value(tilt), '-0.520856');
+    await t.enterText(tilt, '-0.1256789');
+    await t.pumpAndSettle();
+    expect(value(turn), '35');
+    expect(editor.project, same(tilted));
+    final preview = editor.displayed.byId[1]!;
+    expect(preview.inclination, closeTo(-.1256789, 1e-10));
+    expect(preview.planAngle, closeTo(35, 1e-10));
+    final drawing = find.byKey(const Key('drawing'));
+    final frame = (t.widget<CustomPaint>(drawing).painter! as DrawingPainter)
+        .scene
+        .project;
+    expect(frame.byId[1]!.along.distanceTo(preview.along), lessThan(1e-10));
     await t.testTextInput.receiveAction(TextInputAction.done);
     await t.pumpAndSettle();
     expect(editor.tool, Tool.select);
-    expect(editor.single!.along.z, closeTo(0, 1e-12));
+    expect(editor.single!.along.distanceTo(preview.along), lessThan(1e-10));
     editor.undo();
+    expect(editor.project, same(tilted));
+
+    await t.tap(rotate);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Оси детали'));
+    await t.pumpAndSettle();
+    expect(editor.localRotation, isTrue);
+    expect(value(tilt), '-0.520856');
+    await t.tap(find.text('Оси проекта'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('YZ'));
+    await t.pumpAndSettle();
+    for (var i = 0; i < 2; i++) {
+      await t.tap(find.text('+90°'));
+      await t.pumpAndSettle();
+    }
+    await t.enterText(tilt, '0');
+    await t.pumpAndSettle();
+    expect(editor.displayed.byId[1]!.along.y, closeTo(-1, 1e-10));
+    await t.tap(find.text('Отмена'));
+    await t.pumpAndSettle();
     expect(editor.project, same(tilted));
   });
 
@@ -2444,10 +2512,7 @@ void main() {
         } else {
           expect(before.right, closeTo(labels.left - 12, .01));
         }
-        final heading = find.descendant(
-          of: dialog,
-          matching: find.text('Поворот'),
-        );
+        final heading = find.byWidget(t.widget<DeskDialog>(dialog).title);
         await t.drag(
           heading,
           const Offset(-40, 30),

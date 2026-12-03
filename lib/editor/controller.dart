@@ -472,8 +472,10 @@ class Editor extends ChangeNotifier {
   }
 
   bool localRotation = false;
+  Project? _orientationDraft;
+  Project get rotationBase => _orientationDraft ?? project;
   List<Vector3> get rotationBasis {
-    final part = single;
+    final part = rotationBase.byId[single?.id];
     return localRotation && part != null
         ? [part.along, part.across, part.up]
         : [axis(0), axis(1), axis(2)];
@@ -483,6 +485,26 @@ class Editor extends ChangeNotifier {
   // The preview needs a continuous target when a step crosses 0°.
   int _fullTurns = 0;
   double get rotationDegrees => angle + 360 * _fullTurns;
+
+  void previewOrientation({double? inclination, double? planAngle}) {
+    final original = single;
+    if (tool != Tool.rotate || original == null) return;
+    final current = displayed;
+    var next = current;
+    if (inclination != null) next = next.incline(original.id, inclination);
+    if (planAngle != null) next = next.setPlanAngle(original.id, planAngle);
+    if (identical(next, current)) return;
+    final part = next.byId[original.id]!;
+    final restored =
+        part.origin.distanceToSquared(original.origin) < 1e-14 &&
+        part.along.distanceToSquared(original.along) < 1e-20 &&
+        part.across.distanceToSquared(original.across) < 1e-20;
+    _orientationDraft = restored ? null : next;
+    // The draft already includes the dial turn. Further turns start here.
+    angle = 0;
+    _fullTurns = 0;
+    refresh();
+  }
 
   void setAngle(double next) {
     final previous = angle;
@@ -647,8 +669,12 @@ class Editor extends ChangeNotifier {
   }
 
   Project rotationPreview(double degrees) => degrees % 360 == 0
-      ? project
-      : project.rotate(selection, rotationBasis[rotationAxis], degrees % 360);
+      ? rotationBase
+      : rotationBase.rotate(
+          selection,
+          rotationBasis[rotationAxis],
+          degrees % 360,
+        );
 
   Project get displayed {
     if (tool == Tool.rotate) return rotationPreview(angle);
@@ -729,7 +755,9 @@ class Editor extends ChangeNotifier {
   }
 
   bool get canApplyRotation =>
-      tool == Tool.rotate && selection.isNotEmpty && angle != 0;
+      tool == Tool.rotate &&
+      selection.isNotEmpty &&
+      (angle != 0 || _orientationDraft != null);
 
   void applyRotation() {
     if (!canApplyRotation) return;
@@ -902,6 +930,7 @@ class Editor extends ChangeNotifier {
   void commit(Project next, {Project? before}) {
     final old = before ?? project;
     if (identical(old, next)) return;
+    _orientationDraft = null;
     _past.add(old);
     if (_past.length > 100) _past.removeAt(0);
     _future.clear();
@@ -939,6 +968,7 @@ class Editor extends ChangeNotifier {
     bool keepPartToPlace = false,
     bool keepConnection = false,
   }) {
+    _orientationDraft = null;
     if (!keepConnection) _leaveConnection();
     selectedDimension = null;
     _referencePickHeld = false;

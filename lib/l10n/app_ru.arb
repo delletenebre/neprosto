@@ -801,6 +801,7 @@
   },
   "partInclination": "Наклон",
   "partInclinationHint": "Угол по длине детали к горизонтали. 0° выравнивает деталь по горизонтали.",
+  "partPlanAngleHint": "Поворот на виде сверху относительно оси X. Для вертикальной детали угол считается по ширине.",
   "nonStandardPartAngle": "Нестандартный угол · {angle}°",
   "@nonStandardPartAngle": {
     "placeholders": {

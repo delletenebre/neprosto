@@ -865,6 +865,8 @@ class DeskSwitch extends StatelessWidget {
 }
 
 class DeskIcon extends StatelessWidget {
+  static const minimumSize = Size(29, 28);
+
   final IconData icon;
   final String tip;
   final VoidCallback? action;
@@ -901,7 +903,7 @@ class DeskIcon extends StatelessWidget {
         background: active && action != null
             ? context.selectionFill
             : background,
-        minimumSize: const Size(29, 28),
+        minimumSize: minimumSize,
         padding: const EdgeInsets.all(4),
         child: glyphBuilder == null
             ? Icon(icon, semanticLabel: tip, size: size, color: color)

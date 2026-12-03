@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/strings.dart';
@@ -91,12 +89,17 @@ class RotationDialog extends StatelessWidget {
                   _orientation(context, preview, axis),
               ],
             ),
-            MenuChoice<bool>(
-              expanded: true,
-              selected: editor.localRotation,
-              label: editor.localRotation ? s.partAxes : s.projectAxes,
-              items: [(false, s.projectAxes), (true, s.partAxes)],
-              change: (local) {
+            PartOrientationFields(
+              preview,
+              onInclination: (v) => editor.previewOrientation(inclination: v),
+              onPlanAngle: (v) => editor.previewOrientation(planAngle: v),
+              onSubmitted: editor.applyRotation,
+            ),
+            DeskSegments(
+              editor.localRotation,
+              {false: s.projectAxes, true: s.partAxes},
+              (local) {
+                if (local == editor.localRotation) return;
                 editor.localRotation = local;
                 editor.chooseRotationAxis(editor.rotationAxis);
               },
@@ -110,8 +113,6 @@ class RotationDialog extends StatelessWidget {
             }, editor.chooseRotationAxis)
           else
             RotationPlanePicker(editor.rotationAxis, editor.chooseRotationAxis),
-          if (part != null && !editor.localRotation)
-            _ProjectAngle(editor, part),
           Row(
             spacing: controlGap,
             children: [
@@ -158,103 +159,6 @@ class RotationDialog extends StatelessWidget {
     return LayoutBuilder(
       builder: (_, box) =>
           PartDialogPlacement(_anchor(box.biggest), child: dialog),
-    );
-  }
-}
-
-class _ProjectAngle extends StatefulWidget {
-  const _ProjectAngle(this.editor, this.part);
-
-  final Editor editor;
-  final Beam part;
-
-  @override
-  State<_ProjectAngle> createState() => _ProjectAngleState();
-}
-
-class _ProjectAngleState extends State<_ProjectAngle> {
-  Editor get editor => widget.editor;
-  StockAxis _reference = StockAxis.length;
-
-  WorkPlane get _projectPlane => switch (editor.rotationAxis) {
-    0 => WorkPlane.yz(),
-    1 => WorkPlane.xz(),
-    _ => WorkPlane.xy(),
-  };
-
-  // A line has the same orientation when read from either end.
-  double _lineAngle(double degrees) {
-    final angle = degrees % 180;
-    return angle > 90 ? angle - 180 : angle;
-  }
-
-  double? _projectedAngle(Vector3 direction, WorkPlane plane) {
-    final u = direction.dot(plane.u), v = direction.dot(plane.v);
-    return u * u + v * v < 1e-12
-        ? null
-        : _lineAngle(math.atan2(v, u) * 180 / math.pi);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final part = widget.part;
-    final plane = _projectPlane;
-    final angles = {
-      for (final reference in StockAxis.values)
-        reference: ?_projectedAngle(_direction(part, reference), plane),
-    };
-    final reference = angles.containsKey(_reference)
-        ? _reference
-        : angles.keys.first;
-    final current = angles[reference]!;
-    final sign = plane.normal.dot(editor.rotationBasis[editor.rotationAxis]);
-    final zeroAxis = editor.rotationAxis == 0 ? 'Y' : 'X';
-    final label = context.strings.rotationAngleToAxis(zeroAxis);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 4,
-      children: [
-        Text(
-          label,
-          style: TextStyle(fontSize: 12, color: context.colors.muted),
-        ),
-        Row(
-          spacing: controlGap,
-          children: [
-            Expanded(
-              child: MenuChoice<StockAxis>(
-                label: reference.label,
-                title: label,
-                selected: reference,
-                expanded: true,
-                items: [for (final axis in angles.keys) (axis, axis.label)],
-                change: (next) => setState(() => _reference = next),
-              ),
-            ),
-            SizedBox(
-              width: 100,
-              child: Semantics(
-                label: label,
-                child: ValueBox(
-                  _lineAngle(current + editor.angle * sign),
-                  (value) =>
-                      editor.setAngle(_lineAngle(value - current) * sign),
-                  key: ValueKey((
-                    'absolute-angle',
-                    editor.rotationAxis,
-                    reference,
-                  )),
-                  angle: true,
-                  exactAngle: true,
-                  signed: true,
-                  live: true,
-                  onSubmitted: editor.applyRotation,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
     );
   }
 }

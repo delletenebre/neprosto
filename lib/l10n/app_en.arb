@@ -457,6 +457,7 @@
   "rotationAngleToAxis": "Angle from {axis}",
   "partInclination": "Inclination",
   "partInclinationHint": "Angle along the length of the part from horizontal. Enter 0° to level the part.",
+  "partPlanAngleHint": "Rotation from the X axis in top view. For vertical parts, the angle is measured along the width.",
   "nonStandardPartAngle": "Non-standard angle · {angle}°",
   "rotateMenu": "Rotate…",
   "rotation": "Rotation",

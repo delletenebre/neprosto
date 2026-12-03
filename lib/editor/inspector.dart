@@ -394,20 +394,18 @@ class Inspector extends StatelessWidget {
                   ),
                   trailing: lock(i, [part]),
                 ),
-              Tooltip(
-                message: context.strings.partInclinationHint,
-                child: row(
-                  context,
-                  context.strings.partInclination,
-                  ValueBox(
-                    part.inclination,
-                    (value) => e.commit(e.project.incline(part.id, value)),
-                    key: ValueKey('inclination-${part.id}'),
-                    angle: true,
-                    exactAngle: true,
-                    signed: true,
-                  ),
-                  trailing: const SizedBox(width: 35),
+              PartOrientationFields(
+                part,
+                onInclination: (value) =>
+                    e.commit(e.project.incline(part.id, value)),
+                onPlanAngle: (value) =>
+                    e.commit(e.project.setPlanAngle(part.id, value)),
+                rotateButton: iconAction(
+                  PhosphorIconsRegular.arrowClockwise,
+                  context.strings.rotatePart,
+                  () => e.setTool(Tool.rotate),
+                  active: e.tool == Tool.rotate,
+                  size: 15,
                 ),
               ),
               const SizedBox(height: 5),

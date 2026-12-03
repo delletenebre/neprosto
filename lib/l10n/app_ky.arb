@@ -450,6 +450,7 @@
   "rotationAngleToAxis": "{axis} огуна карата бурч",
   "partInclination": "Эңкейиш",
   "partInclinationHint": "Тетиктин узундугу боюнча горизонтко карата бурч. Тетикти түздөө үчүн 0° киргизиңиз.",
+  "partPlanAngleHint": "Үстүнөн караганда X огуна карата бурулуш. Тик тетиктин бурчу туурасы боюнча өлчөнөт.",
   "nonStandardPartAngle": "Стандарттан тыш бурч · {angle}°",
   "rotateMenu": "Буруу…",
   "rotation": "Бурулуш",

@@ -1466,6 +1466,10 @@ class AppLocalizationsKy extends AppLocalizations {
       'Тетиктин узундугу боюнча горизонтко карата бурч. Тетикти түздөө үчүн 0° киргизиңиз.';
 
   @override
+  String get partPlanAngleHint =>
+      'Үстүнөн караганда X огуна карата бурулуш. Тик тетиктин бурчу туурасы боюнча өлчөнөт.';
+
+  @override
   String nonStandardPartAngle(String angle) {
     return 'Стандарттан тыш бурч · $angle°';
   }

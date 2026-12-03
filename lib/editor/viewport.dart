@@ -1471,7 +1471,7 @@ class DrawingViewportState extends State<DrawingViewport> {
     if (MediaQuery.disableAnimationsOf(context)) return _viewport(e.angle);
     return TweenAnimationBuilder<double>(
       key: ValueKey((
-        e.project,
+        e.rotationBase,
         e.rotationAxis,
         e.localRotation,
         Object.hashAllUnordered(e.selection),
@@ -1506,7 +1506,7 @@ class DrawingViewportState extends State<DrawingViewport> {
         final c = e.camera;
         final positionPreview = e.positionPreview;
         final sig = (
-          e.project,
+          e.rotationBase,
           positionPreview,
           e.lengthInput,
           e.tool,

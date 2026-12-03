@@ -1461,6 +1461,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Угол по длине детали к горизонтали. 0° выравнивает деталь по горизонтали.';
 
   @override
+  String get partPlanAngleHint =>
+      'Поворот на виде сверху относительно оси X. Для вертикальной детали угол считается по ширине.';
+
+  @override
   String nonStandardPartAngle(String angle) {
     return 'Нестандартный угол · $angle°';
   }

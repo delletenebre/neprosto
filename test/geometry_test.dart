@@ -33,6 +33,21 @@ Beam bar(
 void near(Vector3 a, Vector3 b) => expect(a.distanceTo(b), lessThan(1e-6));
 
 void main() {
+  test(
+    'A vertical part can turn around Z using its width as the reference',
+    () {
+      final post = bar(1, 0, 0, 0, 100).copy(along: axis(2), across: axis(0));
+      final project = Project('', [post]);
+      final turned = project.setPlanAngle(1, 30);
+      final placed = turned.byId[1]!;
+      near(placed.along, axis(2));
+      near(placed.across, turn(axis(0), axis(2), math.pi / 6));
+      expect(placed.planAngle, closeTo(30, 1e-10));
+      expect(turned.setPlanAngle(1, 210), same(turned));
+      expect(turned.incline(1, 45).byId[1]!.planAngle, closeTo(30, 1e-10));
+    },
+  );
+
   group('Duplicate placement', () {
     final rail = bar(1, 30, 0, 100, 240, width: 20, height: 40);
     final posts = [
@@ -126,26 +141,29 @@ void main() {
     });
   });
 
-  test('Rear offset datum survives edits and reopening an unbounded project', () {
-    final legacy = Project('', [
-      bar(1, 0, 70, 0, 40),
-      bar(2, 12, 20, 8, 50),
-    ]).toJson()..remove('rearY');
-    final project = Project.fromJson(legacy);
-    Vector3 offsets(Project p, int id) =>
-        p.offsetsOf(Bounds3.points(p.byId[id]!.corners));
+  test(
+    'Rear offset datum survives edits and reopening an unbounded project',
+    () {
+      final legacy = Project('', [
+        bar(1, 0, 70, 0, 40),
+        bar(2, 12, 20, 8, 50),
+      ]).toJson()..remove('rearY');
+      final project = Project.fromJson(legacy);
+      Vector3 offsets(Project p, int id) =>
+          p.offsetsOf(Bounds3.points(p.byId[id]!.corners));
 
-    near(offsets(project, 1), Vector3.zero());
-    near(offsets(project, 2), Vector3(12, 50, 8));
-    final moved = project.move({1}, Vector3(0, -20, 0));
-    final restored = Project.decode(moved.encode());
-    near(offsets(restored, 1), Vector3(0, 20, 0));
-    near(offsets(restored, 2), Vector3(12, 50, 8));
-    near(offsets(restored.remove({1}), 2), Vector3(12, 50, 8));
-    final bounded = restored.withWorkspace(Vector3(200, 150, 200));
-    near(offsets(bounded, 1), Vector3(0, 70, 0));
-    near(offsets(bounded.withWorkspace(null), 1), Vector3(0, 70, 0));
-  });
+      near(offsets(project, 1), Vector3.zero());
+      near(offsets(project, 2), Vector3(12, 50, 8));
+      final moved = project.move({1}, Vector3(0, -20, 0));
+      final restored = Project.decode(moved.encode());
+      near(offsets(restored, 1), Vector3(0, 20, 0));
+      near(offsets(restored, 2), Vector3(12, 50, 8));
+      near(offsets(restored.remove({1}), 2), Vector3(12, 50, 8));
+      final bounded = restored.withWorkspace(Vector3(200, 150, 200));
+      near(offsets(bounded, 1), Vector3(0, 70, 0));
+      near(offsets(bounded.withWorkspace(null), 1), Vector3(0, 70, 0));
+    },
+  );
 
   test('Workspace travel uses all selected corners and permits a return from outside', () {
     final room = Vector3(200, 180, 160);
@@ -584,80 +602,75 @@ void main() {
       expect(editor.project.beams, hasLength(4));
     },
   );
-  test(
-    'Arithmetic, project units and saved length and angle increments',
-    () {
-      expect(calculate('4*10+12'), 52);
-      expect(calculate(' (12,5 + 3.5) / 2 '), 8);
-      expect(calculate('2*-(-4+1)'), 6);
-      for (final (formula, result) in [
-        ('(5+2)*2', 14),
-        ('5+2*2', 9),
-        ('5+2 *2', 14),
-        ('5 + 2 * 2', 9),
-        ('5+ 2*2', 9),
-        ('3+2 * 7-4', 15),
-        ('1e-2 * (8 - 2) / 3', .02),
-        ('8/4/2', 1),
-        ('-3−2 × -2', 10),
+  test('Arithmetic, project units and saved length and angle increments', () {
+    expect(calculate('4*10+12'), 52);
+    expect(calculate(' (12,5 + 3.5) / 2 '), 8);
+    expect(calculate('2*-(-4+1)'), 6);
+    for (final (formula, result) in [
+      ('(5+2)*2', 14),
+      ('5+2*2', 9),
+      ('5+2 *2', 14),
+      ('5 + 2 * 2', 9),
+      ('5+ 2*2', 9),
+      ('3+2 * 7-4', 15),
+      ('1e-2 * (8 - 2) / 3', .02),
+      ('8/4/2', 1),
+      ('-3−2 × -2', 10),
+    ]) {
+      expect(calculate(formula), result, reason: formula);
+    }
+    for (final input in ['1/0', '2(3)', '9+', '1+alert(1)', '(((((']) {
+      expect(calculate(input), isNull);
+    }
+    expect(LengthUnit.inch.format(12.7), '0.5');
+    for (final (inches, label) in [
+      (1.0, '1″'),
+      (1 / 16, '1/16″'),
+      (.1, '1/10″'),
+      (3 / 8, '3/8″'),
+      (1 / 3, '1/3″'),
+      (1.25, '5/4″'),
+    ]) {
+      final inchStep = EditStep(values: {LengthUnit.inch: inches});
+      expect(EditStep.decode(inchStep.encode()).label(LengthUnit.inch), label);
+    }
+    expect(LengthUnit.centimeter.format(1200), '120');
+    final steps = EditStep().change(LengthUnit.centimeter, .25);
+    expect(
+      EditStep.decode('{"enabled":false,"values":{}}').anglePrecision.increment,
+      .1,
+    );
+    for (final precision in AnglePrecision.values) {
+      final updated = steps
+          .withAnglePrecision(precision)
+          .change(LengthUnit.inch, .25);
+      expect(EditStep.decode(updated.encode()).anglePrecision, precision);
+    }
+    expect(steps.round(123.53, LengthUnit.millimeter), 124);
+    expect(steps.round(123.53, LengthUnit.centimeter), 122.5);
+    final legacy = EditStep.decode(
+      '{"enabled":false,"values":{"millimeter":0.5,"centimeter":0.25}}',
+    );
+    expect(legacy.round(123.53, LengthUnit.millimeter), 123.5);
+    expect(legacy.value(LengthUnit.centimeter), .25);
+    for (final unit in LengthUnit.values) {
+      for (final (resolution, expected) in [
+        (1.0, 732.0),
+        (.1, 732.0),
+        (.01, 732.02),
       ]) {
-        expect(calculate(formula), result, reason: formula);
+        final step = EditStep().change(unit, resolution);
+        final input = EditStep.decode(step.encode()).input(unit);
+        final rounded = closeTo(expected * unit.factor, 1e-9);
+        expect(input.parse('732 + 0,023'), rounded);
+        expect(input.round(732.023 * unit.factor), rounded);
+        expect(input.parse('1/0'), isNull);
       }
-      for (final input in ['1/0', '2(3)', '9+', '1+alert(1)', '(((((']) {
-        expect(calculate(input), isNull);
-      }
-      expect(LengthUnit.inch.format(12.7), '0.5');
-      for (final (inches, label) in [
-        (1.0, '1″'),
-        (1 / 16, '1/16″'),
-        (.1, '1/10″'),
-        (3 / 8, '3/8″'),
-        (1 / 3, '1/3″'),
-        (1.25, '5/4″'),
-      ]) {
-        final inchStep = EditStep(values: {LengthUnit.inch: inches});
-        expect(EditStep.decode(inchStep.encode()).label(LengthUnit.inch), label);
-      }
-      expect(LengthUnit.centimeter.format(1200), '120');
-      final steps = EditStep().change(LengthUnit.centimeter, .25);
-      expect(
-        EditStep.decode('{"enabled":false,"values":{}}')
-            .anglePrecision
-            .increment,
-        .1,
-      );
-      for (final precision in AnglePrecision.values) {
-        final updated = steps
-            .withAnglePrecision(precision)
-            .change(LengthUnit.inch, .25);
-        expect(EditStep.decode(updated.encode()).anglePrecision, precision);
-      }
-      expect(steps.round(123.53, LengthUnit.millimeter), 124);
-      expect(steps.round(123.53, LengthUnit.centimeter), 122.5);
-      final legacy = EditStep.decode(
-        '{"enabled":false,"values":{"millimeter":0.5,"centimeter":0.25}}',
-      );
-      expect(legacy.round(123.53, LengthUnit.millimeter), 123.5);
-      expect(legacy.value(LengthUnit.centimeter), .25);
-      for (final unit in LengthUnit.values) {
-        for (final (resolution, expected) in [
-          (1.0, 732.0),
-          (.1, 732.0),
-          (.01, 732.02),
-        ]) {
-          final step = EditStep().change(unit, resolution);
-          final input = EditStep.decode(step.encode()).input(unit);
-          final rounded = closeTo(expected * unit.factor, 1e-9);
-          expect(input.parse('732 + 0,023'), rounded);
-          expect(input.round(732.023 * unit.factor), rounded);
-          expect(input.parse('1/0'), isNull);
-        }
-        final fine = EditStep().change(unit, .01).input(unit);
-        expect(fine.parse('-1,005'), closeTo(-1.01 * unit.factor, 1e-9));
-        expect(fine.format(732.023 * unit.factor), '732.02');
-      }
-    },
-  );
+      final fine = EditStep().change(unit, .01).input(unit);
+      expect(fine.parse('-1,005'), closeTo(-1.01 * unit.factor, 1e-9));
+      expect(fine.format(732.023 * unit.factor), '732.02');
+    }
+  });
   test(
     'Apron sits flush, centred or at an exact reveal relative to a bench post',
     () {

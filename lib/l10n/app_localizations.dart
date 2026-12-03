@@ -2698,6 +2698,12 @@ abstract class AppLocalizations {
   /// **'Угол по длине детали к горизонтали. 0° выравнивает деталь по горизонтали.'**
   String get partInclinationHint;
 
+  /// No description provided for @partPlanAngleHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поворот на виде сверху относительно оси X. Для вертикальной детали угол считается по ширине.'**
+  String get partPlanAngleHint;
+
   /// No description provided for @nonStandardPartAngle.
   ///
   /// In ru, this message translates to:

@@ -78,44 +78,149 @@ class StockSizeRow extends StatelessWidget {
       canRequestFocus: false,
       skipTraversal: true,
       onFocusChange: (v) => editor.markSize(axis.index, v, focus: true),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(
-          children: [
-            Container(
+      child: StockPropertyRow(
+        label: axis.label,
+        symbol: axis.letter,
+        color: context.colors.diagramColor(axis.color),
+        field: field,
+        fieldWidth: fieldWidth,
+        trailing: trailing,
+      ),
+    ),
+  );
+}
+
+class StockPropertyRow extends StatelessWidget {
+  const StockPropertyRow({
+    required this.label,
+    required this.symbol,
+    required this.color,
+    required this.field,
+    this.fieldWidth = inspectorFieldWidth,
+    this.hint,
+    this.trailing,
+    super.key,
+  });
+
+  final String label, symbol;
+  final Color color;
+  final Widget field;
+  final double fieldWidth;
+  final String? hint;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = Text(
+      label,
+      style: TextStyle(fontSize: 12, color: context.colors.ink),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          ExcludeSemantics(
+            child: Container(
               width: 18,
               height: 18,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: context.colors
-                    .diagramColor(axis.color)
-                    .withValues(alpha: .10),
+                color: color.withValues(alpha: .10),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
-                axis.letter,
+                symbol,
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: context.colors.diagramColor(axis.color),
+                  color: color,
                 ),
               ),
             ),
-            const SizedBox(width: 5),
-            Expanded(
-              child: Text(
-                axis.label,
-                style: TextStyle(fontSize: 12, color: context.colors.ink),
-              ),
-            ),
-            SizedBox(width: fieldWidth, child: field),
-            if (trailing != null) const SizedBox(width: 6),
-            ?trailing,
-          ],
-        ),
+          ),
+          const SizedBox(width: 5),
+          Expanded(
+            child: hint == null ? title : Tooltip(message: hint!, child: title),
+          ),
+          SizedBox(width: fieldWidth, child: field),
+          if (trailing != null) const SizedBox(width: 6),
+          ?trailing,
+        ],
       ),
-    ),
-  );
+    );
+  }
+}
+
+class PartOrientationFields extends StatelessWidget {
+  const PartOrientationFields(
+    this.part, {
+    required this.onInclination,
+    required this.onPlanAngle,
+    this.onSubmitted,
+    this.rotateButton,
+    super.key,
+  });
+
+  final Beam part;
+  final ValueChanged<double> onInclination, onPlanAngle;
+  final VoidCallback? onSubmitted;
+  final Widget? rotateButton;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    Widget field(
+      String name,
+      String hint,
+      double value,
+      ValueChanged<double> change,
+    ) => Semantics(
+      label: hint,
+      child: ValueBox(
+        value,
+        change,
+        key: ValueKey('$name-${part.id}'),
+        angle: true,
+        exactAngle: true,
+        signed: true,
+        live: onSubmitted != null,
+        onSubmitted: onSubmitted,
+      ),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        StockPropertyRow(
+          label: s.partInclination,
+          symbol: '∠',
+          color: context.colors.caution,
+          hint: s.partInclinationHint,
+          field: field(
+            'inclination',
+            s.partInclinationHint,
+            part.inclination,
+            onInclination,
+          ),
+          trailing: rotateButton,
+        ),
+        StockPropertyRow(
+          label: s.rotation,
+          symbol: '↻',
+          color: context.colors.diagramColor(const Color(0xff7650a0)),
+          hint: s.partPlanAngleHint,
+          field: field(
+            'plan-angle',
+            s.partPlanAngleHint,
+            part.planAngle,
+            onPlanAngle,
+          ),
+          trailing: rotateButton == null
+              ? null
+              : SizedBox.fromSize(size: DeskIcon.minimumSize),
+        ),
+      ],
+    );
+  }
 }
 
 Widget iconAction(
