@@ -43,6 +43,7 @@ import 'editor/project_picker.dart';
 import 'editor/template_picker.dart';
 import 'editor/project_tabs.dart';
 import 'editor/project_tab_bar.dart';
+import 'editor/rotation_dialog.dart';
 import 'editor/scene.dart';
 import 'editor/step.dart';
 import 'editor/storage.dart';
@@ -539,6 +540,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       return KeyEventResult.handled;
     }
     final keys = HardwareKeyboard.instance;
+    if ((event is KeyDownEvent || event is KeyRepeatEvent) &&
+        !event.synthesized &&
+        active != null &&
+        !editingText &&
+        ModalRoute.of(context)?.isCurrent == true &&
+        viewportKey.currentState?.handleGapKey(event) == true) {
+      return KeyEventResult.handled;
+    }
     if ((event is KeyDownEvent || event is KeyRepeatEvent) &&
         !event.synthesized &&
         active != null &&
@@ -1344,6 +1353,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   }
 
   String get hint {
+    if (active != null && viewportKey.currentState?.canEnterGap == true) {
+      return context.strings.enterMoveDistance;
+    }
     if (e.pickingAlignmentSupport) return context.strings.clickTheReferencePart;
     if (e.partToPlace != null) return context.strings.placePartHint;
     if (e.tool == Tool.beam && e.first != null) {
@@ -1895,6 +1907,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   child: Column(spacing: toolbarGap, children: drawingTools()),
                 ),
               ),
+            if (e.tool == Tool.rotate && e.selection.isNotEmpty)
+              Positioned.fill(child: RotationDialog(e)),
           ],
         ),
       ),

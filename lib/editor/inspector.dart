@@ -16,7 +16,6 @@ import 'joint_dialog.dart';
 import 'end_cut_dialog.dart';
 import 'rabbet_dialog.dart';
 import 'hole_dialog.dart';
-import 'grid_plane_icon.dart';
 import 'part_type_picker.dart';
 import 'name_dialog.dart';
 import 'size_dialog.dart';
@@ -220,9 +219,6 @@ class Inspector extends StatelessWidget {
         : groupDoor?.isOpen == true;
     final alignmentPart = e.tool == Tool.align ? part : null;
     final showSelectionActions = e.tool == Tool.select || alignmentPart != null;
-    final rotatedPart = e.tool == Tool.rotate && part != null
-        ? e.displayed.byId[part.id]
-        : null;
     final bounds = members.isEmpty
         ? null
         : Bounds3.points(members.expand((b) => b.corners));
@@ -345,123 +341,7 @@ class Inspector extends StatelessWidget {
                     : () => showPartJoint(context, e),
               ),
             ),
-          if (e.tool == Tool.rotate) ...[
-            block(context, context.strings.rotation, [
-              if (rotatedPart != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    children: [
-                      for (final axis in StockAxis.values)
-                        Expanded(
-                          child: MouseRegion(
-                            onEnter: (_) => e.markSize(axis.index, true),
-                            onExit: (_) => e.markSize(axis.index, false),
-                            child: Builder(
-                              builder: (_) {
-                                final p = rotatedPart;
-                                final dir = [
-                                  p.along,
-                                  p.across,
-                                  p.up,
-                                ][axis.index];
-                                final axes = [
-                                  for (var i = 0; i < 3; i++)
-                                    if (dir[i].abs() > .00001) 'XYZ'[i],
-                                ].join();
-                                return Tooltip(
-                                  message: '${axis.label} · $axes',
-                                  child: Text(
-                                    '${axis.letter} · $axes',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: context.colors.diagramColor(
-                                        axis.color,
-                                      ),
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              if (part != null)
-                MenuChoice<bool>(
-                  expanded: true,
-                  selected: e.localRotation,
-                  label: e.localRotation
-                      ? context.strings.partAxes
-                      : context.strings.projectAxes,
-                  items: [
-                    (false, context.strings.projectAxes),
-                    (true, context.strings.partAxes),
-                  ],
-                  change: (v) {
-                    e.localRotation = v;
-                    e.chooseRotationAxis(e.rotationAxis);
-                  },
-                ),
-              if (e.localRotation && part != null)
-                DeskSegments(e.rotationAxis, {
-                  0: context.strings.length,
-                  1: context.strings.width,
-                  2: context.strings.thickness,
-                }, e.chooseRotationAxis)
-              else
-                RotationPlanePicker(e.rotationAxis, e.chooseRotationAxis),
-              Row(
-                spacing: controlGap,
-                children: [
-                  Text(
-                    context.strings.corner,
-                    style: TextStyle(fontSize: 12, color: context.colors.muted),
-                  ),
-                  Expanded(
-                    flex: 3,
-                    child: ValueBox(
-                      e.angle,
-                      e.setAngle,
-                      key: const Key('angle'),
-                      angle: true,
-                      signed: true,
-                      live: true,
-                      onSubmitted: e.applyRotation,
-                    ),
-                  ),
-                  for (final (delta, label) in const [
-                    (-90, '−90°'),
-                    (90, '+90°'),
-                  ])
-                    Expanded(
-                      flex: 2,
-                      child: DeskButton(
-                        plain: true,
-                        onPressed: () => e.setAngle(e.angle + delta),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(label),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              DeskButton(
-                primary: true,
-                onPressed: e.canApplyRotation ? e.applyRotation : null,
-                child: Text(context.strings.apply),
-              ),
-              DeskButton(
-                plain: true,
-                onPressed: () => e.setTool(Tool.select),
-                child: Text(context.strings.cancel),
-              ),
-            ], spacing: controlGap),
-          ] else if (part != null && group == null) ...[
+          if (part != null && group == null) ...[
             block(context, context.strings.partDimensions, [
               for (var i = 0; i < 3; i++)
                 StockSizeRow(
@@ -548,6 +428,13 @@ class Inspector extends StatelessWidget {
               ],
             ]),
           ] else if (bounds != null) ...[
+            if (canBandSelection(selected))
+              block(context, context.strings.partFinish, [
+                DeskPropertyButton(
+                  label: context.strings.groupBanding,
+                  onPressed: () => showGroupEdgeBanding(context, e),
+                ),
+              ]),
             block(context, context.strings.assemblyDimensions, [
               for (var i = 0; i < 3; i++)
                 row(

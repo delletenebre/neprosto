@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'model.dart';
 
+part 'contact_gap.dart';
+
 /// A separating-axis test for oriented boxes. The same axes give the time
 /// interval during which a moving end face touches a stationary beam.
 class _Box {
@@ -274,15 +276,148 @@ Project mate(
 }
 
 class _Solid {
-  final Beam part;
+  final Beam part, stock;
+  final int strip;
   late final corners = part.corners;
+  late final normals = List.generate(6, part.faceNormal);
   late final bounds = Bounds3.points(corners);
-  _Solid(this.part);
+  _Solid(this.part, this.stock, this.strip);
 }
 
+typedef MoveRulerReference = ({
+  int part,
+  int strip,
+  int other,
+  int otherStrip,
+  Vector3 normal,
+});
+
 class _MoveContact extends Contact {
+  final _Solid moving, fixed;
   final Vector3 normal;
-  _MoveContact(super.travel, super.obstacle, this.normal);
+  _MoveContact(double travel, this.moving, this.fixed, this.normal)
+    : super(travel, fixed.part.id);
+
+  _ContactSection? _section;
+  (Vector3, Vector3)? gapAt(Vector3 offset, Vector3 planeNormal) {
+    final depth = offset.dot(planeNormal);
+    if (_section == null ||
+        _section!.normal != planeNormal ||
+        (_section!.depth - depth).abs() > 1e-7) {
+      _section = _ContactSection(moving, fixed, planeNormal, depth);
+    }
+    return _section!.gapAt(offset);
+  }
+
+  // Points toward the reference part, including at zero clearance where the
+  // contact normal supplies the direction that the ruler no longer has.
+  Vector3 towardReference(
+    Vector3 offset,
+    Vector3 planeNormal,
+    (Vector3, Vector3) gap,
+  ) {
+    final direction = gap.$2 - gap.$1;
+    if (direction.length2 >= 1e-10) return direction.normalized();
+    final across = normal - planeNormal * planeNormal.dot(normal);
+    final centers = fixed.bounds.center - moving.bounds.center - offset;
+    if (centers.dot(normal) < 0) across.negate();
+    return across.normalize() > 1e-7 ? across : Vector3.zero();
+  }
+
+  Vector3? exactOffset(
+    Vector3 offset,
+    Vector3 planeNormal,
+    (Vector3, Vector3) gap,
+    MoveDatum datum,
+    double length, {
+    required bool Function(Vector3, Vector3) canTravel,
+    Vector3? track,
+    Bounds3? workspace,
+  }) {
+    if (!length.isFinite || length < 0) return null;
+    final span = measurements(offset, planeNormal, gap, datum).span;
+    final travel = span.$1.distanceTo(span.$2) - length;
+    if (travel.abs() < 1e-9) return offset;
+    if (travel > gap.$1.distanceTo(gap.$2) + 1e-7) return null;
+    final across = towardReference(offset, planeNormal, gap);
+    if (across.length2 < .5) return null;
+    final candidates = [
+      if (track == null || across.cross(track).length2 < 1e-14)
+        offset + across * travel
+      else if (datum == MoveDatum.inner)
+        for (final t in _section!.travelAtGap(offset, track, length))
+          offset + track * t,
+    ];
+    for (final target in candidates) {
+      final limited = workspace?.clampTranslation(target);
+      if (limited != null && limited.distanceToSquared(target) > 1e-14) {
+        continue;
+      }
+      if (target.distanceToSquared(offset) < 1e-18 ||
+          !canTravel(offset, target)) {
+        continue;
+      }
+      final next = gapAt(target, planeNormal);
+      if (next == null) continue;
+      final actual = measurements(target, planeNormal, next, datum).span;
+      if ((actual.$1.distanceTo(actual.$2) - length).abs() < 1e-6) {
+        return target;
+      }
+    }
+    return null;
+  }
+
+  MoveMeasurements measurements(
+    Vector3 offset,
+    Vector3 planeNormal,
+    (Vector3, Vector3) gap,
+    MoveDatum datum,
+  ) {
+    final across = towardReference(offset, planeNormal, gap);
+    final first = moving.normals.indexWhere((n) => n.dot(across) > 1 - 1e-7);
+    final second = fixed.normals.indexWhere((n) => n.dot(across) < -1 + 1e-7);
+    if (first >= 0 && second >= 0) {
+      final centered = projectedFaceGap(
+        [for (final i in faceCorners[first]) moving.corners[i] + offset],
+        [for (final i in faceCorners[second]) fixed.corners[i]],
+        moving.normals[first],
+      );
+      if (centered != null) gap = (centered.from, centered.to);
+    }
+    final moved = gap.$1 - offset, reference = gap.$2;
+    var span = gap;
+    if (datum != MoveDatum.inner) {
+      if (across.length2 > .5) {
+        final a = _stockEnds(moving.stock, moved, planeNormal, across);
+        final b = _stockEnds(fixed.stock, reference, planeNormal, across);
+        if (a != null && b != null) {
+          span = datum == MoveDatum.outer
+              ? (a.$1 + offset, b.$2)
+              : ((a.$1 + a.$2) * .5 + offset, (b.$1 + b.$2) * .5);
+        }
+      }
+    }
+    final ends = <(Vector3, Vector3)>[];
+    final along = planeNormal.cross(normal);
+    if (gap.$1.distanceToSquared(gap.$2) < 1e-10 && along.normalize() > 1e-7) {
+      final fixedEnds = _stockEnds(fixed.stock, reference, planeNormal, along);
+      final movingEnds = _stockEnds(moving.stock, moved, planeNormal, along);
+      if (fixedEnds != null && movingEnds != null) {
+        final (lo, hi) = movingEnds;
+        final pairs = switch (datum) {
+          MoveDatum.inner => [(fixedEnds.$1, lo), (fixedEnds.$2, hi)],
+          MoveDatum.outer => [(fixedEnds.$1, hi), (fixedEnds.$2, lo)],
+          MoveDatum.centers => [
+            ((fixedEnds.$1 + fixedEnds.$2) * .5, (lo + hi) * .5),
+          ],
+        };
+        for (final (a, b) in pairs) {
+          ends.add((a, b + offset));
+        }
+      }
+    }
+    return (datum: datum, span: span, ends: ends);
+  }
 }
 
 /// Sweeps the selected stock from its last position, reusing the geometry
@@ -290,11 +425,153 @@ class _MoveContact extends Contact {
 /// through the collision test, all with the same translation.
 class MoveContacts {
   final _moving = <_Solid>[], _fixed = <_Solid>[];
+  _MoveContact? _lastHit, _ruler;
+  _MoveContact? get _measured => _ruler ?? _lastHit;
+
+  Vector3? get contactNormal => _lastHit?.normal;
+  int? get obstacle => _lastHit?.obstacle;
+  MoveRulerReference? get rulerReference {
+    final hit = _measured;
+    return hit == null
+        ? null
+        : (
+            part: hit.moving.stock.id,
+            strip: hit.moving.strip,
+            other: hit.fixed.stock.id,
+            otherStrip: hit.fixed.strip,
+            normal: hit.normal,
+          );
+  }
+
+  void restoreRuler(MoveRulerReference ref) {
+    final moving = _moving
+        .where((s) => s.stock.id == ref.part && s.strip == ref.strip)
+        .firstOrNull;
+    final fixed = _fixed
+        .where((s) => s.stock.id == ref.other && s.strip == ref.otherStrip)
+        .firstOrNull;
+    if (moving != null && fixed != null) {
+      _ruler = _MoveContact(0, moving, fixed, ref.normal);
+    }
+  }
+
+  void findGuideReference(Vector3 offset, Vector3 guide) {
+    if (_ruler != null) return;
+    final a = _sweep(offset, guide, double.infinity);
+    final b = _sweep(offset, -guide, double.infinity);
+    _ruler = a == null || b != null && b.travel < a.travel ? b : a;
+  }
+
+  void touchRuler(Vector3 offset, Vector3 approach) {
+    final hit = _sweep(offset, approach, 1e-5);
+    if (hit != null && hit.normal.dot(approach).abs() > .5) {
+      _ruler = hit;
+    }
+  }
+
+  void forgetContact() {
+    _lastHit = null;
+    _ruler = null;
+  }
+
+  void _remember(_MoveContact hit, {Vector3? approach}) {
+    if (hit.moving != _lastHit?.moving ||
+        hit.fixed != _lastHit?.fixed ||
+        hit.normal.dot(_lastHit!.normal).abs() < 1 - 1e-7) {
+      _lastHit = hit;
+    }
+    // Tangential pressure against an upright still constrains the part, but
+    // only moving into a face makes it the new measurement reference.
+    if (approach != null && hit.normal.dot(approach).abs() > .5) {
+      _ruler = _lastHit;
+    }
+  }
+
+  (Vector3, Vector3)? gapAt(Vector3 offset, Vector3 normal) =>
+      _lastHit?.gapAt(offset, normal);
+  (Vector3, Vector3)? rulerGapAt(Vector3 offset, Vector3 normal) =>
+      _measured?.gapAt(offset, normal);
+  Vector3 towardReference(
+    Vector3 offset,
+    Vector3 normal,
+    (Vector3, Vector3) gap,
+  ) => _lastHit!.towardReference(offset, normal, gap);
+  MoveMeasurements measurements(
+    Vector3 offset,
+    Vector3 normal,
+    (Vector3, Vector3) gap,
+    MoveDatum datum,
+  ) => _measured!.measurements(offset, normal, gap, datum);
+  Vector3? exactOffset(
+    Vector3 offset,
+    Vector3 normal,
+    (Vector3, Vector3) gap,
+    MoveDatum datum,
+    double length, {
+    Vector3? track,
+    Bounds3? workspace,
+  }) => _measured!.exactOffset(
+    offset,
+    normal,
+    gap,
+    datum,
+    length,
+    canTravel: canTravel,
+    track: track,
+    workspace: workspace,
+  );
 
   MoveContacts(Project project, Set<int> ids) {
     for (final part in project.beams) {
       final solids = ids.contains(part.id) ? _moving : _fixed;
-      solids.addAll(part.solidStrips().map(_Solid.new));
+      for (final (i, strip) in part.solidStrips().indexed) {
+        solids.add(_Solid(strip, part, i));
+      }
+    }
+  }
+
+  void findStartingContact(
+    Vector3 offset,
+    Vector3 planeNormal,
+    Vector3 motion,
+  ) {
+    const tolerance = 1e-6;
+    final margin = Vector3.all(tolerance);
+    var best = -1.0;
+    for (final a in _moving) {
+      final bounds = Bounds3(
+        a.bounds.low + offset - margin,
+        a.bounds.high + offset + margin,
+      );
+      for (final b in _fixed) {
+        if (!bounds.overlapsVolume(b.bounds)) continue;
+        Vector3? normal;
+        var score = best;
+        for (final n in _polyAxes(a.part, b.part)) {
+          final ra = _range(a.corners, n), rb = _range(b.corners, n);
+          final shift = offset.dot(n);
+          final overlap = math.min(
+            ra.hi + shift - rb.lo,
+            rb.hi - ra.lo - shift,
+          );
+          if (overlap < -tolerance) {
+            normal = null;
+            break;
+          }
+          if (overlap > tolerance || planeNormal.cross(n).length2 < 1e-8) {
+            continue;
+          }
+          final approach = motion.dot(n).abs();
+          if (approach > score) {
+            score = approach;
+            normal = n;
+          }
+        }
+        if (normal != null) {
+          best = score;
+          _remember(_MoveContact(0, a, b, normal));
+        }
+      }
     }
   }
 
@@ -339,8 +616,12 @@ class MoveContacts {
           continue; // Already overlapping and moving out.
         }
         final travel = math.max(0.0, enter);
-        if (nearest == null || travel < nearest.travel) {
-          nearest = _MoveContact(travel, b.part.id, normal);
+        if (nearest == null ||
+            travel < nearest.travel - 1e-8 ||
+            (travel - nearest.travel).abs() <= 1e-8 &&
+                normal.dot(direction).abs() >
+                    nearest.normal.dot(direction).abs()) {
+          nearest = _MoveContact(travel, a, b, normal);
         }
       }
     }
@@ -360,6 +641,13 @@ class MoveContacts {
     return false;
   }
 
+  bool canTravel(Vector3 start, Vector3 end) {
+    final motion = end - start, distance = motion.length;
+    if (distance < 1e-9) return true;
+    final hit = _sweep(start, motion / distance, distance);
+    return (hit == null || hit.travel >= distance - 1e-7) && !overlapsAt(end);
+  }
+
   Vector3 limitDrag(
     Vector3 start,
     Vector3 target, {
@@ -369,9 +657,12 @@ class MoveContacts {
     final delta = target - start, distance = delta.length;
     if (distance < 1e-10) return target;
     final direction = delta / distance;
-    final hit = _sweep(start, direction, distance);
+    // Include a snap which lands exactly on a face, even without overshoot.
+    const tolerance = 1e-6;
+    final hit = _sweep(start, direction, distance + tolerance);
     if (hit == null) return target;
-    final contact = start + direction * hit.travel;
+    _remember(hit, approach: direction);
+    final contact = start + direction * math.min(distance, hit.travel);
     if (planeNormal == null || delta.dot(planeNormal).abs() > 1e-7) {
       return contact;
     }
@@ -391,8 +682,9 @@ class MoveContacts {
       }
     }
     if (slide < 1e-8) return contact;
-    final next = _sweep(contact, tangent, slide);
-    return contact + tangent * (next?.travel ?? slide);
+    final next = _sweep(contact, tangent, slide + tolerance);
+    if (next != null) _remember(next, approach: direction);
+    return contact + tangent * math.min(next?.travel ?? slide, slide);
   }
 }
 

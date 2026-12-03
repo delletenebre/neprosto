@@ -639,6 +639,48 @@ void main() {
       );
     },
   );
+  test('Contact ruler follows the nearest edges in a sloping work plane', () {
+    final moving = bar(1, 0, 0, 0, 10, width: 20, height: 100);
+    final project = Project('', [
+      moving,
+      bar(2, 40, -50, -100, 10, width: 115, height: 400),
+      bar(3, -100, 110, -100, 250, width: 10, height: 400),
+    ]);
+    final plane = WorkPlane(
+      '',
+      Vector3.zero(),
+      Vector3(1, 0, 1).normalized(),
+      axis(1),
+    );
+    final camera = Camera()
+      ..facePlane(plane)
+      ..scale = 1;
+    final snap = MoveSnap(project, {1}, plane);
+    Vector3 drag(double x, double y) =>
+        snap.constrain(Vector3(x, y, x), camera, planeNormal: plane.normal);
+    void gap(Vector3 span) {
+      final (from, to) = snap.contactGap!;
+      near(to - from, span);
+      expect((to - from).dot(plane.normal), closeTo(0, 1e-7));
+    }
+
+    near(drag(35, 0), Vector3(30, 0, 30));
+    near(drag(26, 25), Vector3(30, 25, 30));
+    gap(Vector3.zero());
+    near(
+      snap.offsetForLength(MoveDatum.inner, 12)!,
+      Vector3(30, 25, 30) - plane.u * 12,
+    );
+    drag(10, 30);
+    gap(Vector3(20, 0, 20));
+    drag(10, 80);
+    gap(Vector3(20, -15, 20));
+    near(drag(10, 140), Vector3(10, 90, 10));
+    gap(Vector3.zero());
+    drag(10, 68);
+    gap(Vector3(0, 22, 0));
+  });
+
   test('Shelf clearance tracks facing surfaces through lateral shifts, edits, rotation and reload', () {
     final a = bar(1, 0, 0, 0, 800, width: 280, height: 18),
         b = bar(2, 120, 50, 310, 600, width: 170, height: 25);

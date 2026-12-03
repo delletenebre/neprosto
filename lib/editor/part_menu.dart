@@ -223,6 +223,14 @@ Future<void> showDrawingMenu(
         );
       }
     }
+    if (canBandSelection(editor.selected)) {
+      add(
+        context.strings.groupBanding,
+        CupertinoIcons.rectangle,
+        'rectangle',
+        () => showGroupEdgeBanding(context, editor, referenceId: partId),
+      );
+    }
     if (ids.length == 2 && editor.canAddConnection) {
       add(
         context.strings.connectionsTool,

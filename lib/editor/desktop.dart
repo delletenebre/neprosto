@@ -312,10 +312,15 @@ class _DialogDragHandle extends StatelessWidget {
 }
 
 class _DialogTitleBar extends StatefulWidget {
-  const _DialogTitleBar(this.title, {required this.requiresInput});
+  const _DialogTitleBar(
+    this.title, {
+    required this.requiresInput,
+    required this.close,
+  });
 
   final Widget title;
   final bool requiresInput;
+  final VoidCallback close;
 
   @override
   State<_DialogTitleBar> createState() => _DialogTitleBarState();
@@ -368,9 +373,9 @@ class _DialogTitleBarState extends State<_DialogTitleBar> {
       alignment: closeOnLeft ? Alignment.centerLeft : Alignment.centerRight,
       children: [
         _DialogDragHandle(heading),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 3),
-          child: _DialogCloseButton(),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: _DialogCloseButton(widget.close),
         ),
       ],
     );
@@ -378,14 +383,15 @@ class _DialogTitleBarState extends State<_DialogTitleBar> {
 }
 
 class _DialogCloseButton extends StatelessWidget {
-  const _DialogCloseButton();
+  const _DialogCloseButton(this.close);
+  final VoidCallback close;
 
   @override
   Widget build(BuildContext context) {
     final active = ModalRoute.isCurrentOf(context) ?? true;
     return m.IconButton(
       tooltip: context.strings.close,
-      onPressed: active ? () => Navigator.maybePop(context) : null,
+      onPressed: active ? close : null,
       constraints: BoxConstraints.tight(const Size.square(28)),
       padding: EdgeInsets.zero,
       style: m.ButtonStyle(
@@ -438,6 +444,7 @@ class DeskDialog extends StatelessWidget {
   final bool requiresInput;
   final bool insetContent;
   final Widget? leadingAction;
+  final VoidCallback? onClose;
   final double maxWidth;
   const DeskDialog({
     super.key,
@@ -448,6 +455,7 @@ class DeskDialog extends StatelessWidget {
     this.requiresInput = false,
     this.insetContent = true,
     this.leadingAction,
+    this.onClose,
     this.maxWidth = 500,
   });
   @override
@@ -466,6 +474,7 @@ class DeskDialog extends StatelessWidget {
   }
 
   Widget _buildPanel(BuildContext context, Alignment? alignment, Key? surface) {
+    final close = onClose ?? () => Navigator.maybePop(context);
     final primary = actions
         .whereType<DeskButton>()
         .where((b) => b.primary)
@@ -487,7 +496,7 @@ class DeskDialog extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _DialogTitleBar(title, requiresInput: requiresInput),
+          _DialogTitleBar(title, requiresInput: requiresInput, close: close),
           if (!divided) const SizedBox(height: 6),
           Flexible(
             child: SingleChildScrollView(
@@ -554,11 +563,9 @@ class DeskDialog extends StatelessWidget {
           );
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): () =>
-            Navigator.maybePop(context),
+        const SingleActivator(LogicalKeyboardKey.escape): close,
         if (appleControls)
-          const SingleActivator(LogicalKeyboardKey.period, meta: true): () =>
-              Navigator.maybePop(context),
+          const SingleActivator(LogicalKeyboardKey.period, meta: true): close,
       },
       child: FocusScope(
         autofocus: true,

@@ -406,6 +406,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get edgeBanding => 'Edge banding';
 
   @override
+  String get groupBanding => 'Band selected edges';
+
+  @override
+  String get pickBandingEdge =>
+      'Choose an edge on the model or the reference panel diagram. Drag the model to rotate it.';
+
+  @override
+  String groupBandingSummary(int count, String length, String unit) {
+    return 'Edges to band: $count · $length $unit';
+  }
+
+  @override
+  String get noMatchingEdge => 'No edge faces this way';
+
+  @override
+  String get edgeAlreadyBanded => 'Already banded';
+
+  @override
+  String get bandingPanelsOnly => 'Panel stock only';
+
+  @override
+  String groupBandingTape(String size, String unit) {
+    return 'New tape is $size $unit thick and matches the panel color. Panels with banding use their existing tape.';
+  }
+
+  @override
   String get bandWholePerimeter => 'All edges';
 
   @override
@@ -526,6 +552,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get workPlanePurpose => 'Where do you want to draw and move parts?';
 
   @override
+  String get automaticDragPlaneHint =>
+      'Drag along adjoining parts or the face you grab';
+
+  @override
   String get horizontalPlaneExample => 'Like a shelf or tabletop';
 
   @override
@@ -568,7 +598,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String liftHint(Object instruction, Object modifier) {
-    return '$instruction · $modifier to lift · add Shift to follow Z';
+    return '$instruction · Shift for an axis · $modifier to tilt · $modifier+Shift for Z';
   }
 
   @override
@@ -961,6 +991,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backEdge => 'Back edge';
+
+  @override
+  String get enterMoveDistance =>
+      'Type a distance and press Enter. Press Esc to cancel entry.';
+
+  @override
+  String get moveDistanceUnavailable =>
+      'The part cannot be placed at this distance';
 
   @override
   String gap(Object distance, Object unit) {

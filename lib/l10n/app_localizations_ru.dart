@@ -403,6 +403,32 @@ class AppLocalizationsRu extends AppLocalizations {
   String get edgeBanding => 'Кромка';
 
   @override
+  String get groupBanding => 'Групповая кромка';
+
+  @override
+  String get pickBandingEdge =>
+      'Выберите торец на модели или на схеме опорной детали. Потяните модель, чтобы повернуть её.';
+
+  @override
+  String groupBandingSummary(int count, String length, String unit) {
+    return 'Торцов к оклейке: $count · $length $unit';
+  }
+
+  @override
+  String get noMatchingEdge => 'Нет торца в этом направлении';
+
+  @override
+  String get edgeAlreadyBanded => 'Уже оклеен';
+
+  @override
+  String get bandingPanelsOnly => 'Только для плитных деталей';
+
+  @override
+  String groupBandingTape(String size, String unit) {
+    return 'Для новой кромки используется лента $size $unit в цвет панели. Если деталь уже оклеена, используется её лента.';
+  }
+
+  @override
   String get bandWholePerimeter => 'Весь периметр';
 
   @override
@@ -523,6 +549,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get workPlanePurpose => 'Где строить и перемещать детали?';
 
   @override
+  String get automaticDragPlaneHint =>
+      'Сдвиг вдоль соседних деталей или по выбранной грани';
+
+  @override
   String get horizontalPlaneExample => 'Как полка или столешница';
 
   @override
@@ -565,7 +595,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String liftHint(Object instruction, Object modifier) {
-    return '$instruction · $modifier — вверх · с Shift — строго по Z';
+    return '$instruction · Shift — по оси · $modifier — наклон · $modifier+Shift — по Z';
   }
 
   @override
@@ -957,6 +987,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get backEdge => 'Задний край';
+
+  @override
+  String get enterMoveDistance =>
+      'Введите расстояние и нажмите Enter. Esc — отменить ввод.';
+
+  @override
+  String get moveDistanceUnavailable =>
+      'Невозможно поставить деталь на это расстояние';
 
   @override
   String gap(Object distance, Object unit) {

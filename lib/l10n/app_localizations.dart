@@ -809,6 +809,48 @@ abstract class AppLocalizations {
   /// **'Кромка'**
   String get edgeBanding;
 
+  /// No description provided for @groupBanding.
+  ///
+  /// In ru, this message translates to:
+  /// **'Групповая кромка'**
+  String get groupBanding;
+
+  /// No description provided for @pickBandingEdge.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите торец на модели или на схеме опорной детали. Потяните модель, чтобы повернуть её.'**
+  String get pickBandingEdge;
+
+  /// No description provided for @groupBandingSummary.
+  ///
+  /// In ru, this message translates to:
+  /// **'Торцов к оклейке: {count} · {length} {unit}'**
+  String groupBandingSummary(int count, String length, String unit);
+
+  /// No description provided for @noMatchingEdge.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет торца в этом направлении'**
+  String get noMatchingEdge;
+
+  /// No description provided for @edgeAlreadyBanded.
+  ///
+  /// In ru, this message translates to:
+  /// **'Уже оклеен'**
+  String get edgeAlreadyBanded;
+
+  /// No description provided for @bandingPanelsOnly.
+  ///
+  /// In ru, this message translates to:
+  /// **'Только для плитных деталей'**
+  String get bandingPanelsOnly;
+
+  /// No description provided for @groupBandingTape.
+  ///
+  /// In ru, this message translates to:
+  /// **'Для новой кромки используется лента {size} {unit} в цвет панели. Если деталь уже оклеена, используется её лента.'**
+  String groupBandingTape(String size, String unit);
+
   /// No description provided for @bandWholePerimeter.
   ///
   /// In ru, this message translates to:
@@ -1049,6 +1091,12 @@ abstract class AppLocalizations {
   /// **'Где строить и перемещать детали?'**
   String get workPlanePurpose;
 
+  /// No description provided for @automaticDragPlaneHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сдвиг вдоль соседних деталей или по выбранной грани'**
+  String get automaticDragPlaneHint;
+
   /// No description provided for @horizontalPlaneExample.
   ///
   /// In ru, this message translates to:
@@ -1117,7 +1165,7 @@ abstract class AppLocalizations {
   /// No description provided for @liftHint.
   ///
   /// In ru, this message translates to:
-  /// **'{instruction} · {modifier} — вверх · с Shift — строго по Z'**
+  /// **'{instruction} · Shift — по оси · {modifier} — наклон · {modifier}+Shift — по Z'**
   String liftHint(Object instruction, Object modifier);
 
   /// No description provided for @endAngleValue.
@@ -1797,6 +1845,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Задний край'**
   String get backEdge;
+
+  /// No description provided for @enterMoveDistance.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введите расстояние и нажмите Enter. Esc — отменить ввод.'**
+  String get enterMoveDistance;
+
+  /// No description provided for @moveDistanceUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Невозможно поставить деталь на это расстояние'**
+  String get moveDistanceUnavailable;
 
   /// No description provided for @gap.
   ///

@@ -522,6 +522,21 @@ class Scene {
   final Camera camera;
   final Size size;
   final List<SceneFace> faces = [];
+  final _clearances = <int, List<Dimension>>{};
+  List<Dimension> clearancesFor(Beam part) =>
+      _clearances.putIfAbsent(part.id, () {
+        (int?, int?) face(Anchor a) => (a.beam, a.face);
+        final saved = {
+          for (final d in project.dimensions.where((d) => d.clearance))
+            (face(d.a), face(d.b)),
+        };
+        return [
+          for (final d in adjacentClearances(part, project.beams))
+            if (!saved.contains((face(d.a), face(d.b))) &&
+                !saved.contains((face(d.b), face(d.a))))
+              d,
+        ];
+      });
   Scene(Project document, this.camera, this.size, {LengthInput? input})
     : input = input ?? (unit: document.unit, increment: null),
       project = document.visibleGeometry {
@@ -700,7 +715,7 @@ class Scene {
     Vector3? planeOrigin,
   }) {
     final surface = hit(pos);
-    final part = _partRulerTarget(pos, surface, sticky, mode);
+    final part = partTarget(pos, surface, sticky, mode);
     if (!sticky || surface != null || project.workspaceSize == null) {
       return part;
     }
@@ -711,7 +726,7 @@ class Scene {
     return distance(boundary) + .001 < distance(part) ? boundary : part;
   }
 
-  RulerTarget? _partRulerTarget(
+  RulerTarget? partTarget(
     Offset pos,
     SceneFace? surface,
     bool sticky,
@@ -930,14 +945,18 @@ class Scene {
     Set<int>? only,
     SnapMode mode = SnapMode.auto,
     double radius = 13,
+    WorkPlane? inPlane,
   }) {
+    final normal = inPlane?.normal;
+    bool onPlane(Vector3 p) =>
+        normal == null || (p - inPlane!.origin).dot(normal).abs() < 1e-6;
     bool eligible(int id) =>
         !exclude.contains(id) && (only == null || only.contains(id));
     if (mode == SnapMode.surface) {
       for (final f in faces.reversed) {
         if (!eligible(f.beam.id) || !f.path.contains(pos)) continue;
         final p = pointOnFace(pos, f);
-        if (p == null) continue;
+        if (p == null || !onPlane(p)) continue;
 
         return Anchor(p, f.beam.id, 0, f.beam.localAt(p), 'Плоскость', f.face);
       }
@@ -946,7 +965,9 @@ class Scene {
     Anchor? best;
     var bestDistance = radius, bestDepth = double.negativeInfinity;
     void consider(Anchor candidate, {bool internal = false}) {
-      final p = candidate.point, screen = camera.project(p, size);
+      final p = candidate.point;
+      if (!onPlane(p)) return;
+      final screen = camera.project(p, size);
       final distance = (screen - pos).distance, depth = p.dot(camera.eye);
       if (distance > radius ||
           distance > bestDistance + .001 ||
@@ -1063,6 +1084,7 @@ class TurnArrow {
   final Offset label;
   TurnArrow(this.sign, this.path, this.label);
   Offset get tip => path.last;
+  Rect get labelBounds => Rect.fromCenter(center: label, width: 49, height: 24);
 }
 
 class RotationDial {
@@ -1120,11 +1142,7 @@ class RotationDial {
   }
   int? hit(Offset at) {
     for (final a in arrows) {
-      if (Rect.fromCenter(
-            center: a.label,
-            width: 49,
-            height: 24,
-          ).contains(at) ||
+      if (a.labelBounds.contains(at) ||
           a.path.any((p) => (p - at).distance <= 9)) {
         return a.sign;
       }

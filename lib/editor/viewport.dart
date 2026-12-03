@@ -18,6 +18,7 @@ import 'drawing.dart';
 import 'grid_painter.dart';
 import 'model.dart';
 import 'move_snap.dart';
+import 'part_drag.dart';
 import 'part_menu.dart';
 import 'platform_ui.dart';
 import 'scene.dart';
@@ -28,6 +29,51 @@ import 'step.dart';
 import 'view_cube.dart';
 
 part 'connection_placement.dart';
+part 'move_gap_input.dart';
+
+class _PartPlacementDrag {
+  final Project project;
+  final Beam draft, base;
+  final WorkPlane plane;
+  late final MoveSnap snap = MoveSnap(
+    project.copy(beams: [...project.visibleGeometry.beams, base]),
+    {base.id},
+    plane,
+    clock: GestureBinding.instance.samplingClock.stopwatch(),
+  );
+  (Vector3, bool, bool)? lastTarget;
+  late Beam preview;
+
+  _PartPlacementDrag(this.project, this.draft, this.plane, Vector3 origin)
+    : base = draft.copy(id: project.nextId, origin: origin);
+
+  Beam update(
+    Vector3 point,
+    Camera camera, {
+    required bool sticky,
+    required bool anchored,
+  }) {
+    final target = (point, sticky, anchored);
+    if (lastTarget == target) return preview;
+    lastTarget = target;
+    var delta = point - base.origin;
+    final pointer = delta;
+    if (sticky) {
+      if (!anchored && snap.contactGap != null) {
+        delta = snap.apply(delta, delta, camera).delta;
+      }
+      delta = snap.constrain(
+        delta,
+        camera,
+        planeNormal: plane.normal,
+        pointerDelta: pointer,
+      );
+    } else {
+      snap.moveFreely(delta);
+    }
+    return preview = base.copy(origin: base.origin + delta);
+  }
+}
 
 class DrawingViewport extends StatefulWidget {
   const DrawingViewport(
@@ -102,7 +148,13 @@ class DrawingViewportState extends State<DrawingViewport> {
   Project? before;
   Set<int> moving = {};
   Anchor? source;
+  PartDrag? partDrag;
+  ({Project document, Set<int> parts, MoveRulerReference ref})? lastRuler;
+  SceneFace? grabbedFace;
+  WorkPlane? moveToolPlane;
   MoveSnap? moveSnap;
+  _PartPlacementDrag? _partPlacement;
+  _GapInput? _gapInput;
   List<MoveGuide> moveGuides = [];
   int? modifierClick;
   bool get raising =>
@@ -125,9 +177,20 @@ class DrawingViewportState extends State<DrawingViewport> {
       LogicalKeyboardKey.metaLeft,
       LogicalKeyboardKey.metaRight,
     }.contains(key);
+    if (_gapInput != null) {
+      if (!command || ev is! KeyDownEvent) return false;
+      _cancelGapInput();
+    }
     final shift =
         key == LogicalKeyboardKey.shiftLeft ||
         key == LogicalKeyboardKey.shiftRight;
+    final alt =
+        key == LogicalKeyboardKey.altLeft || key == LogicalKeyboardKey.altRight;
+    if ((alt || shift && HardwareKeyboard.instance.isAltPressed) &&
+        canEnterGap) {
+      e.refresh();
+      return false;
+    }
     if (e.placingConnections &&
         (command ||
             shift ||
@@ -139,7 +202,7 @@ class DrawingViewportState extends State<DrawingViewport> {
     }
     if ((command || shift) &&
         e.tool == Tool.beam &&
-        e.first != null &&
+        (e.first != null || e.partToPlace != null) &&
         hoverPosition != null &&
         ModalRoute.of(context)?.isCurrent == true) {
       hover(hoverPosition!);
@@ -365,15 +428,50 @@ class DrawingViewportState extends State<DrawingViewport> {
   }
 
   bool dragged = false;
+  ({StockSketch sketch, bool pickedStart})? sketchDrag;
   double pinchScale = 1;
 
-  Anchor? pick(Offset at) {
-    if (e.snap) {
-      final a = scene.snap(at, mode: e.snapMode);
-      if (a != null) return a;
+  ({Beam preview, Anchor? anchor})? placementAt(Offset at, Beam draft) {
+    final sticky = e.movementSnapping;
+    var drag = _partPlacement;
+    if (drag?.draft != draft ||
+        drag?.project != e.project ||
+        drag?.plane != e.plane) {
+      drag = null;
     }
-    final point = pointOnWorkPlane(at);
-    return point == null ? null : Anchor(point);
+    if (drag != null && _gapInput?.move == drag.snap) {
+      return (preview: drag.preview, anchor: null);
+    }
+    var anchor = sticky && e.snap ? scene.snap(at, mode: e.snapMode) : null;
+    var plane = e.plane;
+    if (sticky &&
+        drag != null &&
+        (drag.snap.onContact || drag.snap.directionLocked)) {
+      plane = plane.through(drag.preview.origin);
+      if (drag.snap.directionLocked ||
+          (anchor != null &&
+              (anchor.point - plane.origin).dot(plane.normal).abs() > 1e-7)) {
+        anchor = null;
+      }
+    }
+    final point = anchor?.point ?? pointOnWorkPlane(at, plane);
+    if (point == null) return null;
+    drag ??= _partPlacement = _PartPlacementDrag(
+      e.project,
+      draft,
+      e.plane,
+      point,
+    );
+    final preview = drag.update(
+      point,
+      e.camera,
+      sticky: sticky,
+      anchored: anchor != null,
+    );
+    return (
+      preview: preview,
+      anchor: preview.origin.distanceToSquared(point) < 1e-10 ? anchor : null,
+    );
   }
 
   Anchor? facePoint(Offset at, SceneFace face) {
@@ -418,6 +516,13 @@ class DrawingViewportState extends State<DrawingViewport> {
       }
       return partPoint(at, only: first == null ? null : e.selection);
     }
+    if (first != null && !e.movementSnapping) {
+      final point = pointOnWorkPlane(
+        at,
+        moveToolPlane ?? e.plane.through(first.resolve(e.project)),
+      );
+      return point == null ? null : Anchor(point);
+    }
     final hit = partPoint(
       at,
       only: first == null && e.selection.isNotEmpty ? e.selection : null,
@@ -437,7 +542,10 @@ class DrawingViewportState extends State<DrawingViewport> {
       );
       if (boundary != null) return boundary.anchor;
     }
-    final point = pointOnWorkPlane(at);
+    final point = pointOnWorkPlane(
+      at,
+      moveToolPlane ?? e.plane.through(first.resolve(e.project)),
+    );
     return point == null ? null : Anchor(point);
   }
 
@@ -478,9 +586,8 @@ class DrawingViewportState extends State<DrawingViewport> {
       e.refresh();
       return;
     }
-    final stage = e.first != null;
     final isMove = e.tool == Tool.move || e.tool == Tool.align;
-    e.faceHover = e.tool == Tool.face || (e.tool == Tool.beam && !stage)
+    e.faceHover = e.tool == Tool.face || e.tool == Tool.beam && e.first == null
         ? scene.hit(pos)
         : null;
     e.hover = switch (e.tool) {
@@ -490,18 +597,6 @@ class DrawingViewportState extends State<DrawingViewport> {
       Tool.beam => beamPoint(pos),
       Tool.move || Tool.align => movePoint(pos),
     };
-    if (e.tool == Tool.beam &&
-        e.first != null &&
-        e.hover != null &&
-        !raising &&
-        HardwareKeyboard.instance.isShiftPressed) {
-      final delta = e.hover!.point - e.first!.point;
-      final plane = e.sketch!.plane;
-      final direction = delta.dot(plane.u).abs() >= delta.dot(plane.v).abs()
-          ? plane.u
-          : plane.v;
-      e.hover = Anchor(e.first!.point + direction * delta.dot(direction));
-    }
     if (e.tool == Tool.beam &&
         e.first != null &&
         e.hover != null &&
@@ -523,6 +618,9 @@ class DrawingViewportState extends State<DrawingViewport> {
           start,
           finish,
           raised: raising,
+          fitSection:
+              HardwareKeyboard.instance.isShiftPressed ||
+              e.hover!.beam != null && e.hover!.beam != e.first!.beam,
         );
       } else if (isMove && e.selection.isNotEmpty) {
         final (from, to) = moveEndpoints(e.first!, e.hover!);
@@ -534,7 +632,12 @@ class DrawingViewportState extends State<DrawingViewport> {
 
   Anchor? beamPoint(Offset pos) {
     final sketch = e.sketch;
-    final hit = e.snap ? scene.snap(pos, mode: e.snapMode) : null;
+    final Anchor? hit;
+    if (e.snap && e.snapMode == SnapMode.auto) {
+      hit = scene.partTarget(pos, scene.hit(pos), true, e.snapMode)?.anchor;
+    } else {
+      hit = e.snap ? scene.snap(pos, mode: e.snapMode) : null;
+    }
     if (raising && sketch != null) {
       return sketch.raisedEnd(
         e.camera,
@@ -545,20 +648,25 @@ class DrawingViewportState extends State<DrawingViewport> {
         verticalOnly: HardwareKeyboard.instance.isShiftPressed,
       );
     }
-    final plane = sketch?.plane ?? e.plane;
-    if (hit != null &&
-        (sketch?.reference == null ||
-            (hit.point - plane.origin).dot(plane.normal).abs() < .001)) {
-      return hit;
+    if (sketch != null && HardwareKeyboard.instance.isShiftPressed) {
+      final useFace =
+          e.snapMode == SnapMode.auto || e.snapMode == SnapMode.surface;
+      return sketch.axisEnd(
+        e.camera,
+        size,
+        pos,
+        hit,
+        useFace ? scene.project.byId[hit?.beam] : null,
+      );
     }
+    if (hit != null) return hit;
     final face = e.faceHover;
     if (sketch == null && face != null) {
       final anchor = facePoint(pos, face);
       if (anchor != null) return anchor;
     }
-    final point = e.camera.onPlane(pos, size, plane);
-    if (point == null) return null;
-    return Anchor(plane.quantize(point, scene.input.stepMm));
+    final point = pointOnWorkPlane(pos, sketch?.plane ?? e.plane);
+    return point == null ? null : Anchor(point);
   }
 
   StockSketch beginSketch(Anchor start) {
@@ -590,7 +698,7 @@ class DrawingViewportState extends State<DrawingViewport> {
         : e.plane.through(first.resolve(e.project));
     rulerTarget = scene.rulerTarget(
       pos,
-      sticky: e.movementSnapping,
+      sticky: e.rulerSnapping,
       mode: e.snapMode,
       planeOrigin: plane.origin,
     );
@@ -649,10 +757,8 @@ class DrawingViewportState extends State<DrawingViewport> {
       return;
     }
     if (e.partToPlace case final part?) {
-      final anchor = pick(pos);
-      if (anchor != null) {
-        insertPart(part.copy(id: e.project.nextId, origin: anchor.point));
-      }
+      final placed = placementAt(pos, part);
+      if (placed != null) insertPart(placed.preview);
       return;
     }
     if (e.tool == Tool.gap) {
@@ -713,6 +819,12 @@ class DrawingViewportState extends State<DrawingViewport> {
       if (e.tool == Tool.move) {
         if (a.beam == null) return;
         if (!e.selection.contains(a.beam)) e.select(a.beam);
+        moveToolPlane = PartDrag.grabPlane(
+          camera: e.camera,
+          grab: a.resolve(e.project),
+          fixedPlane: e.automaticDragPlane ? null : e.plane,
+          face: scene.hit(pos),
+        );
       }
       e.first = a;
       firstBoundaryDepthAxis = e.tool == Tool.measure && a.onWorkspace
@@ -834,9 +946,10 @@ class DrawingViewportState extends State<DrawingViewport> {
     );
   }
 
-  Vector3? pointOnWorkPlane(Offset at) {
-    final point = e.camera.onPlane(at, size, e.plane);
-    return point == null ? null : e.plane.quantize(point, scene.input.stepMm);
+  Vector3? pointOnWorkPlane(Offset at, [WorkPlane? plane]) {
+    plane ??= e.plane;
+    final point = e.camera.onPlane(at, size, plane);
+    return point == null ? null : plane.quantize(point, scene.input.stepMm);
   }
 
   void insertPart(Beam part) {
@@ -897,17 +1010,21 @@ class DrawingViewportState extends State<DrawingViewport> {
   }
 
   void start(PointerDownEvent ev) {
+    if (_gapInput != null) _cancelGapInput();
     FocusManager.instance.primaryFocus?.unfocus();
     FocusManager.instance.applyFocusChangesIfNeeded();
     down = last = hoverPosition = ev.localPosition;
     orbitPivot = null;
     buttons = ev.buttons;
     dragged = false;
+    sketchDrag = null;
     before = null;
     moving = {};
     resizeEdge = null;
     resizeWorkspace = null;
     source = null;
+    partDrag = null;
+    grabbedFace = null;
     moveSnap = null;
     moveGuides = [];
     modifierClick = null;
@@ -971,7 +1088,9 @@ class DrawingViewportState extends State<DrawingViewport> {
       }
     }
     final alt = HardwareKeyboard.instance.isAltPressed;
-    final snapped = e.snap ? scene.snap(down!, mode: e.snapMode) : null;
+    final snapped = e.snap && face == null && edge == null
+        ? scene.snap(down!, mode: e.snapMode)
+        : null;
     int? id = face?.beam.id ?? edge?.face.beam.id ?? snapped?.beam;
     if (alt && face != null) {
       final hits = <int>{
@@ -998,17 +1117,38 @@ class DrawingViewportState extends State<DrawingViewport> {
     moving = e.selection.contains(id)
         ? {...e.selection}
         : e.project.visibleGeometry.assembly(id);
-    source = snapped != null && moving.contains(snapped.beam) ? snapped : null;
-    final hitPoint = face == null
+    grabbedFace = face?.beam.id == id ? face : edge?.face;
+    if (grabbedFace?.beam.id != id) {
+      grabbedFace = scene.faces.reversed
+          .where((f) => f.beam.id == id && f.path.contains(down!))
+          .firstOrNull;
+    }
+    final surface = grabbedFace?.plane;
+    source = e.snap && e.movementSnapping
+        ? snapped ??
+              scene.snap(
+                down!,
+                only: {id},
+                mode: e.snapMode,
+                inPlane: surface,
+                radius: 6,
+              )
+        : null;
+    final hitPoint = surface == null
         ? null
-        : e.camera.onPlane(down!, size, face.plane);
-    source ??= Anchor(hitPoint ?? e.project.byId[id]!.origin);
+        : e.camera.onPlane(down!, size, surface);
+    source ??= Anchor(hitPoint ?? snapped?.point ?? e.project.byId[id]!.origin);
   }
 
   void translate(Offset pos) {
     final initial = before!, anchor = source!.resolve(initial);
-    final plane = e.plane.through(anchor);
-    final target = e.camera.project(anchor, size) + pos - down!;
+    final drag = partDrag!, plane = drag.plane;
+    final target = drag.target(
+      e.camera,
+      size,
+      pos - down!,
+      sticky: e.movementSnapping,
+    );
     final point = e.camera.onPlane(target, size, plane);
     if (point == null) return;
     final free = plane.quantize(point, scene.input.stepMm) - anchor;
@@ -1017,14 +1157,29 @@ class DrawingViewportState extends State<DrawingViewport> {
     e.hover = null;
     e.message = '';
     if (e.movementSnapping) {
-      final snap = moveSnap!.apply(point - anchor, free, e.camera);
+      final guided = drag.guide != null;
+      final snap = moveSnap!.apply(
+        point - anchor,
+        free,
+        e.camera,
+        alongGuide: guided,
+      );
       delta = snap.delta;
       moveGuides = snap.guides;
-      if (e.snap &&
+      if (!guided &&
+          e.snap &&
+          !moveSnap!.onContact &&
+          !moveSnap!.directionLocked &&
           source!.beam != null &&
           (moveGuides.isEmpty || e.snapMode != SnapMode.auto)) {
-        final hit = scene.snap(target, exclude: moving, mode: e.snapMode);
-        if (hit != null) {
+        final hit = scene.snap(
+          target,
+          exclude: moving,
+          mode: e.snapMode,
+          inPlane: plane,
+          radius: 6,
+        );
+        if (hit != null && moveSnap!.canSnapTo(hit.point - anchor)) {
           delta = hit.point - anchor;
           e.hover = hit;
           moveGuides = [];
@@ -1032,7 +1187,10 @@ class DrawingViewportState extends State<DrawingViewport> {
       }
       final limited = moveSnap!.constrain(
         delta,
-        planeNormal: e.hover == null ? plane.normal : null,
+        e.camera,
+        planeNormal: plane.normal,
+        pointerDelta: free,
+        alongGuide: guided,
       );
       if ((limited - delta).length2 > 1e-14) {
         moveGuides = [];
@@ -1048,6 +1206,9 @@ class DrawingViewportState extends State<DrawingViewport> {
         );
       } else if (moveGuides.isNotEmpty) {
         e.message = context.strings.edgeAligned;
+      }
+      if (guided) {
+        moveGuides = [...moveGuides, MoveGuide((anchor, anchor + delta))];
       }
     } else {
       moveSnap!.moveFreely(delta);
@@ -1070,7 +1231,7 @@ class DrawingViewportState extends State<DrawingViewport> {
   }
 
   void move(PointerMoveEvent ev) {
-    if (down == null) return;
+    if (down == null || _gapInput != null) return;
     final pos = ev.localPosition, delta = pos - last!;
     last = pos;
     hoverPosition = (Offset.zero & size).contains(pos) ? pos : null;
@@ -1101,12 +1262,28 @@ class DrawingViewportState extends State<DrawingViewport> {
     if (buttons == kMiddleMouseButton ||
         (buttons == kPrimaryMouseButton &&
             HardwareKeyboard.instance.isSpacePressed)) {
+      cancelSketchDrag();
       e.camera.pan += delta;
       e.refresh();
       return;
     }
     if (e.partToPlace != null) {
       e.refresh();
+      return;
+    }
+    if (buttons == kPrimaryMouseButton && e.tool == Tool.beam) {
+      if (starting) {
+        final pickedStart = e.first == null;
+        if (pickedStart) clickTool(down!);
+        if (e.sketch case final sketch?) {
+          sketchDrag = (sketch: sketch, pickedStart: pickedStart);
+        }
+      }
+      if (sketchDrag != null &&
+          sketchDrag!.sketch == e.sketch &&
+          hoverPosition != null) {
+        hover(pos);
+      }
       return;
     }
     if (e.tool != Tool.select || before == null) return;
@@ -1121,13 +1298,46 @@ class DrawingViewportState extends State<DrawingViewport> {
         e.select(modifierClick);
       }
       modifierClick = null;
-      moveSnap ??= MoveSnap(before!.visibleGeometry, moving, e.plane);
+      if (moveSnap == null) {
+        final project = before!.visibleGeometry;
+        final drag = partDrag = PartDrag.start(
+          project: project,
+          moving: moving,
+          camera: e.camera,
+          grab: source!.resolve(before!),
+          motion: pos - down!,
+          fixedPlane: e.automaticDragPlane ? null : e.plane,
+          face: grabbedFace,
+          sticky: e.movementSnapping,
+        );
+        final saved = lastRuler;
+        moveSnap = MoveSnap(
+          project,
+          moving,
+          drag.plane,
+          guide: drag.guide,
+          reference:
+              saved != null &&
+                  identical(saved.document, before) &&
+                  saved.parts.length == moving.length &&
+                  saved.parts.containsAll(moving)
+              ? saved.ref
+              : null,
+          clock: GestureBinding.instance.samplingClock.stopwatch(),
+        );
+      }
       translate(pos);
     }
     e.refresh();
   }
 
   void finish(PointerUpEvent ev) {
+    if (down == null) return;
+    if (_gapInput != null) {
+      down = null;
+      e.refresh();
+      return;
+    }
     if (pressedFitting case final fitting?) {
       final move = _fittingDragAt(
         (Offset.zero & size).contains(ev.localPosition)
@@ -1142,7 +1352,15 @@ class DrawingViewportState extends State<DrawingViewport> {
       e.refresh();
       return;
     }
-    if (down != null && !dragged && buttons == kSecondaryMouseButton) {
+    if (sketchDrag != null) {
+      if (e.tool == Tool.beam &&
+          e.sketch == sketchDrag!.sketch &&
+          (Offset.zero & size).contains(ev.localPosition)) {
+        clickTool(ev.localPosition);
+      } else {
+        cancelSketchDrag();
+      }
+    } else if (down != null && !dragged && buttons == kSecondaryMouseButton) {
       final at = ev.localPosition;
       if (e.placingConnections) {
         if (_precisionConnection) {
@@ -1195,9 +1413,22 @@ class DrawingViewportState extends State<DrawingViewport> {
       e.commit(e.project, before: before);
     }
     if (before != null && dragged) {
+      _rememberRuler(e.project);
       e.hover = null;
       e.message = '';
     }
+    _endDrag();
+    e.refresh();
+  }
+
+  void _rememberRuler(Project document) {
+    if (moveSnap?.rulerReference case final ref?) {
+      lastRuler = (document: document, parts: moving, ref: ref);
+    }
+  }
+
+  void _endDrag() {
+    sketchDrag = null;
     down = null;
     before = null;
     resizeEdge = null;
@@ -1206,7 +1437,15 @@ class DrawingViewportState extends State<DrawingViewport> {
     moveGuides = [];
     modifierClick = null;
     moving = {};
-    e.refresh();
+  }
+
+  void cancelSketchDrag() {
+    final drag = sketchDrag;
+    sketchDrag = null;
+    if (drag == null || drag.sketch != e.sketch) return;
+    if (drag.pickedStart) e.resetTransient();
+    e.preview = null;
+    e.hover = null;
   }
 
   @override
@@ -1309,9 +1548,19 @@ class DrawingViewportState extends State<DrawingViewport> {
         }
         final placement = e.previewPlacement, option = e.visibleAlignment;
         final partToPlace = e.partToPlace;
-        final anchor = partToPlace != null && hoverPosition != null
-            ? pick(hoverPosition!)
+        if (partToPlace == null) _partPlacement = null;
+        final placed = partToPlace != null && hoverPosition != null
+            ? placementAt(hoverPosition!, partToPlace)
             : null;
+        final activeMove = _activeMove;
+        final input = _gapInput;
+        if (input != null &&
+            (input.move != activeMove || input.document != e.project)) {
+          _gapInput = null;
+        }
+        final measurements = activeMove?.measure(
+          _gapInput?.datum ?? _moveDatum,
+        );
         final feedback = selectionFeedback();
         final drag = _fittingDragAt(hoverPosition);
         final connection =
@@ -1341,7 +1590,9 @@ class DrawingViewportState extends State<DrawingViewport> {
           },
           onHover: (ev) => hover(ev.localPosition),
           onExit: (_) {
+            if (_gapInput != null) return;
             hoverPosition = null;
+            _partPlacement = null;
             e.hover = null;
             e.preview = null;
             e.faceHover = null;
@@ -1353,9 +1604,12 @@ class DrawingViewportState extends State<DrawingViewport> {
             onPointerMove: move,
             onPointerUp: finish,
             onPointerCancel: (_) {
+              cancelSketchDrag();
+              _gapInput = null;
               resizeEdge = null;
               resizeWorkspace = null;
               moveSnap = null;
+              _partPlacement = null;
               moveGuides = [];
               modifierClick = null;
               pressedFitting = null;
@@ -1450,12 +1704,12 @@ class DrawingViewportState extends State<DrawingViewport> {
                         alignmentSupport: e.alignmentSupport,
                         gapPreview: e.gapPreview,
                         first: measurementStart,
-                        hover: anchor ?? e.hover,
-                        preview: anchor != null
-                            ? partToPlace!.copy(origin: anchor.point)
-                            : placement != null && option != null
-                            ? placement.placed(option, e.manualOffset)
-                            : e.preview,
+                        hover: placed?.anchor ?? e.hover,
+                        preview:
+                            placed?.preview ??
+                            (placement != null && option != null
+                                ? placement.placed(option, e.manualOffset)
+                                : e.preview),
                         previewColor: option == null
                             ? context.colors.accent
                             : context.colors.diagramColor(
@@ -1468,6 +1722,9 @@ class DrawingViewportState extends State<DrawingViewport> {
                             ? rulerTarget
                             : null,
                         showRise: raising,
+                        sketchLength: e.sketch == null
+                            ? null
+                            : e.preview?.size.x,
                         dimensionsVisible:
                             contact == null && e.dimensionsVisible,
                         showAllStockSizes: e.rulerActive,
@@ -1475,7 +1732,8 @@ class DrawingViewportState extends State<DrawingViewport> {
                             e.rulerActive ||
                             (e.tool != Tool.rotate ||
                                     e.highlightedSize != null) &&
-                                moveGuides.isEmpty,
+                                moveGuides.isEmpty &&
+                                measurements == null,
                         overlaps: contact != null
                             ? const {}
                             : e.tool == Tool.rotate || e.tool == Tool.align
@@ -1491,7 +1749,21 @@ class DrawingViewportState extends State<DrawingViewport> {
                         localRotation: e.localRotation && e.single != null,
                         highlightedSize: e.highlightedSize,
                         positionGuide: e.positionGuide,
-                        moveGuides: moveGuides,
+                        moveGuides: [
+                          ...moveGuides,
+                          ?activeMove?.directionGuide,
+                        ],
+                        moveMeasurements: measurements,
+                        selectionClearances:
+                            activeMove == null &&
+                                resizeEdge == null &&
+                                e.tool == Tool.select &&
+                                contact == null &&
+                                e.dimensionsVisible &&
+                                e.single != null
+                            ? scene.clearancesFor(e.single!)
+                            : const [],
+                        moveInputLabel: _gapInput?.label(context),
                         angle: previewAngle,
                       ),
                     ),

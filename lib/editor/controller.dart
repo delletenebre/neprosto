@@ -41,7 +41,7 @@ class Editor extends ChangeNotifier {
   final List<Project> _past = [], _future = [];
   static const _defaultView = ViewAngle.perspective;
   Camera camera = Camera()..view(_defaultView);
-  final _viewCameras = <ViewAngle, (Camera, WorkPlane)>{};
+  final _savedViews = <ViewAngle, (Camera, WorkPlane?)>{};
   ViewAngle selectedView = _defaultView;
   bool _freeView = false;
   ViewAngle? get activeView => _freeView ? null : selectedView;
@@ -49,7 +49,19 @@ class Editor extends ChangeNotifier {
       placingConnections || selectedView.projectionPlane == null;
 
   GridVisibility gridVisibility = const GridVisibility();
-  WorkPlane plane = WorkPlane.xy();
+  static final _horizontal = WorkPlane.xy(),
+      _front = WorkPlane.xz(),
+      _side = WorkPlane.yz();
+  WorkPlane? _chosenPlane;
+  bool get automaticDragPlane =>
+      _chosenPlane == null && selectedView.projectionPlane == null;
+  WorkPlane get plane =>
+      _chosenPlane ??
+      switch (selectedView) {
+        ViewAngle.front || ViewAngle.back => _front,
+        ViewAngle.left || ViewAngle.right => _side,
+        _ => _horizontal,
+      };
   Tool tool = Tool.select;
   bool snap = true;
   FittingLibrary fittingLibrary = FittingLibrary();
@@ -356,6 +368,9 @@ class Editor extends ChangeNotifier {
 
   bool snapByDefault = true;
   bool get movementSnapping =>
+      !HardwareKeyboard.instance.isMetaPressed &&
+      (snapByDefault != HardwareKeyboard.instance.isControlPressed);
+  bool get rulerSnapping =>
       snapByDefault !=
       (HardwareKeyboard.instance.isControlPressed ||
           HardwareKeyboard.instance.isMetaPressed);
@@ -880,7 +895,7 @@ class Editor extends ChangeNotifier {
   void refresh() => notifyListeners();
   void _updateWorkspaceView(Project next) {
     if (project.workspaceSize == next.workspaceSize) return;
-    _viewCameras.clear();
+    _savedViews.clear();
     fitRequested = true;
   }
 
@@ -966,14 +981,14 @@ class Editor extends ChangeNotifier {
   }
 
   void load(Project next) {
-    _viewCameras.clear();
+    _savedViews.clear();
     _past.clear();
     _future.clear();
     project = next;
     selection = {};
     resetTransient();
     tool = Tool.select;
-    plane = WorkPlane.xy();
+    _chosenPlane = null;
     selectedView = _defaultView;
     _freeView = false;
     camera.view(selectedView);
@@ -1038,14 +1053,14 @@ class Editor extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setPlane(WorkPlane next) {
+  void setPlane(WorkPlane? next) {
     resetTransient(keepPartToPlace: true);
-    if (canOrbit && next.normal.dot(camera.eye).abs() < .025) {
+    if (next != null && canOrbit && next.normal.dot(camera.eye).abs() < .025) {
       _rememberView();
       camera.facePlane(next);
       _freeView = true;
     }
-    plane = next;
+    _chosenPlane = next;
     if (tool == Tool.face) tool = Tool.select;
     notifyListeners();
   }
@@ -1053,7 +1068,7 @@ class Editor extends ChangeNotifier {
   void _rememberView() {
     final preset = activeView;
     if (!placingConnections && preset != null && !fitRequested) {
-      _viewCameras[preset] = (camera.copy(), plane);
+      _savedViews[preset] = (camera.copy(), _chosenPlane);
     }
   }
 
@@ -1083,19 +1098,15 @@ class Editor extends ChangeNotifier {
     resetTransient(keepPartToPlace: true);
     selectedView = next;
     _freeView = false;
-    if (_viewCameras[next] case final saved?) {
+    if (_savedViews[next] case final saved?) {
       camera = saved.$1.copy();
-      plane = saved.$2;
+      _chosenPlane = saved.$2;
       fitRequested = false;
       notifyListeners();
       return;
     }
     camera.view(next);
-    plane = switch (next) {
-      ViewAngle.front || ViewAngle.back => WorkPlane.xz(),
-      ViewAngle.left || ViewAngle.right => WorkPlane.yz(),
-      _ => WorkPlane.xy(),
-    };
+    _chosenPlane = null;
     fitRequested = true;
     notifyListeners();
   }

@@ -69,6 +69,24 @@ class EdgeBanding {
 // Keep selections in stock coordinates. Describe aligned cabinet panels in
 // their installed orientation, and oblique pieces in their own length/width axes.
 extension BandingEdgeLayout on Beam {
+  Vector3 bandingDirection(PanelEdge edge) =>
+      (edge.alongWidth ? along : across) * (edge.atMax ? 1.0 : -1.0);
+
+  PanelEdge? bandingEdgeFacing(Vector3 direction) => PanelEdge.values
+      .where((edge) => bandingDirection(edge).dot(direction) > .99999)
+      .firstOrNull;
+
+  EdgeBanding withBandedEdge(PanelEdge edge) {
+    final tape = banding;
+    if (tape.edges.contains(edge)) return tape;
+    return EdgeBanding(
+      edges: {...tape.edges, edge},
+      rgb: tape.edges.isEmpty ? finish.rgb : tape.rgb,
+      thickness: tape.edges.isEmpty ? 1 : tape.thickness,
+      width: tape.width,
+    );
+  }
+
   ({PanelEdge left, PanelEdge right, PanelEdge top, PanelEdge bottom})
   get bandingLayout {
     int worldAxis(Vector3 v) =>
@@ -94,12 +112,11 @@ extension BandingEdgeLayout on Beam {
   }
 
   String bandingEdgeLabel(PanelEdge edge) {
-    final v = edge.alongWidth ? along : across;
-    final sign = edge.atMax ? 1 : -1;
+    final v = bandingDirection(edge);
     final s = editorStrings;
-    if (v.x.abs() > .99999) return sign * v.x < 0 ? s.leftHand : s.rightHand;
-    if (v.y.abs() > .99999) return sign * v.y < 0 ? s.frontEdge : s.backEdge;
-    if (v.z.abs() > .99999) return sign * v.z < 0 ? s.lower : s.upper;
+    if (v.x.abs() > .99999) return v.x < 0 ? s.leftHand : s.rightHand;
+    if (v.y.abs() > .99999) return v.y < 0 ? s.frontEdge : s.backEdge;
+    if (v.z.abs() > .99999) return v.z < 0 ? s.lower : s.upper;
     return switch (edge) {
       PanelEdge.start => s.startCut,
       PanelEdge.end => s.endCut,

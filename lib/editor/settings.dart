@@ -299,7 +299,7 @@ class _EditorSettingsState extends State<EditorSettings> {
       caption(
         snap
             ? context.strings.freeMovementHint(primaryModifierLabel)
-            : context.strings.holdToSnap(primaryModifierLabel),
+            : context.strings.holdToSnap('Ctrl'),
       ),
     ]),
   ];

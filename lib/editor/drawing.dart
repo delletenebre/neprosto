@@ -92,6 +92,7 @@ class DrawingPainter extends CustomPainter {
   final Iterable<Beam> hiddenOutlines;
   final Set<int> selection;
   final int? referenceId;
+  final Map<int, PanelEdge> bandingPreview;
   final Beam? alignmentSupport;
   final Dimension? gapPreview;
   final Anchor? hover, first;
@@ -101,6 +102,7 @@ class DrawingPainter extends CustomPainter {
   final SceneFace? activeFace;
   final RulerTarget? rulerTarget;
   final bool showRise, dimensions, dimensionsVisible;
+  final double? sketchLength;
   final bool showAllStockSizes;
   final Set<int> overlaps;
   final Set<int> moveHighlight;
@@ -109,6 +111,9 @@ class DrawingPainter extends CustomPainter {
   final Offset? edgePointer;
   final Project? original;
   final List<MoveGuide> moveGuides;
+  final MoveMeasurements? moveMeasurements;
+  final List<Dimension> selectionClearances;
+  final String? moveInputLabel;
   final Vector3? rotationPivot;
   final int rotationAxis;
   final int? highlightedSize;
@@ -122,6 +127,7 @@ class DrawingPainter extends CustomPainter {
     required this.selection,
     this.selectedDimension,
     this.referenceId,
+    this.bandingPreview = const {},
     this.alignmentSupport,
     this.gapPreview,
     this.hover,
@@ -132,6 +138,7 @@ class DrawingPainter extends CustomPainter {
     this.activeFace,
     this.rulerTarget,
     this.showRise = false,
+    this.sketchLength,
     required this.dimensions,
     this.dimensionsVisible = true,
     this.showAllStockSizes = false,
@@ -148,6 +155,9 @@ class DrawingPainter extends CustomPainter {
     this.localRotation = false,
     this.rotationBasis,
     this.moveGuides = const [],
+    this.moveMeasurements,
+    this.selectionClearances = const [],
+    this.moveInputLabel,
     this.angle = 0,
   }) : previewColor = previewColor ?? colors.accent;
   Offset project(Vector3 p) => scene.camera.project(p, scene.size);
@@ -174,6 +184,21 @@ class DrawingPainter extends CustomPainter {
         c.clipPath(clip);
       }
       _face(c, f);
+      if (bandingPreview[f.beam.id]?.faceIndex == f.face && f.isOuterFace) {
+        final outline = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = 2.5
+          ..color = EditorPalette.onHighlight;
+        c.drawPath(f.path, outline);
+        c.drawPath(f.path, Paint()..color = EditorPalette.highlight);
+        c.drawPath(
+          f.path,
+          outline
+            ..strokeWidth = 1
+            ..color = EditorPalette.highlight,
+        );
+      }
       if (f == rulerTarget?.face) {
         _highlightFace(c, f);
         _rulerGuide(c);
@@ -256,6 +281,25 @@ class DrawingPainter extends CustomPainter {
         if (d.b.beam != null) _marker(c, project(g.to));
       }
     }
+    final occupied = [
+      ...stockLabels.values,
+      for (final line in _dimensionLines.values) line.label,
+    ];
+    for (final gap in selectionClearances) {
+      final from = gap.a.point, to = gap.b.point;
+      _ruler(
+        c,
+        from,
+        to,
+        0,
+        colors.accent,
+        place: (p, text) => _placeDimensionLabel(occupied, p, text),
+        label: editorStrings.gap(
+          scene.input.unit.format(from.distanceTo(to)),
+          scene.input.unit.symbol,
+        ),
+      );
+    }
     for (final g in moveGuides) {
       final paint = Paint()
         ..color = colors.accent
@@ -291,8 +335,40 @@ class DrawingPainter extends CustomPainter {
         }
       }
     }
+    if (moveMeasurements case final measures?) {
+      final (from, to) = measures.span;
+      final value = scene.input.unit.format(from.distanceTo(to)),
+          unit = scene.input.unit.symbol;
+      _ruler(
+        c,
+        from,
+        to,
+        -17,
+        colors.accent,
+        label:
+            moveInputLabel ??
+            (measures.datum == MoveDatum.inner
+                ? editorStrings.gap(value, unit)
+                : '$value $unit'),
+        selected: true,
+        showDepth: true,
+      );
+      for (final (start, end) in measures.ends) {
+        if (end.distanceToSquared(start) < 1e-10) continue;
+        _ruler(
+          c,
+          start,
+          end,
+          17,
+          colors.accent,
+          label: '${scene.input.format(start.distanceTo(end))} $unit',
+          showDepth: true,
+        );
+      }
+    }
     if (alignmentSupport case final support?) _drawSupport(c, s, support);
     if (first case final a?) {
+      final length = sketchLength;
       if (showRise && hover != null) {
         final start = a.resolve(scene.project),
             end = hover!.resolve(scene.project);
@@ -303,7 +379,7 @@ class DrawingPainter extends CustomPainter {
           ..strokeWidth = 1.2;
         c.drawLine(base, top, pen);
         c.drawLine(top, tip, pen);
-        if (dimensionsVisible) {
+        if (dimensionsVisible || length != null) {
           final unit = scene.input.unit;
           _label(
             c,
@@ -314,13 +390,25 @@ class DrawingPainter extends CustomPainter {
         }
       }
       _marker(c, project(a.resolve(scene.project)));
-      if (hover case final b? when dimensionsVisible) {
+      if (hover case final b? when dimensionsVisible || length != null) {
+        final start = a.resolve(scene.project), end = b.resolve(scene.project);
+        final gap = length == null
+            ? -12.0
+            : project(end).dx >= project(start).dx
+            ? 21.0
+            : -21.0;
         _ruler(
           c,
-          a.resolve(scene.project),
-          b.resolve(scene.project),
-          -12,
+          start,
+          end,
+          gap,
           colors.accent,
+          label: length == null
+              ? null
+              : '${scene.input.unit.format(length)} ${scene.input.unit.symbol}',
+          selected: length != null,
+          showDepth: length != null,
+          keepInView: length != null,
         );
       }
     }
@@ -776,35 +864,30 @@ class DrawingPainter extends CustomPainter {
     }
   }
 
+  Offset _placeDimensionLabel(List<Rect> used, Offset preferred, String text) {
+    final width = text.length * 7.8 + 10;
+    var candidate = preferred;
+    for (final dy in [0.0, -18.0, 18.0, -36.0, 36.0]) {
+      candidate = Offset(
+        preferred.dx.clamp(
+          width / 2 + 2,
+          math.max(width / 2 + 2, scene.size.width - width / 2 - 2),
+        ),
+        (preferred.dy + dy).clamp(10.0, math.max(10.0, scene.size.height - 10)),
+      );
+      final rect = Rect.fromCenter(center: candidate, width: width, height: 17);
+      if (!used.any(rect.overlaps)) {
+        used.add(rect);
+        break;
+      }
+    }
+    return candidate;
+  }
+
   void _dimensions(Canvas c, List<Vector3> corners, {Beam? part}) {
     final center = corners.map(project).reduce((a, b) => a + b) / 8;
     final used = <Rect>[];
-    Offset place(Offset preferred, String text) {
-      final width = text.length * 7.8 + 10;
-      var candidate = preferred;
-      for (final dy in [0.0, -18.0, 18.0, -36.0, 36.0]) {
-        candidate = Offset(
-          preferred.dx.clamp(
-            width / 2 + 2,
-            math.max(width / 2 + 2, scene.size.width - width / 2 - 2),
-          ),
-          (preferred.dy + dy).clamp(
-            10.0,
-            math.max(10.0, scene.size.height - 10),
-          ),
-        );
-        final rect = Rect.fromCenter(
-          center: candidate,
-          width: width,
-          height: 17,
-        );
-        if (!used.any(rect.overlaps)) {
-          used.add(rect);
-          break;
-        }
-      }
-      return candidate;
-    }
+    Offset place(Offset p, String text) => _placeDimensionLabel(used, p, text);
 
     for (final axis in StockAxis.values) {
       final k = axis.index, bit = 1 << k;
@@ -890,18 +973,26 @@ class DrawingPainter extends CustomPainter {
     String? label,
     bool selected = false,
     bool showDepth = false,
+    bool keepInView = false,
     Offset Function(Offset, String)? place,
   }) {
     final a = project(from), b = project(to), dir = b - a;
     final text = label ?? scene.input.format(from.distanceTo(to));
     if (dir.distance < 1) {
       if (!showDepth) return null;
-      final badge = a + const Offset(0, -17);
+      final badge = a + Offset(0, keepInView ? 21 : -17);
       c.drawLine(a, badge, Paint()..color = color);
       return (
         start: a,
         end: badge,
-        label: _label(c, badge, text, color, filled: selected),
+        label: _label(
+          c,
+          badge,
+          text,
+          color,
+          filled: selected,
+          keepInView: keepInView,
+        ),
       );
     }
     final unit = dir / dir.distance, n = Offset(-unit.dy, unit.dx);
@@ -920,7 +1011,14 @@ class DrawingPainter extends CustomPainter {
     return (
       start: a1,
       end: b1,
-      label: _label(c, badge, text, color, filled: selected),
+      label: _label(
+        c,
+        badge,
+        text,
+        color,
+        filled: selected,
+        keepInView: keepInView,
+      ),
     );
   }
 

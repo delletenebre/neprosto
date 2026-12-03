@@ -164,6 +164,15 @@
   "pocketShoulder": "Глубина до уступа",
   "@@locale": "ru",
   "edgeBanding": "Кромка",
+  "groupBanding": "Групповая кромка",
+  "pickBandingEdge": "Выберите торец на модели или на схеме опорной детали. Потяните модель, чтобы повернуть её.",
+  "groupBandingSummary": "Торцов к оклейке: {count} · {length} {unit}",
+  "noMatchingEdge": "Нет торца в этом направлении",
+  "edgeAlreadyBanded": "Уже оклеен",
+  "bandingPanelsOnly": "Только для плитных деталей",
+  "groupBandingTape": "Для новой кромки используется лента {size} {unit} в цвет панели. Если деталь уже оклеена, используется её лента.",
+  "@groupBandingSummary": {"placeholders": {"count": {"type": "int"}, "length": {"type": "String"}, "unit": {"type": "String"}}},
+  "@groupBandingTape": {"placeholders": {"size": {"type": "String"}, "unit": {"type": "String"}}},
   "bandWholePerimeter": "Весь периметр",
   "deselectAllEdges": "Снять все",
   "bandingEdges": "Торцы",
@@ -204,6 +213,7 @@
   "xWidth": "X · ширина",
   "horizontalPlane": "Горизонтальная",
   "workPlanePurpose": "Где строить и перемещать детали?",
+  "automaticDragPlaneHint": "Сдвиг вдоль соседних деталей или по выбранной грани",
   "horizontalPlaneExample": "Как полка или столешница",
   "frontPlaneExample": "Как дверца шкафа",
   "sidePlaneExample": "Как боковина шкафа",
@@ -244,7 +254,7 @@
       }
     }
   },
-  "liftHint": "{instruction} · {modifier} — вверх · с Shift — строго по Z",
+  "liftHint": "{instruction} · Shift — по оси · {modifier} — наклон · {modifier}+Shift — по Z",
   "@liftHint": {
     "placeholders": {
       "instruction": {
@@ -527,6 +537,8 @@
   "cubeBack": "Зад",
   "rear": "Задний",
   "backEdge": "Задний край",
+  "enterMoveDistance": "Введите расстояние и нажмите Enter. Esc — отменить ввод.",
+  "moveDistanceUnavailable": "Невозможно поставить деталь на это расстояние",
   "gap": "Зазор {distance} {unit}",
   "@gap": {
     "placeholders": {

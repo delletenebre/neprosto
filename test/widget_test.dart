@@ -1972,7 +1972,7 @@ void main() {
     await t.pump(kDoubleTapTimeout);
   });
 
-  testWidgets('Movement and ruler invert immediately with either modifier', (
+  testWidgets('Cmd frees movement and ruler modifiers switch immediately', (
     t,
   ) async {
     await t.binding.setSurfaceSize(const Size(1360, 840));
@@ -2020,7 +2020,10 @@ void main() {
         );
         await g.moveBy(const Offset(0, 53));
         await t.pump();
-        expect(e.single!.origin.y, 76);
+        final snappedY = !sticky && mod == LogicalKeyboardKey.metaLeft
+            ? 77
+            : 76;
+        expect(e.single!.origin.y, snappedY);
         if (sticky) {
           await t.sendKeyDownEvent(mod);
         } else {
@@ -2034,7 +2037,7 @@ void main() {
           await t.sendKeyDownEvent(mod);
         }
         await t.pump();
-        expect(e.single!.origin.y, 76);
+        expect(e.single!.origin.y, snappedY);
         await g.up();
         await g.removePointer();
         if (!sticky) await t.sendKeyUpEvent(mod);
@@ -2205,7 +2208,7 @@ void main() {
       expect(editor.single!.size.y, 40);
     },
   );
-  testWidgets('Dial and inspector animate the group around the chosen axis', (
+  testWidgets('Dial and dialog animate the group around the chosen axis', (
     t,
   ) async {
     await t.binding.setSurfaceSize(const Size(1280, 800));
@@ -2305,12 +2308,22 @@ void main() {
     expect(minus.left - angle.right, greaterThanOrEqualTo(6));
     expect(plus.left - minus.right, greaterThanOrEqualTo(6));
     expect(t.getRect(apply).top - plus.bottom, greaterThanOrEqualTo(6));
-    expect(
-      buttonRect('Отмена').top - t.getRect(apply).bottom,
-      greaterThanOrEqualTo(6),
-    );
+    expect(buttonRect('Отмена').center.dy, t.getRect(apply).center.dy);
+    final dialog = find.byType(DeskDialog);
+    final initialPosition = t.getRect(dialog);
+    final drawing = find.byKey(const Key('drawing'));
+    final projectedPart =
+        (Path()..addPolygon([
+              for (final point in original.corners)
+                editor.camera.project(point, t.getSize(drawing)),
+            ], true))
+            .getBounds()
+            .shift(t.getTopLeft(drawing));
+    expect(initialPosition.overlaps(projectedPart), isFalse);
+    expect(t.getRect(drawing).intersect(initialPosition), initialPosition);
     await t.tap(find.text('+90°'));
     await t.pumpAndSettle();
+    expect(t.getRect(dialog), initialPosition);
     expect(buttonFill(), isNot(disabled));
     expect(editor.single!.along.distanceTo(original.along), 0);
     expect(
@@ -2326,7 +2339,85 @@ void main() {
     expect(editor.single, original);
   });
   testWidgets(
-    'Enter confirms stepped and typed rotations in a narrow inspector',
+    'Rotation works with the inspector closed and dismisses a typed preview',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final project = Project.bench();
+      final editor = Editor(project)..select(1);
+      await t.pumpWidget(NeprostoApp(editor: editor));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Свойства'));
+      await t.pumpAndSettle();
+      expect(find.byType(Inspector), findsNothing);
+
+      final dialog = find.byType(DeskDialog);
+      final angle = find.byKey(const Key('angle'));
+      final canvas = t.getRect(find.byKey(const Key('drawing')));
+      final pivot = Bounds3.points(editor.single!.corners).center;
+      editor.camera
+        ..target = pivot
+        ..scale = .08;
+      for (final closeWithEscape in [true, false]) {
+        editor.camera.pan = Offset(
+          canvas.width * (closeWithEscape ? -.32 : .32),
+          0,
+        );
+        editor.refresh();
+        await t.sendKeyEvent(LogicalKeyboardKey.keyR);
+        await t.pumpAndSettle();
+        expect(dialog, findsOneWidget);
+        final before = t.getRect(dialog);
+        final dial = RotationDial.project(
+          editor.camera,
+          canvas.size,
+          pivot,
+          editor.rotationBasis[editor.rotationAxis],
+        );
+        final labels = dial.arrows.first.labelBounds
+            .expandToInclude(dial.arrows.last.labelBounds)
+            .shift(canvas.topLeft);
+        expect(canvas.intersect(before), before);
+        expect(before.top, lessThan(labels.center.dy));
+        expect(before.bottom, greaterThan(labels.center.dy));
+        if (closeWithEscape) {
+          expect(before.left, closeTo(labels.right + 12, .01));
+        } else {
+          expect(before.right, closeTo(labels.left - 12, .01));
+        }
+        final heading = find.descendant(
+          of: dialog,
+          matching: find.text('Поворот'),
+        );
+        await t.drag(
+          heading,
+          const Offset(-40, 30),
+          kind: PointerDeviceKind.mouse,
+        );
+        await t.pumpAndSettle();
+        expect(t.getRect(dialog), isNot(before));
+        await t.enterText(angle, '35');
+        await t.pumpAndSettle();
+        expect(editor.angle, 35);
+        if (closeWithEscape) {
+          await t.sendKeyEvent(LogicalKeyboardKey.escape);
+        } else {
+          await t.tap(
+            find.descendant(of: dialog, matching: find.byTooltip('Закрыть')),
+          );
+        }
+        await t.pumpAndSettle();
+        expect(dialog, findsNothing);
+        expect(editor.tool, Tool.select);
+        expect(editor.project, same(project));
+        expect(editor.canUndo, isFalse);
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets(
+    'Enter confirms stepped and typed rotations in a narrow viewport',
     (t) async {
       await t.binding.setSurfaceSize(const Size(1000, 800));
       addTearDown(() => t.binding.setSurfaceSize(null));

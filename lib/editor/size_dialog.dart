@@ -13,6 +13,7 @@ import 'desktop.dart';
 import 'finish_picker.dart';
 import 'model.dart';
 import 'step.dart';
+import 'part_dialog_placement.dart';
 import 'part_type_picker.dart';
 import 'controller.dart';
 import 'edge_banding_dialog.dart';
@@ -280,6 +281,27 @@ Future<List<Beam>?> _editParts(
                     ],
                   );
                 }),
+                if (canBandSelection(drafts))
+                  DeskPropertyButton(
+                    label: ctx.strings.groupBanding,
+                    onPressed: () async {
+                      final bands = await editGroupEdgeBanding(
+                        ctx,
+                        drafts,
+                        editor.displayUnit,
+                      );
+                      if (!ctx.mounted || bands == null) return;
+                      update(
+                        () => drafts = [
+                          for (final draft in drafts)
+                            if (bands[draft.id] case final tape?)
+                              draft.copy(banding: tape)
+                            else
+                              draft,
+                        ],
+                      );
+                    },
+                  ),
                 if (!multiple && drafts.single.supportsEdgeBanding)
                   EdgeBandingButton(
                     drafts.single,
@@ -401,57 +423,9 @@ Future<T?> _showSizeDialog<T>(
         },
         child: StatefulBuilder(builder: builder),
       );
-      return DeskDialogPlacement(
-        insets: const EdgeInsets.all(_PartDialogLayout.gap),
-        builder: (alignment, _) => CustomSingleChildLayout(
-          delegate: _PartDialogLayout(origin, alignment),
-          child: form,
-        ),
-      );
+      return PartDialogPlacement(origin & Size.zero, child: form);
     },
   ).whenComplete(editor.clearDialogPosition);
-}
-
-class _PartDialogLayout extends SingleChildLayoutDelegate {
-  static const gap = 12.0;
-  final Offset origin;
-  final Alignment? alignment;
-  _PartDialogLayout(this.origin, this.alignment);
-
-  @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
-    final width = math.min(
-      302.0,
-      math.max(0.0, constraints.maxWidth - 2 * gap),
-    );
-    return BoxConstraints(
-      minWidth: width,
-      maxWidth: width,
-      maxHeight: math.max(0.0, constraints.maxHeight - 2 * gap),
-    );
-  }
-
-  @override
-  Offset getPositionForChild(Size size, Size childSize) {
-    if (alignment case final moved?) {
-      final bounds = const EdgeInsets.all(gap).deflateRect(Offset.zero & size);
-      return moved.inscribe(childSize, bounds).topLeft;
-    }
-    final x = origin.dx + gap + childSize.width <= size.width - gap
-        ? origin.dx + gap
-        : origin.dx - gap - childSize.width;
-    return Offset(
-      x.clamp(gap, math.max(gap, size.width - childSize.width - gap)),
-      (origin.dy - childSize.height * .45).clamp(
-        gap,
-        math.max(gap, size.height - childSize.height - gap),
-      ),
-    );
-  }
-
-  @override
-  bool shouldRelayout(_PartDialogLayout old) =>
-      old.origin != origin || old.alignment != alignment;
 }
 
 Future<double?> editDimensionLabel(

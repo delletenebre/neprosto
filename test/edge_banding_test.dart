@@ -10,6 +10,7 @@ import 'package:neprosto/editor/model.dart';
 import 'package:neprosto/editor/part_finish.dart';
 import 'package:neprosto/editor/parts_workbook.dart';
 import 'package:neprosto/editor/scene.dart';
+import 'package:neprosto/editor/size_dialog.dart';
 import 'package:neprosto/main.dart';
 
 Beam shelf() => Beam(
@@ -23,6 +24,174 @@ Beam shelf() => Beam(
 );
 
 void main() {
+  test(
+    'Banding direction follows rotated panel axes, including reversed stock',
+    () {
+      final along = Vector3(3, 4, 0).normalized();
+      final across = Vector3(-4, 3, 0).normalized();
+      final part = shelf().copy(along: along, across: across);
+      final direction = part.bandingDirection(PanelEdge.near);
+      expect(part.bandingEdgeFacing(direction), PanelEdge.near);
+      expect(
+        part.copy(along: -across, across: along).bandingEdgeFacing(direction),
+        PanelEdge.end,
+      );
+      expect(shelf().bandingEdgeFacing(direction), isNull);
+    },
+  );
+
+  testWidgets(
+    'Group preview picks an installed edge, excludes panels and commits one undo',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(1280, 840));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final first = shelf();
+      final oldTape = EdgeBanding(
+        edges: {PanelEdge.near},
+        rgb: 0xaabbcc,
+        thickness: .8,
+        width: 22,
+      );
+      final rotated = first.copy(
+        id: 2,
+        name: 'Полка 2',
+        origin: Vector3(0, 262, 190),
+        along: -axis(1),
+        across: axis(0),
+        banding: oldTape,
+      );
+      final project = Project('Шкаф', [
+        first,
+        rotated,
+        first.copy(id: 3, origin: Vector3(0, 0, 400)),
+        first.copy(id: 4, origin: Vector3(0, 0, 600), banding: oldTape),
+        first.copy(
+          id: 5,
+          origin: Vector3(400, 0, 0),
+          along: axis(0),
+          across: axis(2),
+        ),
+        first.copy(
+          id: 6,
+          origin: Vector3(0, 0, 800),
+          finish: FinishPreset.wood.finish,
+        ),
+        first.copy(id: 7, origin: Vector3(0, 0, 900)),
+      ]);
+      final editor = Editor(project);
+      for (var id = 1; id <= 6; id++) {
+        editor.select(id, multi: true);
+      }
+      await t.pumpWidget(NeprostoApp(editor: editor));
+      await t.pumpAndSettle();
+      final command = find.text('Групповая кромка').first;
+      final apply = find.widgetWithText(DeskButton, 'Применить');
+      final canvas = find.byKey(const ValueKey('group-band-preview'));
+      DrawingPainter painter() =>
+          t.widget<CustomPaint>(canvas).painter! as DrawingPainter;
+      Future<void> tap(Finder f) async {
+        await t.ensureVisible(f);
+        await t.tap(f);
+        await t.pumpAndSettle();
+      }
+
+      await tap(command);
+      expect(t.widget<DeskButton>(apply).onPressed, isNull);
+      // Pick the front of the second shelf directly in the scene.
+      final scene = painter().scene;
+      final face = scene.faces.singleWhere(
+        (f) => f.beam.id == 2 && f.face == PanelEdge.end.faceIndex,
+      );
+      final point =
+          face.points.reduce((a, b) => a + b) / face.points.length.toDouble();
+      expect(scene.hit(point)?.beam.id, 2);
+      await t.tapAt(t.getTopLeft(canvas) + point);
+      await t.pumpAndSettle();
+      expect(painter().bandingPreview, {
+        1: PanelEdge.near,
+        2: PanelEdge.end,
+        3: PanelEdge.near,
+      });
+      expect(find.textContaining('Уже оклеен'), findsOneWidget);
+      expect(
+        find.textContaining('Нет торца в этом направлении'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Только для плитных деталей'), findsOneWidget);
+      expect(editor.project, same(project));
+      await tap(find.text('Отмена'));
+      expect(editor.canUndo, isFalse);
+
+      await tap(command);
+      await tap(find.byKey(const ValueKey('band-near')));
+      await tap(find.byKey(const ValueKey('band-include-3')));
+      expect(painter().bandingPreview, {1: PanelEdge.near, 2: PanelEdge.end});
+      expect(find.text('Торцов к оклейке: 2 · 594 мм'), findsOneWidget);
+      await tap(apply);
+      expect(editor.project.byId[1]!.banding.edges, {PanelEdge.near});
+      final changed = editor.project.byId[2]!.banding;
+      expect(changed.edges, {PanelEdge.near, PanelEdge.end});
+      expect(changed.thickness, .8);
+      expect(changed.rgb, oldTape.rgb);
+      expect(changed.width, 22);
+      for (var id = 3; id <= 7; id++) {
+        expect(editor.project.byId[id], same(project.byId[id]));
+      }
+      final applied = editor.project;
+      editor.undo();
+      expect(editor.project, same(project));
+      expect(editor.canUndo, isFalse);
+      editor.redo();
+      expect(editor.project, same(applied));
+    },
+  );
+
+  testWidgets(
+    'Bulk properties keep the banding preview staged until the outer apply',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(1240, 800));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final part = shelf();
+      final project = Project('Шкаф', [
+        part,
+        part.copy(id: 2, origin: Vector3(0, 0, 220)),
+      ]);
+      final editor = Editor(project)
+        ..select(1)
+        ..select(2, multi: true);
+      await t.pumpWidget(NeprostoApp(editor: editor));
+      await t.pumpAndSettle();
+      for (final save in [false, true]) {
+        final closed = showPartProperties(
+          t.element(find.text('Групповая кромка').first),
+          editor,
+          const Offset(480, 320),
+        );
+        await t.pumpAndSettle();
+        await t.tap(
+          find.descendant(
+            of: find.byType(DeskDialog),
+            matching: find.text('Групповая кромка'),
+          ),
+        );
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const ValueKey('band-far')));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Применить').hitTestable().last);
+        await t.pumpAndSettle();
+        expect(editor.project, same(project));
+        await t.tap(find.text(save ? 'Применить' : 'Отмена').hitTestable());
+        await t.pumpAndSettle();
+        await closed;
+        expect(editor.canUndo, save);
+      }
+      expect(
+        editor.selected.every((b) => b.banding.edges.single == PanelEdge.far),
+        isTrue,
+      );
+    },
+  );
+
   testWidgets('PRO100 asks once for tape thickness on banded parts', (t) async {
     await t.binding.setSurfaceSize(const Size(1280, 820));
     addTearDown(() => t.binding.setSurfaceSize(null));

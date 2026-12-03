@@ -7,18 +7,18 @@ bool facesMeet(Beam a, int fa, Beam b, int fb) {
 
 /// Clip the facing polygons in their common plane. A ruler remains normal
 /// to the shelves when one slides sideways or the whole assembly rotates.
-typedef _FaceGap = ({
+typedef FaceGap = ({
   Vector3 from,
   Vector3 to,
   Vector3 direction,
   List<Vector3> polygon,
 });
 
-_FaceGap? _faceGap(Beam a, int fa, Beam b, int fb) {
+FaceGap? _faceGap(Beam a, int fa, Beam b, int fb) {
   final n = a.faceNormal(fa);
   if (n.dot(b.faceNormal(fb)) > -1 + 1e-7) return null;
   if (a.rabbets.isEmpty && b.rabbets.isEmpty) {
-    return _polygonGap(
+    return projectedFaceGap(
       faceCorners[fa].map(a.corner).toList(),
       faceCorners[fb].map(b.corner).toList(),
       n,
@@ -29,12 +29,12 @@ _FaceGap? _faceGap(Beam a, int fa, Beam b, int fb) {
     for (final strip in b.solidStrips(vertical: fb ~/ 2 == 2))
       faceCorners[fb].map(strip.corner).toList(),
   ];
-  _FaceGap? best;
+  FaceGap? best;
   var nearest = double.infinity;
   for (final strip in a.solidStrips(vertical: fa ~/ 2 == 2)) {
     final face = faceCorners[fa].map(strip.corner).toList();
     for (final other in targets) {
-      final gap = _polygonGap(face, other, n);
+      final gap = projectedFaceGap(face, other, n);
       if (gap == null) continue;
       final distance = gap.to.distanceToSquared(gap.from);
       if (distance < nearest) {
@@ -46,7 +46,8 @@ _FaceGap? _faceGap(Beam a, int fa, Beam b, int fb) {
   return best;
 }
 
-_FaceGap? _polygonGap(List<Vector3> face, List<Vector3> other, Vector3 n) {
+/// Measures opposing parallel faces through the middle of their shared footprint.
+FaceGap? projectedFaceGap(List<Vector3> face, List<Vector3> other, Vector3 n) {
   final distance = (other.first - face.first).dot(n);
   if (distance < -.00001) return null;
   var polygon = other.map((p) => p - n * distance).toList();
@@ -94,4 +95,20 @@ Dimension? shelfClearance(Beam first, Beam second) {
     }
   }
   return null;
+}
+
+/// The first facing part on each side defines the opening around this part.
+List<Dimension> adjacentClearances(Beam part, Iterable<Beam> neighbours) {
+  final nearest = <int, Dimension>{};
+  double length2(Dimension d) => d.a.point.distanceToSquared(d.b.point);
+  for (final other in neighbours) {
+    if (other.hidden || other.id == part.id) continue;
+    final gap = shelfClearance(part, other);
+    if (gap == null) continue;
+    final face = gap.a.face!, previous = nearest[face];
+    if (previous == null || length2(gap) < length2(previous)) {
+      nearest[face] = gap;
+    }
+  }
+  return nearest.values.where((gap) => length2(gap) > 1e-10).toList();
 }

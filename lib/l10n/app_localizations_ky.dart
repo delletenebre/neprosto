@@ -408,6 +408,32 @@ class AppLocalizationsKy extends AppLocalizations {
   String get edgeBanding => 'Жээк тасмасы';
 
   @override
+  String get groupBanding => 'Тандалган тетиктерге кыр тасмасын чаптоо';
+
+  @override
+  String get pickBandingEdge =>
+      'Моделден же таяныч тетиктин схемасынан кырды тандаңыз. Моделди буруу үчүн сүйрөңүз.';
+
+  @override
+  String groupBandingSummary(int count, String length, String unit) {
+    return 'Тасма чаптала турган кырлар: $count · $length $unit';
+  }
+
+  @override
+  String get noMatchingEdge => 'Бул багытка караган кыр жок';
+
+  @override
+  String get edgeAlreadyBanded => 'Тасма чапталган';
+
+  @override
+  String get bandingPanelsOnly => 'Плита тетиктерине гана';
+
+  @override
+  String groupBandingTape(String size, String unit) {
+    return 'Жаңы тасманын калыңдыгы $size $unit, түсү плитага дал келет. Мурда тасма чапталган тетикке ошол эле тасма колдонулат.';
+  }
+
+  @override
   String get bandWholePerimeter => 'Бардык кырлар';
 
   @override
@@ -529,6 +555,10 @@ class AppLocalizationsKy extends AppLocalizations {
       'Деталдарды кайсы тегиздикте чийип, жылдырасыз?';
 
   @override
+  String get automaticDragPlaneHint =>
+      'Жанаша деталдарды бойлото же кармалган бет боюнча жылдыруу';
+
+  @override
   String get horizontalPlaneExample => 'Текче же үстөлдүн үстү сыяктуу';
 
   @override
@@ -571,7 +601,7 @@ class AppLocalizationsKy extends AppLocalizations {
 
   @override
   String liftHint(Object instruction, Object modifier) {
-    return '$instruction · $modifier менен көтөрүңүз · Z огу боюнча жылдыруу үчүн Shift басыңыз';
+    return '$instruction · Shift — ок боюнча · $modifier — жантайтуу · $modifier+Shift — Z огу боюнча';
   }
 
   @override
@@ -964,6 +994,13 @@ class AppLocalizationsKy extends AppLocalizations {
 
   @override
   String get backEdge => 'Арткы кыр';
+
+  @override
+  String get enterMoveDistance =>
+      'Аралыкты жазып, Enter басыңыз. Киргизүүнү жокко чыгаруу үчүн Esc басыңыз.';
+
+  @override
+  String get moveDistanceUnavailable => 'Тетикти бул аралыкка коюу мүмкүн эмес';
 
   @override
   String gap(Object distance, Object unit) {

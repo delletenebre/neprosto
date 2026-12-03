@@ -18,7 +18,8 @@ class WorkPlanePicker extends StatelessWidget {
     final current = GridPlane.values
         .where((plane) => plane.axes == editor.plane.name)
         .firstOrNull;
-    final title = editor.plane.displayName;
+    final automatic = editor.automaticDragPlane;
+    final title = automatic ? s.automatic : editor.plane.displayName;
     final label = s.workPlaneLabel(title);
     final canPickFace = editor.project.visibleGeometry.beams.isNotEmpty;
 
@@ -32,16 +33,19 @@ class WorkPlanePicker extends StatelessWidget {
       required String hint,
       required VoidCallback choose,
       bool enabled = true,
+      bool? selected,
     }) => PopupMenuItem<void>(
       enabled: enabled,
       onTap: choose,
       height: 34,
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Semantics(
-        selected: current == plane,
+        selected: selected ?? (!automatic && current == plane),
         child: Ink(
           decoration: BoxDecoration(
-            color: current == plane ? colors.pale : null,
+            color: (selected ?? (!automatic && current == plane))
+                ? colors.pale
+                : null,
             borderRadius: BorderRadius.circular(5),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
@@ -113,6 +117,13 @@ class WorkPlanePicker extends StatelessWidget {
               style: TextStyle(fontSize: 11, color: colors.muted),
             ),
           ),
+          if (editor.selectedView.projectionPlane == null)
+            option(
+              title: s.automatic,
+              hint: s.automaticDragPlaneHint,
+              selected: automatic,
+              choose: () => editor.setPlane(null),
+            ),
           for (final plane in GridPlane.values)
             option(
               plane: plane,

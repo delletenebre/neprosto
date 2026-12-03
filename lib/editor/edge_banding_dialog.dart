@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart'
     show PhosphorIconsRegular;
@@ -7,11 +10,15 @@ import 'controller.dart';
 import 'controls.dart';
 import 'desk_text_field.dart';
 import 'desktop.dart';
+import 'drawing.dart';
 import 'finish_picker.dart';
 import 'model.dart';
 import 'palette.dart';
 import 'part_finish.dart';
+import 'scene.dart';
 import 'step.dart';
+
+part 'group_edge_banding_dialog.dart';
 
 /// PRO100 records how many edges are banded, without a tape thickness.
 Future<Project?> choosePro100BandThickness(

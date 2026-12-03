@@ -3,12 +3,97 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neprosto/editor/controller.dart';
+import 'package:neprosto/editor/drawing.dart';
 import 'package:neprosto/editor/model.dart';
 import 'package:neprosto/editor/scene.dart';
 import 'package:neprosto/editor/stock_sketch.dart';
 import 'package:neprosto/main.dart';
 
 void main() {
+  testWidgets(
+    'W fits a measured crossbar between posts by click or Shift drag',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(1360, 860));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final near = Beam(
+        1,
+        'Стойка',
+        Vector3.zero(),
+        Vector3(300, 40, 40),
+        axis(2),
+        axis(0),
+      );
+      final far = near.copy(id: 2, origin: Vector3(0, 360.4, 0));
+      final project = Project('Рама', [near, far]);
+      final e = Editor(project)
+        ..setView(ViewAngle.iso)
+        ..dimensionsByDefault = false;
+      await t.pumpWidget(NeprostoApp(editor: e));
+      await t.pumpAndSettle();
+      final drawing = find.byKey(const Key('drawing'));
+      Offset screen(Vector3 p) =>
+          t.getTopLeft(drawing) + e.camera.project(p, t.getSize(drawing));
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      final onFar = Vector3(0, 360.4, 150), onNear = Vector3(0, 40, 150);
+      for (final (drag, towardFar) in [
+        (false, false),
+        (true, false),
+        (true, true),
+      ]) {
+        final start = towardFar ? onNear : onFar,
+            end = towardFar ? onFar : onNear;
+        if (towardFar) {
+          e.setView(ViewAngle.perspective);
+          await t.pumpAndSettle();
+        }
+        await t.sendKeyEvent(LogicalKeyboardKey.keyW);
+        await t.pump();
+        // Pick the edge from just inside the Y face, perpendicular to the rail.
+        final from = screen(towardFar ? start : start + axis(0) * 2);
+        if (drag) await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await mouse.down(from);
+        if (!drag) await mouse.up();
+        await mouse.moveTo(screen((start + end) * .5));
+        await t.pump();
+        if (!towardFar) {
+          expect(e.sketch!.plane.normal.dot(axis(1)).abs(), closeTo(1, 1e-6));
+        }
+        if (drag) {
+          expect(e.preview!.along, towardFar ? axis(1) : -axis(1));
+          expect(e.preview!.size.x, closeTo(160, 1e-6));
+        }
+        // Aiming higher on the far post still stops the level rail at its face.
+        final finish = screen(towardFar ? end + Vector3(12, 0, 33) : end);
+        await mouse.moveTo(finish);
+        await t.pump();
+        expect(e.hover!.beam, towardFar ? far.id : near.id);
+        expect(e.hover!.point.distanceTo(end), lessThan(1e-7));
+        final preview = e.preview!;
+        expect(preview.size.x, closeTo(320.4, 1e-7));
+        final bounds = Bounds3.points(preview.corners);
+        expect(bounds.low.distanceTo(Vector3(0, 40, 130)), lessThan(1e-7));
+        expect(bounds.high.distanceTo(Vector3(40, 360.4, 170)), lessThan(1e-7));
+        final painter =
+            t.widget<CustomPaint>(drawing).painter! as DrawingPainter;
+        expect(painter.dimensionsVisible, isFalse);
+        expect(painter.sketchLength, preview.size.x);
+        // The endpoint name and live length each paint a label on the canvas.
+        expect(drawing, paintsExactlyCountTimes(#drawParagraph, 2));
+        if (!drag) await mouse.down(finish);
+        await mouse.up();
+        if (drag) await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await t.pumpAndSettle();
+        expect(e.project.beams, hasLength(3));
+        expect(e.single!.corners, preview.corners);
+        e.undo();
+        await t.pumpAndSettle();
+        expect(e.project, same(project));
+      }
+      await mouse.removePointer();
+    },
+  );
+
   test(
     'A raised beam starts at the anchor and keeps the reference section',
     () {
