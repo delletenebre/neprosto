@@ -5019,6 +5019,24 @@ abstract class AppLocalizations {
   /// **'Убрать фальц'**
   String get rabbetRemove;
 
+  /// No description provided for @rabbetPositiveSize.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введите число больше нуля.'**
+  String get rabbetPositiveSize;
+
+  /// No description provided for @rabbetSizeLimit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введите размер меньше {limit}, чтобы не прорезать деталь насквозь.'**
+  String rabbetSizeLimit(String limit);
+
+  /// No description provided for @rabbetOverlappingSize.
+  ///
+  /// In ru, this message translates to:
+  /// **'Уменьшите этот размер, чтобы между фальцами остался материал.'**
+  String get rabbetOverlappingSize;
+
   /// No description provided for @invalidRabbet.
   ///
   /// In ru, this message translates to:

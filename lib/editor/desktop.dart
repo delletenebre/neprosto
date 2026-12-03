@@ -444,6 +444,7 @@ class DeskDialog extends StatelessWidget {
   final bool requiresInput;
   final bool insetContent;
   final Widget? leadingAction;
+  final double leadingActionRowWidth;
   final VoidCallback? onClose;
   final double maxWidth;
   const DeskDialog({
@@ -455,6 +456,7 @@ class DeskDialog extends StatelessWidget {
     this.requiresInput = false,
     this.insetContent = true,
     this.leadingAction,
+    this.leadingActionRowWidth = 520,
     this.onClose,
     this.maxWidth = 500,
   });
@@ -511,7 +513,11 @@ class DeskDialog extends StatelessWidget {
             padding: divided
                 ? const EdgeInsets.symmetric(horizontal: 16, vertical: 10)
                 : EdgeInsets.symmetric(horizontal: padding),
-            child: _DialogActions(buttons, leadingAction),
+            child: _DialogActions(
+              buttons,
+              leadingAction,
+              leadingActionRowWidth,
+            ),
           ),
         ],
       ),
@@ -588,14 +594,17 @@ class DeskDialog extends StatelessWidget {
 }
 
 class _DialogActions extends StatelessWidget {
-  const _DialogActions(this.buttons, this.leading);
+  const _DialogActions(this.buttons, this.leading, this.leadingRowWidth);
   final List<Widget> buttons;
   final Widget? leading;
+  final double leadingRowWidth;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      if (leading != null && constraints.maxWidth >= 520) {
+      final textScale = MediaQuery.textScalerOf(context).scale(13) / 13;
+      if (leading != null &&
+          constraints.maxWidth >= leadingRowWidth * textScale) {
         return Row(
           children: [
             Expanded(

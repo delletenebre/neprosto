@@ -2720,6 +2720,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rabbetRemove => 'Remove rabbet';
 
   @override
+  String get rabbetPositiveSize => 'Enter a number greater than zero.';
+
+  @override
+  String rabbetSizeLimit(String limit) {
+    return 'Enter a size smaller than $limit so the cut stops short of the opposite face.';
+  }
+
+  @override
+  String get rabbetOverlappingSize =>
+      'Reduce this size to leave material between the rabbets.';
+
+  @override
   String get invalidRabbet =>
       'Enter a positive width and depth. Leave material between rabbets and before the opposite face.';
 

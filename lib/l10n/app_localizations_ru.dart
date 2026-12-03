@@ -2719,6 +2719,18 @@ class AppLocalizationsRu extends AppLocalizations {
   String get rabbetRemove => 'Убрать фальц';
 
   @override
+  String get rabbetPositiveSize => 'Введите число больше нуля.';
+
+  @override
+  String rabbetSizeLimit(String limit) {
+    return 'Введите размер меньше $limit, чтобы не прорезать деталь насквозь.';
+  }
+
+  @override
+  String get rabbetOverlappingSize =>
+      'Уменьшите этот размер, чтобы между фальцами остался материал.';
+
+  @override
   String get invalidRabbet =>
       'Задайте положительные ширину и глубину. Между фальцами и до противоположной грани должен оставаться материал.';
 

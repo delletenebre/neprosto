@@ -4,6 +4,7 @@ import 'package:excel/excel.dart' show Excel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neprosto/editor/contact.dart';
+import 'package:neprosto/editor/controls.dart';
 import 'package:neprosto/editor/controller.dart';
 import 'package:neprosto/editor/desktop.dart';
 import 'package:neprosto/editor/model.dart';
@@ -233,6 +234,10 @@ void main() {
       await open();
       final diagram = t.getRect(find.byKey(const ValueKey('rabbet-section')));
       expect(diagram.height, lessThanOrEqualTo(56));
+      final remove = find.widgetWithText(DeskButton, 'Убрать фальц');
+      final apply = find.widgetWithText(DeskButton, 'Применить');
+      expect(t.getCenter(remove).dy, t.getCenter(apply).dy);
+      expect(t.getRect(remove).right, lessThan(t.getRect(apply).left));
       for (final edge in RabbetEdge.values) {
         final marker = find.bySemanticsLabel(edge.label);
         expect(find.text(edge.label), findsNothing);
@@ -246,12 +251,48 @@ void main() {
           Tristate.isTrue,
         );
       }
+      Finder tooltip(int index, String message) => find.descendant(
+        of: find.ancestor(
+          of: fields.at(index),
+          matching: find.byType(DraftLengthField),
+        ),
+        matching: find.byTooltip(message),
+      );
+      await enter(0, '0');
+      await enter(1, '0');
+      expect(getEnabled(), isTrue);
+      expect(find.byTooltip(editorStrings.rabbetPositiveSize), findsNothing);
       await enter(0, '1,2');
       expect(getEnabled(), isFalse);
+      expect(tooltip(0, editorStrings.rabbetPositiveSize), findsNothing);
+      expect(tooltip(1, editorStrings.rabbetPositiveSize), findsOneWidget);
+      expect(find.textContaining(editorStrings.invalidRabbet), findsNothing);
       await enter(1, '2');
       expect(getEnabled(), isFalse);
+      expect(tooltip(1, editorStrings.rabbetSizeLimit('2 см')), findsOneWidget);
       await enter(1, '0,8');
       expect(getEnabled(), isTrue);
+      final dimensionLabel = find.bySemanticsLabel(
+        'Ширина 1.2 см, Глубина 0.8 см',
+      );
+      expect(dimensionLabel, findsOneWidget);
+      expect(
+        find.descendant(of: dimensionLabel, matching: find.byType(CustomPaint)),
+        paintsExactlyCountTimes(#drawParagraph, 2),
+      );
+      await enter(0, '2,1');
+      expect(dimensionLabel, findsNothing);
+      expect(
+        find.bySemanticsLabel('Ширина 2.1 см, Глубина 0.8 см'),
+        findsOneWidget,
+      );
+      await t.tap(find.bySemanticsLabel('Верхнее правое'));
+      await t.pumpAndSettle();
+      await enter(0, '59');
+      await enter(1, '0,8');
+      expect(getEnabled(), isFalse);
+      expect(tooltip(0, editorStrings.rabbetOverlappingSize), findsOneWidget);
+      expect(tooltip(1, editorStrings.rabbetOverlappingSize), findsNothing);
       await action('Отмена');
       expect(e.single, same(shelf));
       await open();
@@ -269,6 +310,17 @@ void main() {
       e.undo();
       expect(e.single, same(shelf));
       e.redo();
+      await t.pumpAndSettle();
+      await open();
+      await t.tap(find.bySemanticsLabel('Верхнее левое'));
+      await t.pumpAndSettle();
+      await enter(0, '0');
+      expect(getEnabled(), isFalse);
+      await enter(1, '0');
+      expect(getEnabled(), isTrue);
+      await action('Применить');
+      expect(e.single!.rabbets.keys, [RabbetEdge.bottomRight]);
+      e.undo();
       await t.pumpAndSettle();
       await open();
       await t.tap(find.bySemanticsLabel('Верхнее левое'));

@@ -19,6 +19,8 @@ enum RabbetEdge {
 
 typedef Rabbet = ({double width, double depth});
 
+const minimumRabbetWeb = 1e-6;
+
 Map<RabbetEdge, Rabbet> _readRabbets(Object? data) {
   if (data == null) return const {};
   if (data is! Map) throw FormatException(editorStrings.invalidRabbet);
@@ -46,23 +48,27 @@ extension RabbetGeometry on Beam {
   double _minimumCutSize(int dim) {
     if (dim == 0) return minimumLength;
     if (rabbets.isEmpty) return 0;
+    return rabbets.keys
+        .map((edge) => requiredRabbetSection(edge, dim))
+        .reduce(math.max);
+  }
+
+  double requiredRabbetSection(RabbetEdge edge, int dim) {
     final width = dim == 1;
     double extent(Rabbet c) => width ? c.width : c.depth;
     double other(Rabbet c) => width ? c.depth : c.width;
-    var limit = 0.0;
-    for (final a in rabbets.entries) {
-      limit = math.max(limit, extent(a.value));
-      for (final b in rabbets.entries) {
-        final oppositeY = a.key.right != b.key.right;
-        final oppositeZ = a.key.top != b.key.top;
-        if (!(width ? oppositeY : oppositeZ)) continue;
-        if (!(width ? oppositeZ : oppositeY) ||
-            other(a.value) + other(b.value) >= size[width ? 2 : 1]) {
-          limit = math.max(limit, extent(a.value) + extent(b.value));
-        }
+    final cut = rabbets[edge]!;
+    var opposing = 0.0;
+    for (final b in rabbets.entries) {
+      final oppositeY = edge.right != b.key.right;
+      final oppositeZ = edge.top != b.key.top;
+      if (!(width ? oppositeY : oppositeZ)) continue;
+      if (!(width ? oppositeZ : oppositeY) ||
+          other(cut) + other(b.value) >= size[width ? 2 : 1]) {
+        opposing = math.max(opposing, extent(b.value));
       }
     }
-    return limit + 1e-6;
+    return extent(cut) + opposing + minimumRabbetWeb;
   }
 
   bool get cutsFit =>

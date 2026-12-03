@@ -302,8 +302,10 @@ class DraftLengthField extends StatefulWidget {
     super.key,
     this.placeholder,
     this.onBlur,
+    this.error,
   });
   final String? placeholder;
+  final String? error;
   final VoidCallback? onBlur;
   final LengthEditingController controller;
   final VoidCallback changed;
@@ -337,41 +339,73 @@ class _DraftLengthFieldState extends State<DraftLengthField> {
   }
 
   @override
-  Widget build(BuildContext context) => DeskTextField(
-    controller: widget.controller,
-    placeholder: widget.placeholder,
-    focusNode: focus,
-    onStep: (direction) {
-      final field = widget.controller;
-      final value = field.millimeters ?? 0;
-      field.setMillimeters(
-        field.input.round(value + direction * field.input.arrowStepMm),
-      );
-      widget.changed();
-    },
-    onChanged: (_) {
-      widget.controller.edited();
-      widget.changed();
-    },
-    onSubmitted: (text) {
-      final field = widget.controller;
-      final value = field.millimeters;
-      if (widget.onBlur == null && value != null && !isNumberLiteral(text)) {
-        field.setMillimeters(value);
-      } else {
-        focus.unfocus();
-      }
-    },
-    suffix: widget.placeholder != null && widget.controller.text.isEmpty
-        ? null
-        : Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 7),
-            child: Text(
-              widget.controller.input.unit.symbol,
-              style: TextStyle(fontSize: 12, color: context.colors.muted),
+  Widget build(BuildContext context) {
+    final error = widget.error;
+    final field = DeskTextField(
+      controller: widget.controller,
+      placeholder: widget.placeholder,
+      focusNode: focus,
+      onStep: (direction) {
+        final field = widget.controller;
+        final value = field.millimeters ?? 0;
+        field.setMillimeters(
+          field.input.round(value + direction * field.input.arrowStepMm),
+        );
+        widget.changed();
+      },
+      onChanged: (_) {
+        widget.controller.edited();
+        widget.changed();
+      },
+      onSubmitted: (text) {
+        final field = widget.controller;
+        final value = field.millimeters;
+        if (widget.onBlur == null && value != null && !isNumberLiteral(text)) {
+          field.setMillimeters(value);
+        } else {
+          focus.unfocus();
+        }
+      },
+      suffix:
+          error == null &&
+              widget.placeholder != null &&
+              widget.controller.text.isEmpty
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 7),
+                  child: Text(
+                    widget.controller.input.unit.symbol,
+                    style: TextStyle(fontSize: 12, color: context.colors.muted),
+                  ),
+                ),
+                if (error != null)
+                  Tooltip(
+                    message: error,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 7),
+                      child: Icon(
+                        PhosphorIconsRegular.warning,
+                        size: 15,
+                        color: context.colors.danger,
+                      ),
+                    ),
+                  ),
+              ],
             ),
-          ),
-  );
+    );
+    if (error == null) return field;
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        border: Border.all(color: context.colors.danger, width: 1.25),
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: field,
+    );
+  }
 }
 
 class ValueBox extends StatefulWidget {

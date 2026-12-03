@@ -2728,6 +2728,18 @@ class AppLocalizationsKy extends AppLocalizations {
   String get rabbetRemove => 'Фальцты алып салуу';
 
   @override
+  String get rabbetPositiveSize => 'Нөлдөн чоң сан киргизиңиз.';
+
+  @override
+  String rabbetSizeLimit(String limit) {
+    return 'Оюк тетикти тешип өтпөшү үчүн $limit өлчөмүнөн кичине маани киргизиңиз.';
+  }
+
+  @override
+  String get rabbetOverlappingSize =>
+      'Оюктардын ортосунда материал калышы үчүн бул өлчөмдү азайтыңыз.';
+
+  @override
   String get invalidRabbet =>
       'Туурасы жана тереңдиги оң сан болушу керек. Оюктардын ортосунда жана карама-каршы бетке чейин материал калтырыңыз.';
 
