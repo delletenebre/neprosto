@@ -257,6 +257,40 @@ class Beam {
        rabbets = rabbets.isEmpty ? const {} : Map.unmodifiable(rabbets);
 
   Vector3 get up => along.cross(across);
+
+  double get inclination =>
+      math.atan2(along.z, math.sqrt(along.x * along.x + along.y * along.y)) *
+      180 /
+      math.pi;
+
+  double? get nonStandardAngle {
+    // The marker displays hundredths of a degree.
+    const tolerance = .005;
+    const degrees = 180 / math.pi;
+    double? result;
+    var largestDeviation = tolerance;
+    void check(double angle) {
+      final deviation = (angle - (angle / 45).round() * 45).abs();
+      if (deviation > largestDeviation + 1e-9) {
+        largestDeviation = deviation;
+        result = angle;
+      }
+    }
+
+    for (final direction in [along, across, up]) {
+      final horizontal = math.sqrt(
+        direction.x * direction.x + direction.y * direction.y,
+      );
+      final elevation = math.atan2(direction.z.abs(), horizontal) * degrees;
+      check(elevation);
+      // The azimuth of an essentially vertical edge is undefined.
+      if (90 - elevation > tolerance) {
+        check(math.atan2(direction.y.abs(), direction.x.abs()) * degrees);
+      }
+    }
+    return result;
+  }
+
   Vector3 corner(int i) => pointAt(
     Vector3(
       (i & 1).toDouble(),
@@ -807,6 +841,20 @@ class Project {
       beams.where((b) => ids.contains(b.id)).expand((b) => b.corners),
     ).center;
     return _rotateAround(ids, normal, pivot, degrees * math.pi / 180);
+  }
+
+  Project incline(int id, double degrees) {
+    final part = byId[id];
+    if (part == null || !degrees.isFinite || degrees.abs() > 90) return this;
+    final delta = degrees - part.inclination;
+    if (delta.abs() < 1e-9) return this;
+    final along = part.along;
+    var normal = Vector3(along.y, -along.x, 0);
+    // A vertical length has no heading. Use the width to establish one.
+    if (normal.length2 < 1e-16) {
+      normal = Vector3(part.across.y, -part.across.x, 0);
+    }
+    return rotate({part.id}, normal.normalized(), delta);
   }
 
   Project _rotateAround(

@@ -275,6 +275,7 @@ class ValueBox extends StatefulWidget {
     this.changed, {
     super.key,
     this.angle = false,
+    this.exactAngle = false,
     this.formatValue,
     this.signed = false,
     this.live = false,
@@ -289,7 +290,7 @@ class ValueBox extends StatefulWidget {
   final double? value;
   final String? placeholder;
   final String Function(double)? formatValue;
-  final bool angle, signed, live, autofocus, enabled;
+  final bool angle, exactAngle, signed, live, autofocus, enabled;
   final VoidCallback? onSubmitted, onCleared;
   final ValueChanged<bool>? onValidityChanged;
   final ValueChanged<bool>? onFocusChanged;
@@ -306,6 +307,7 @@ class _ValueBoxState extends State<ValueBox> {
   String format(double? n) {
     if (n == null) return '';
     if (widget.formatValue case final formatter?) return formatter(n);
+    if (widget.angle && widget.exactAngle) return formatPreciseAngle(n);
     return widget.angle ? anglePrecision.format(n) : input.format(n);
   }
 
@@ -329,7 +331,11 @@ class _ValueBoxState extends State<ValueBox> {
   void arrow(int direction) {
     final base = parse(text.text) ?? widget.value ?? 0;
     final n = widget.angle
-        ? anglePrecision.round(base + direction * anglePrecision.increment)
+        ? widget.exactAngle
+              ? base + direction * anglePrecision.increment
+              : anglePrecision.round(
+                  base + direction * anglePrecision.increment,
+                )
         : input.round(base + direction * input.arrowStepMm);
     if (n.abs() <= 1e8 && (widget.signed || n > 0)) {
       text.text = format(n);
@@ -363,7 +369,7 @@ class _ValueBoxState extends State<ValueBox> {
 
   double? parse(String s) {
     final inputValue = widget.angle ? calculate(s) : input.parse(s);
-    final n = widget.angle && inputValue != null
+    final n = widget.angle && !widget.exactAngle && inputValue != null
         ? anglePrecision.round(inputValue)
         : inputValue;
     return n != null && n.isFinite && n.abs() <= 1e8 && (widget.signed || n > 0)
@@ -391,9 +397,19 @@ class _ValueBoxState extends State<ValueBox> {
   @override
   void didUpdateWidget(ValueBox old) {
     super.didUpdateWidget(old);
-    if (widget.value != old.value &&
-        (!focus.hasFocus || parse(text.text) != widget.value)) {
-      text.text = format(widget.value);
+    if (widget.value == old.value) return;
+    final typed = focus.hasFocus ? parse(text.text) : null;
+    final value = widget.value;
+    final sameAngle =
+        widget.angle &&
+        widget.exactAngle &&
+        typed != null &&
+        value != null &&
+        (typed - value).abs() < 1e-9;
+    final formatted = format(value);
+    if ((!focus.hasFocus || typed != value && !sameAngle) &&
+        text.text != formatted) {
+      text.text = formatted;
     }
   }
 

@@ -48,7 +48,7 @@ class PartDrag {
     final eye = camera.towardEye(grab).normalized();
     final start = camera.project(grab, Size.zero);
     final target = start + motion;
-    final contacts = _supportFaces(project, moving);
+    final contacts = supportFaces(project, moving);
     var bestScore = double.negativeInfinity;
     Vector3? guide;
     for (final contact in contacts) {
@@ -115,27 +115,6 @@ class PartDrag {
       );
     }
     return PartDrag._(plane, guide);
-  }
-
-  static List<PartContact> _supportFaces(Project project, Set<int> ids) {
-    final contacts = <PartContact>[];
-    final margin = Vector3.all(1e-6);
-    final fixed = [
-      for (final b in project.beams)
-        if (!ids.contains(b.id)) (b, Bounds3.points(b.corners)),
-    ];
-    for (final id in ids) {
-      final part = project.byId[id]!;
-      final box = Bounds3.points(part.corners);
-      final near = Bounds3(box.low - margin, box.high + margin);
-      for (final (other, bounds) in fixed) {
-        if (!near.overlapsVolume(bounds)) continue;
-        contacts.addAll(
-          connectionContacts([part, other]).where((c) => c.part == other),
-        );
-      }
-    }
-    return contacts;
   }
 
   /// A deliberate sideways pull releases the guide for the rest of the drag.

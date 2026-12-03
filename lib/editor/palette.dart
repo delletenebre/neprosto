@@ -30,6 +30,7 @@ enum EditorPalette {
       ? Color.lerp(panel, highlight, isDark ? .18 : .36)!
       : (isDark ? const Color(0xff414e48) : const Color(0xffe9efc6));
   Color get danger => _surface(0xffb32627, 0xffff847e, 0xff963f2f, 0xffffb59d);
+  Color get caution => _surface(0xff92520e, 0xffefbf78, 0xff92520e, 0xffefbf78);
   Color get disabled =>
       _surface(0xff8e8e93, 0xff848489, 0xff758299, 0xff8899b2);
   static const highlight = Color(0xffdfed87);

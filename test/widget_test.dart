@@ -2208,6 +2208,65 @@ void main() {
       expect(editor.single!.size.y, 40);
     },
   );
+  testWidgets('Inclination and project-plane angles can be set exactly', (
+    t,
+  ) async {
+    await t.binding.setSurfaceSize(const Size(1280, 800));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final rail = Beam(
+      1,
+      'Перекладина',
+      Vector3(0, 0, 800),
+      Vector3(320, 30, 40),
+      axis(1),
+      axis(0),
+    );
+    final tilted = Project('Рама', [rail]).rotate({1}, axis(0), -.52085637);
+    final editor = Editor(tilted)..select(1);
+    final center = Bounds3.points(editor.single!.corners).center;
+    await t.pumpWidget(NeprostoApp(editor: editor));
+    await t.pumpAndSettle();
+
+    Finder field(Key key) => find.descendant(
+      of: find.byKey(key),
+      matching: find.byType(DeskTextField),
+    );
+    String value(Finder finder) =>
+        t.widget<DeskTextField>(finder).controller!.text;
+    final inclination = field(const ValueKey('inclination-1'));
+    expect(value(inclination), '-0.520856');
+    await t.enterText(inclination, '0');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(editor.single!.along.z, closeTo(0, 1e-12));
+    expect(
+      Bounds3.points(editor.single!.corners).center.distanceTo(center),
+      lessThan(1e-9),
+    );
+    editor.undo();
+    expect(editor.project, same(tilted));
+
+    editor.setTool(Tool.rotate);
+    editor.chooseRotationAxis(0);
+    await t.pumpAndSettle();
+    final absolute = field(
+      const ValueKey(('absolute-angle', 0, StockAxis.length)),
+    );
+    expect(find.text('Угол к оси Y'), findsOneWidget);
+    expect(value(absolute), '-0.520856');
+    await t.enterText(absolute, '-0.1256789');
+    await t.pumpAndSettle();
+    expect(editor.project, same(tilted));
+    expect(editor.displayed.byId[1]!.inclination, closeTo(-.1256789, 1e-10));
+    await t.enterText(absolute, '0');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(editor.tool, Tool.select);
+    expect(editor.single!.along.z, closeTo(0, 1e-12));
+    editor.undo();
+    expect(editor.project, same(tilted));
+  });
+
   testWidgets('Dial and dialog animate the group around the chosen axis', (
     t,
   ) async {
@@ -2302,7 +2361,7 @@ void main() {
     );
     final minus = buttonRect('−90°'), plus = buttonRect('+90°');
     final angle = t.getRect(find.byKey(const Key('angle')));
-    expect(t.getCenter(find.text('Угол')).dy, angle.center.dy);
+    expect(t.getCenter(find.text('Поворот на')).dy, angle.center.dy);
     expect(minus.center.dy, angle.center.dy);
     expect(plus.center.dy, angle.center.dy);
     expect(minus.left - angle.right, greaterThanOrEqualTo(6));
@@ -2590,8 +2649,14 @@ void main() {
       await t.pumpAndSettle();
       expect(painter().selectedDimension, same(d));
       final row = find.byKey(ObjectKey(d));
-      final selectable = find.descendant(of: row, matching: find.byType(DeskListRow));
-      expect(t.getSemantics(selectable).flagsCollection.isSelected, Tristate.isTrue);
+      final selectable = find.descendant(
+        of: row,
+        matching: find.byType(DeskListRow),
+      );
+      expect(
+        t.getSemantics(selectable).flagsCollection.isSelected,
+        Tristate.isTrue,
+      );
       await t.tapAt(center + const Offset(0, 42));
       await t.pump();
       expect(e.selectedDimension, isNull);

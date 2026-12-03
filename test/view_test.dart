@@ -23,6 +23,53 @@ import 'package:neprosto/main.dart';
 import 'viewport_test_helpers.dart';
 
 void main() {
+  testWidgets('A small off-angle is marked even with dimensions hidden', (
+    t,
+  ) async {
+    await t.binding.setSurfaceSize(const Size(1260, 800));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final rail = Beam(
+      1,
+      'Перекладина',
+      Vector3(0, 0, 800),
+      Vector3(320, 30, 40),
+      axis(1),
+      axis(0),
+    );
+    final level = Project('Рама', [rail]);
+    final tilted = level.rotate({1}, axis(0), -.52);
+    final e = Editor(tilted)
+      ..dimensionsByDefault = false
+      ..select(1);
+    await t.pumpWidget(NeprostoApp(editor: e));
+    await t.pumpAndSettle();
+    final drawing = find.byKey(const Key('drawing'));
+    final label = find.text('Нестандартный угол · 0.52°');
+    final badgeColor = ui.Color.alphaBlend(
+      EditorPalette.light.caution.withValues(alpha: .16),
+      EditorPalette.light.paper,
+    );
+    final paintsBadge = paints..rrect(color: badgeColor);
+
+    for (final view in [ViewAngle.right, ViewAngle.perspective]) {
+      e.setView(view);
+      await t.pumpAndSettle();
+      expect(label, findsOneWidget);
+      expect(drawing, paintsBadge);
+    }
+
+    for (final degrees in [0.0, 45.0, 90.0, 135.0]) {
+      expect(
+        level.rotate({1}, axis(0), degrees).beams.single.nonStandardAngle,
+        isNull,
+      );
+    }
+    e.commit(level.rotate({1}, axis(0), 45));
+    await t.pumpAndSettle();
+    expect(label, findsNothing);
+    expect(drawing, isNot(paintsBadge));
+  });
+
   testWidgets('P explodes visible or selected parts in a reversible preview', (
     t,
   ) async {

@@ -522,21 +522,36 @@ class Scene {
   final Camera camera;
   final Size size;
   final List<SceneFace> faces = [];
-  final _clearances = <int, List<Dimension>>{};
-  List<Dimension> clearancesFor(Beam part) =>
-      _clearances.putIfAbsent(part.id, () {
-        (int?, int?) face(Anchor a) => (a.beam, a.face);
-        final saved = {
-          for (final d in project.dimensions.where((d) => d.clearance))
-            (face(d.a), face(d.b)),
-        };
-        return [
-          for (final d in adjacentClearances(part, project.beams))
-            if (!saved.contains((face(d.a), face(d.b))) &&
-                !saved.contains((face(d.b), face(d.a))))
-              d,
-        ];
-      });
+  Set<int> _clearanceSelection = {};
+  List<Dimension> _clearances = const [];
+
+  List<Dimension> clearancesFor(Set<int> selection) {
+    if (selection.length < 2) return const [];
+    if (_clearanceSelection.length == selection.length &&
+        _clearanceSelection.containsAll(selection)) {
+      return _clearances;
+    }
+    _clearanceSelection = Set.of(selection);
+    final parts = selection.map((id) => project.byId[id]).nonNulls.toList();
+    (int?, int?) face(Anchor a) => (a.beam, a.face);
+    final seen = {
+      for (final d in project.dimensions.where((d) => d.clearance))
+        (face(d.a), face(d.b)),
+    };
+    final result = <Dimension>[];
+    for (final part in parts) {
+      for (final gap in adjacentClearances(part, parts)) {
+        final a = face(gap.a), b = face(gap.b);
+        if (!seen.contains((b, a)) &&
+            seen.add((a, b)) &&
+            input.format(gap.a.point.distanceTo(gap.b.point)) != '0') {
+          result.add(gap);
+        }
+      }
+    }
+    return _clearances = result;
+  }
+
   Scene(Project document, this.camera, this.size, {LengthInput? input})
     : input = input ?? (unit: document.unit, increment: null),
       project = document.visibleGeometry {

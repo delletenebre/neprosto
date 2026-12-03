@@ -1189,7 +1189,7 @@ class DrawingViewportState extends State<DrawingViewport> {
         delta,
         e.camera,
         planeNormal: plane.normal,
-        pointerDelta: free,
+        pointerDelta: point - anchor,
         alongGuide: guided,
       );
       if ((limited - delta).length2 > 1e-14) {
@@ -1315,6 +1315,7 @@ class DrawingViewportState extends State<DrawingViewport> {
           project,
           moving,
           drag.plane,
+          stepMm: scene.input.stepMm,
           guide: drag.guide,
           reference:
               saved != null &&
@@ -1728,6 +1729,8 @@ class DrawingViewportState extends State<DrawingViewport> {
                         dimensionsVisible:
                             contact == null && e.dimensionsVisible,
                         showAllStockSizes: e.rulerActive,
+                        showPartAngle:
+                            e.tool == Tool.select || e.tool == Tool.rotate,
                         dimensions:
                             e.rulerActive ||
                             (e.tool != Tool.rotate ||
@@ -1760,8 +1763,8 @@ class DrawingViewportState extends State<DrawingViewport> {
                                 e.tool == Tool.select &&
                                 contact == null &&
                                 e.dimensionsVisible &&
-                                e.single != null
-                            ? scene.clearancesFor(e.single!)
+                                e.selection.length > 1
+                            ? scene.clearancesFor(e.selection)
                             : const [],
                         moveInputLabel: _gapInput?.label(context),
                         angle: previewAngle,

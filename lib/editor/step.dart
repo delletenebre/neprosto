@@ -57,6 +57,11 @@ enum AnglePrecision {
   String format(double degrees) => mm(round(degrees));
 }
 
+String formatPreciseAngle(double degrees) {
+  final text = degrees.toStringAsFixed(6).replaceFirst(RegExp(r'\.?0+$'), '');
+  return text == '-0' ? '0' : text;
+}
+
 extension LengthInputValues on LengthInput {
   double? get stepMm => increment == null ? null : increment! * unit.factor;
   double get arrowStepMm => stepMm ?? unit.factor;

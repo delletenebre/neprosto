@@ -2674,6 +2674,36 @@ abstract class AppLocalizations {
   /// **'Поворот'**
   String get rotation;
 
+  /// No description provided for @rotationBy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поворот на'**
+  String get rotationBy;
+
+  /// No description provided for @rotationAngleToAxis.
+  ///
+  /// In ru, this message translates to:
+  /// **'Угол к оси {axis}'**
+  String rotationAngleToAxis(String axis);
+
+  /// No description provided for @partInclination.
+  ///
+  /// In ru, this message translates to:
+  /// **'Наклон'**
+  String get partInclination;
+
+  /// No description provided for @partInclinationHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Угол по длине детали к горизонтали. 0° выравнивает деталь по горизонтали.'**
+  String get partInclinationHint;
+
+  /// No description provided for @nonStandardPartAngle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нестандартный угол · {angle}°'**
+  String nonStandardPartAngle(String angle);
+
   /// No description provided for @rotateShortcut.
   ///
   /// In ru, this message translates to:

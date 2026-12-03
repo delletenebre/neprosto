@@ -104,6 +104,7 @@ class DrawingPainter extends CustomPainter {
   final bool showRise, dimensions, dimensionsVisible;
   final double? sketchLength;
   final bool showAllStockSizes;
+  final bool showPartAngle;
   final Set<int> overlaps;
   final Set<int> moveHighlight;
   final int? resizePart;
@@ -142,6 +143,7 @@ class DrawingPainter extends CustomPainter {
     required this.dimensions,
     this.dimensionsVisible = true,
     this.showAllStockSizes = false,
+    this.showPartAngle = false,
     this.overlaps = const {},
     this.moveHighlight = const {},
     this.resizePart,
@@ -235,6 +237,7 @@ class DrawingPainter extends CustomPainter {
         );
       }
     }
+    final occupied = <Rect>[];
     if (dimensionsVisible && dimensions && scene.project.beams.isNotEmpty) {
       final selected = scene.project.beams
           .where((b) => selection.contains(b.id))
@@ -257,7 +260,7 @@ class DrawingPainter extends CustomPainter {
           ),
         );
       }
-      _dimensions(c, points, part: selected.singleOrNull);
+      _dimensions(c, points, occupied, part: selected.singleOrNull);
     }
     for (final d in [
       if (dimensionsVisible && original == null) ...scene.project.dimensions,
@@ -281,10 +284,7 @@ class DrawingPainter extends CustomPainter {
         if (d.b.beam != null) _marker(c, project(g.to));
       }
     }
-    final occupied = [
-      ...stockLabels.values,
-      for (final line in _dimensionLines.values) line.label,
-    ];
+    occupied.addAll(_dimensionLines.values.map((line) => line.label));
     for (final gap in selectionClearances) {
       final from = gap.a.point, to = gap.b.point;
       _ruler(
@@ -293,9 +293,10 @@ class DrawingPainter extends CustomPainter {
         to,
         0,
         colors.accent,
+        showDepth: true,
         place: (p, text) => _placeDimensionLabel(occupied, p, text),
         label: editorStrings.gap(
-          scene.input.unit.format(from.distanceTo(to)),
+          scene.input.format(from.distanceTo(to)),
           scene.input.unit.symbol,
         ),
       );
@@ -337,9 +338,9 @@ class DrawingPainter extends CustomPainter {
     }
     if (moveMeasurements case final measures?) {
       final (from, to) = measures.span;
-      final value = scene.input.unit.format(from.distanceTo(to)),
+      final value = scene.input.format(from.distanceTo(to)),
           unit = scene.input.unit.symbol;
-      _ruler(
+      final span = _ruler(
         c,
         from,
         to,
@@ -353,9 +354,10 @@ class DrawingPainter extends CustomPainter {
         selected: true,
         showDepth: true,
       );
+      if (span != null) occupied.add(span.label);
       for (final (start, end) in measures.ends) {
         if (end.distanceToSquared(start) < 1e-10) continue;
-        _ruler(
+        final line = _ruler(
           c,
           start,
           end,
@@ -364,6 +366,7 @@ class DrawingPainter extends CustomPainter {
           label: '${scene.input.format(start.distanceTo(end))} $unit',
           showDepth: true,
         );
+        if (line != null) occupied.add(line.label);
       }
     }
     if (alignmentSupport case final support?) _drawSupport(c, s, support);
@@ -440,6 +443,32 @@ class DrawingPainter extends CustomPainter {
     }
     if (positionGuide case final guide?) {
       _drawPositionGuide(c, guide.axis, guide.from, guide.to);
+    }
+    if (showPartAngle && selection.length == 1) {
+      final part = scene.project.byId[selection.single];
+      if (part case Beam(nonStandardAngle: final angle?)) {
+        final anchor = project(part.pointAt(Vector3.all(.5)));
+        if ((Offset.zero & s).contains(anchor)) {
+          final text = '∠ ${mm(angle)}°';
+          final badge = _placeDimensionLabel(
+            occupied,
+            anchor + const Offset(0, -24),
+            text,
+          );
+          final color = colors.caution;
+          c.drawLine(anchor, badge, Paint()..color = color);
+          _label(
+            c,
+            badge,
+            text,
+            color,
+            background: Color.alphaBlend(
+              color.withValues(alpha: .16),
+              colors.paper,
+            ),
+          );
+        }
+      }
     }
     c.restore();
   }
@@ -884,9 +913,13 @@ class DrawingPainter extends CustomPainter {
     return candidate;
   }
 
-  void _dimensions(Canvas c, List<Vector3> corners, {Beam? part}) {
+  void _dimensions(
+    Canvas c,
+    List<Vector3> corners,
+    List<Rect> used, {
+    Beam? part,
+  }) {
     final center = corners.map(project).reduce((a, b) => a + b) / 8;
-    final used = <Rect>[];
     Offset place(Offset p, String text) => _placeDimensionLabel(used, p, text);
 
     for (final axis in StockAxis.values) {
@@ -950,6 +983,7 @@ class DrawingPainter extends CustomPainter {
           place: part == null ? null : place,
         );
         if (part != null && line != null) stockLabels[axis] = line.label;
+        if (part == null && line != null) used.add(line.label);
       } else if (part != null && label != null) {
         final p = project(faceCenter(part, k, true));
         final title = active ? editorStrings.depthDirection(label) : '⊙ $label';
@@ -980,7 +1014,8 @@ class DrawingPainter extends CustomPainter {
     final text = label ?? scene.input.format(from.distanceTo(to));
     if (dir.distance < 1) {
       if (!showDepth) return null;
-      final badge = a + Offset(0, keepInView ? 21 : -17);
+      final mid = a + Offset(0, keepInView ? 21 : -17);
+      final badge = place?.call(mid, text) ?? mid;
       c.drawLine(a, badge, Paint()..color = color);
       return (
         start: a,
@@ -1029,6 +1064,7 @@ class DrawingPainter extends CustomPainter {
     Color color, {
     bool filled = false,
     bool keepInView = false,
+    Color? background,
   }) {
     final text = TextPainter(
       text: TextSpan(
@@ -1056,7 +1092,7 @@ class DrawingPainter extends CustomPainter {
     );
     c.drawRRect(
       RRect.fromRectAndRadius(rect, const Radius.circular(3)),
-      Paint()..color = filled ? colors.accent : colors.paper,
+      Paint()..color = background ?? (filled ? colors.accent : colors.paper),
     );
     text.paint(c, center - Offset(text.width / 2, text.height / 2));
     return rect;

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'model.dart';
 
 part 'contact_gap.dart';
+part 'duplicate_placement.dart';
 
 /// A separating-axis test for oriented boxes. The same axes give the time
 /// interval during which a moving end face touches a stationary beam.
@@ -284,6 +285,43 @@ class _Solid {
   _Solid(this.part, this.stock, this.strip);
 }
 
+/// Open interval of translations along a ray where two solid strips overlap.
+/// The entering axis supplies the contact normal for dragging.
+({double enter, double exit, Vector3 normal}) _travelInterval(
+  _Solid a,
+  _Solid b,
+  Vector3 start,
+  Vector3 direction,
+  double distance,
+) {
+  var normal = direction;
+  var enter = double.negativeInfinity, exit = double.infinity;
+  for (final n in _polyAxes(a.part, b.part)) {
+    final ra = _range(a.corners, n), rb = _range(b.corners, n);
+    final offset = start.dot(n), speed = direction.dot(n);
+    final lo = rb.lo - ra.hi - offset, hi = rb.hi - ra.lo - offset;
+    final parallel = distance.isFinite
+        ? (speed * distance).abs() < 1e-8
+        : speed.abs() < 1e-8;
+    if (parallel) {
+      if (lo >= -1e-7 || hi <= 1e-7) {
+        exit = double.negativeInfinity;
+        break;
+      }
+    } else {
+      final t0 = lo / speed, t1 = hi / speed;
+      final entry = math.min(t0, t1);
+      if (entry > enter) {
+        enter = entry;
+        normal = n;
+      }
+      exit = math.min(exit, math.max(t0, t1));
+    }
+    if (exit <= enter + 1e-8 || enter >= distance) break;
+  }
+  return (enter: enter, exit: exit, normal: normal);
+}
+
 typedef MoveRulerReference = ({
   int part,
   int strip,
@@ -491,6 +529,11 @@ class MoveContacts {
       _lastHit?.gapAt(offset, normal);
   (Vector3, Vector3)? rulerGapAt(Vector3 offset, Vector3 normal) =>
       _measured?.gapAt(offset, normal);
+  Vector3 rulerDirection(
+    Vector3 offset,
+    Vector3 normal,
+    (Vector3, Vector3) gap,
+  ) => _measured!.towardReference(offset, normal, gap);
   Vector3 towardReference(
     Vector3 offset,
     Vector3 normal,
@@ -586,31 +629,8 @@ class MoveContacts {
           : Bounds3(a.bounds.low + path.low, a.bounds.high + path.high);
       for (final b in _fixed) {
         if (swept != null && !swept.overlapsVolume(b.bounds)) continue;
-        var normal = direction;
-        var enter = double.negativeInfinity, exit = double.infinity;
-        for (final n in _polyAxes(a.part, b.part)) {
-          final ra = _range(a.corners, n), rb = _range(b.corners, n);
-          final offset = start.dot(n), speed = direction.dot(n);
-          final lo = rb.lo - ra.hi - offset, hi = rb.hi - ra.lo - offset;
-          final parallel = distance.isFinite
-              ? (speed * distance).abs() < 1e-8
-              : speed.abs() < 1e-8;
-          if (parallel) {
-            if (lo >= -1e-7 || hi <= 1e-7) {
-              exit = double.negativeInfinity;
-              break;
-            }
-          } else {
-            final t0 = lo / speed, t1 = hi / speed;
-            final entry = math.min(t0, t1);
-            if (entry > enter) {
-              enter = entry;
-              normal = n;
-            }
-            exit = math.min(exit, math.max(t0, t1));
-          }
-          if (exit <= enter + 1e-8 || enter >= distance) break;
-        }
+        final interval = _travelInterval(a, b, start, direction, distance);
+        final (:enter, :exit, :normal) = interval;
         if (enter >= distance || exit <= math.max(0, enter) + 1e-7) continue;
         if (enter < -.00001 && exit <= -enter + 1e-7) {
           continue; // Already overlapping and moving out.

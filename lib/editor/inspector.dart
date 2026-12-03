@@ -294,6 +294,30 @@ class Inspector extends StatelessWidget {
                         ),
                       ),
                     ),
+                  if (part?.nonStandardAngle case final angle?)
+                    Padding(
+                      padding: EdgeInsets.only(left: titleInset, top: 5),
+                      child: Row(
+                        spacing: controlGap,
+                        children: [
+                          Icon(
+                            PhosphorIconsRegular.angle,
+                            size: _actionIconSize,
+                            color: context.colors.caution,
+                          ),
+                          Flexible(
+                            child: Text(
+                              context.strings.nonStandardPartAngle(mm(angle)),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: context.colors.caution,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -370,6 +394,22 @@ class Inspector extends StatelessWidget {
                   ),
                   trailing: lock(i, [part]),
                 ),
+              Tooltip(
+                message: context.strings.partInclinationHint,
+                child: row(
+                  context,
+                  context.strings.partInclination,
+                  ValueBox(
+                    part.inclination,
+                    (value) => e.commit(e.project.incline(part.id, value)),
+                    key: ValueKey('inclination-${part.id}'),
+                    angle: true,
+                    exactAngle: true,
+                    signed: true,
+                  ),
+                  trailing: const SizedBox(width: 35),
+                ),
+              ),
               const SizedBox(height: 5),
               Tooltip(
                 message: part.bevelled

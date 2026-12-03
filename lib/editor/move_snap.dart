@@ -4,6 +4,7 @@ import 'dart:ui' show Size;
 import 'contact.dart';
 import 'model.dart';
 import 'scene.dart';
+import 'step.dart';
 
 typedef GuideSegment = (Vector3, Vector3);
 typedef DragSnap = ({Vector3 delta, List<MoveGuide> guides});
@@ -155,7 +156,7 @@ class _ContactHold {
               camera.project(point, Size.zero))
           .distance;
 
-  Vector3 track(Vector3 cursor, Camera camera) {
+  Vector3 track(Vector3 cursor, Camera camera, double? stepMm) {
     final motion = cursor - pointer;
     if (direction == null) {
       final out = motion.dot(across), sideways = motion.dot(along);
@@ -165,13 +166,16 @@ class _ContactHold {
       direction = axis;
     }
     final axis = direction!;
-    return origin + axis * motion.dot(axis);
+    final travel = motion.dot(axis);
+    return origin +
+        axis * (stepMm == null ? travel : roundToIncrement(travel, stepMm));
   }
 }
 
 /// All extents are measured in the working plane. Building the reference
 /// footprints once per drag keeps pointer updates independent of mesh size.
 class MoveSnap {
+  final double? stepMm;
   final Bounds3? workspaceLimits;
   final WorkspaceSnap? _workspace;
   final MoveContacts _contacts;
@@ -241,6 +245,7 @@ class MoveSnap {
     Project project,
     Set<int> ids,
     WorkPlane plane, {
+    this.stepMm,
     Stopwatch? clock,
     Vector3? guide,
     MoveRulerReference? reference,
@@ -353,7 +358,7 @@ class MoveSnap {
   }
 
   Vector3 _trackContact(Vector3 pointer, Camera camera) {
-    final target = _hold!.track(pointer, camera);
+    final target = _hold!.track(pointer, camera, stepMm);
     final motion = target - _lastSnapped;
     // Intersect the straight path with the workspace, even on an oblique axis.
     final room = workspaceLimits;
@@ -490,8 +495,21 @@ class MoveSnap {
     if (alongGuide) result.y = 0;
     final center = _world(_moving.box.center) + rawDelta;
     final screen = camera.project(center, Size.zero);
+    final step = stepMm;
+    final gap = step == null ? null : rulerGap;
+    final toward = gap == null
+        ? null
+        : _contacts.rulerDirection(_lastSnapped, _axes[2], gap);
     for (var i = 0; i < axisCount; i++) {
       final dir = _axes[i];
+      // Put zero on the face we are measuring from. This also works when an
+      // imported part or a new contact starts between editing increments.
+      final zero = gap != null && toward!.dot(dir).abs() > 1 - 1e-7
+          ? (_lastSnapped + (gap.$2 - gap.$1)).dot(dir)
+          : null;
+      if (zero != null) {
+        result[i] = zero + roundToIncrement(raw[i] - zero, step!);
+      }
       final scale = (camera.project(center + dir, Size.zero) - screen).distance;
       if (scale < .0001) continue;
       final other = 1 - i, stock = _moving.box;
@@ -506,10 +524,17 @@ class MoveSnap {
         MoveGuide Function() makeGuide, {
         bool gap = false,
         bool opening = false,
+        bool contact = false,
       }) {
         final pixels = (low - lo[i]).abs() * scale;
         final held = _held[i] != null && (_held[i]! - low).abs() < 1e-6;
         if (pixels > (held ? _releasePixels : _capturePixels)) return;
+        if (zero != null && !contact && !opening) {
+          final distance = low - stock.low[i] - zero;
+          if ((distance - roundToIncrement(distance, step!)).abs() > 1e-7) {
+            return;
+          }
+        }
         final rank = pixels - (held ? .7 : 0) - (gap ? .08 : 0);
         if (fitsOpening && !opening ||
             fitsOpening == opening && rank >= score) {
@@ -554,6 +579,7 @@ class MoveSnap {
                 point(edge, math.min(lo[other], b.low[other]), depth),
                 point(edge, math.max(hi[other], b.high[other]), depth),
               )),
+              contact: r != s && far - near > 1e-5 && thickness > 1e-5,
             );
           }
         }

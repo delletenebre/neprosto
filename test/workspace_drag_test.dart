@@ -78,6 +78,62 @@ void main() {
     );
   }
 
+  testWidgets('Tab shows only nonzero gaps between selected parts', (t) async {
+    await t.binding.setSurfaceSize(const Size(1360, 840));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final lower = board.copy(origin: Vector3(20, 0, 24));
+    final upper = lower.copy(id: 2, origin: Vector3(20, 0, 120));
+    final post = board.copy(
+      id: 3,
+      origin: Vector3.zero(),
+      size: Vector3(20, 40, 240),
+    );
+    final project = Project('', [
+      lower,
+      upper,
+      post,
+      lower.copy(id: 4, origin: Vector3(20, 0, 80)),
+      lower.copy(id: 5, origin: Vector3(20, 0, 136.001)),
+    ]);
+    final e = Editor(project)
+      ..dimensionsByDefault = false
+      ..select(1);
+    await t.pumpWidget(NeprostoApp(editor: e));
+    await t.pumpAndSettle();
+    final canvas = find.byKey(const Key('drawing'));
+    DrawingPainter painter() =>
+        t.widget<CustomPaint>(canvas).painter! as DrawingPainter;
+    await t.sendKeyDownEvent(LogicalKeyboardKey.tab);
+    await t.pump();
+    expect(painter().stockLabels, isNotEmpty);
+    expect(painter().selectionClearances, isEmpty);
+    e.select(post.id, multi: true);
+    await t.pump();
+    expect(painter().selectionClearances, isEmpty);
+    e.select(lower.id);
+    e.select(upper.id, multi: true);
+    await t.pump();
+    final gap = painter().selectionClearances.single;
+    expect({gap.a.beam, gap.b.beam}, {lower.id, upper.id});
+    expect([gap.a.point.z, gap.b.point.z], unorderedEquals([40, 120]));
+    e.select(4, multi: true);
+    await t.pump();
+    expect(
+      painter().selectionClearances.map((g) => g.a.point.distanceTo(g.b.point)),
+      unorderedEquals([40, 24]),
+    );
+    e.select(upper.id);
+    e.select(5, multi: true);
+    await t.pump();
+    expect(painter().selectionClearances, isEmpty);
+    e.select(lower.id);
+    e.select(upper.id, multi: true);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.tab);
+    await t.pump();
+    expect(painter().selectionClearances, isEmpty);
+    expect(e.project, same(project));
+  });
+
   testWidgets(
     'Bumping either rail sets the gap ruler while the uprights guide the slide',
     (t) async {
@@ -96,8 +152,8 @@ void main() {
         rail,
         post,
         post.copy(id: 3, origin: Vector3(140, 0, 0)),
-        rail.copy(id: 4, origin: Vector3(20, 0, 24)),
-        rail.copy(id: 5, origin: Vector3(20, 0, 180)),
+        rail.copy(id: 4, origin: Vector3(20, 0, 24.234)),
+        rail.copy(id: 5, origin: Vector3(20, 0, 180.347)),
         rail.copy(id: 6, origin: Vector3(20, 0, 205)),
         rail.copy(id: 7, origin: Vector3(20, 60, 110)),
         rail.copy(id: 8, origin: Vector3(20, 0, 102), hidden: true),
@@ -115,10 +171,7 @@ void main() {
       final canvas = find.byKey(const Key('drawing'));
       DrawingPainter painter() =>
           t.widget<CustomPaint>(canvas).painter! as DrawingPainter;
-      expect(
-        painter().selectionClearances.map((d) => d.b.beam),
-        unorderedEquals([4, 5, 7]),
-      );
+      expect(painter().selectionClearances, isEmpty);
       final grab = rail.pointAt(Vector3(.4, 0, .5));
       Offset at(double z) =>
           t.getTopLeft(canvas) +
@@ -140,35 +193,72 @@ void main() {
         expect(a.y, closeTo(b.y, 1e-6));
       }
 
-      await aim(130);
-      ruler(180, upper: true);
+      await aim(130.2);
+      ruler(180.347, upper: true);
+      expect(e.single!.origin.z, closeTo(130.347, 1e-6));
+      await aim(130.9);
+      expect(e.single!.origin.z, closeTo(131.347, 1e-6));
       await aim(25);
-      expect(e.single!.origin.z, closeTo(40, 1e-6));
-      ruler(40);
+      expect(e.single!.origin.z, closeTo(40.234, 1e-6));
+      ruler(40.234);
+      await aim(102.3); // Equidistant from the rails falls between two ticks.
+      expect(e.single!.origin.z, closeTo(102.234, 1e-6));
       await aim(
         140,
       ); // The upper rail is closer now, but the lower one was touched.
-      ruler(40);
+      ruler(40.234);
+      expect(e.single!.origin.z, closeTo(140.234, 1e-6));
       await mouse.up();
       await t.pump(kDoubleTapTimeout);
-      await mouse.down(at(140));
+      await mouse.down(at(140.234));
       await aim(148);
-      ruler(40);
+      ruler(40.234);
       await aim(190);
-      ruler(180, upper: true);
+      ruler(180.347, upper: true);
       await aim(100);
-      ruler(180, upper: true);
+      ruler(180.347, upper: true);
       await t.sendKeyEvent(LogicalKeyboardKey.digit3);
       await t.sendKeyEvent(LogicalKeyboardKey.digit0);
       await t.sendKeyEvent(LogicalKeyboardKey.enter);
       await mouse.up();
       await mouse.removePointer();
       await t.pump();
-      expect(e.single!.origin, Vector3(20, 0, 134));
+      expect(
+        e.single!.origin.distanceTo(Vector3(20, 0, 134.347)),
+        lessThan(1e-6),
+      );
       expect(e.project.dimensions, isEmpty);
       await t.pump(kDoubleTapTimeout);
     },
   );
+
+  test('Fine movement increments use the measured face as zero', () {
+    final project = Project('', [
+      board,
+      board.copy(id: 2, origin: board.origin - axis(2) * 35.123),
+    ]);
+    final plane = WorkPlane.xz();
+    final camera = Camera()..view(ViewAngle.front);
+    for (final (step, expectedGap) in [(0.1, 29.4), (0.01, 29.44)]) {
+      final drag = MoveSnap(project, {1}, plane, guide: axis(2), stepMm: step);
+      final raw = axis(2) * 10.317;
+      final snap = drag.apply(
+        raw,
+        plane.quantize(raw, step),
+        camera,
+        alongGuide: true,
+      );
+      final delta = drag.constrain(
+        snap.delta,
+        camera,
+        pointerDelta: raw,
+        alongGuide: true,
+      );
+      final (a, b) = drag.measure(MoveDatum.inner)!.span;
+      expect(a.distanceTo(b), closeTo(expectedGap, 1e-8));
+      expect(delta.z + 19.123, closeTo(expectedGap, 1e-8));
+    }
+  });
 
   test('A side contact can stop drift without taking over the active gap', () {
     final rail = board.copy(

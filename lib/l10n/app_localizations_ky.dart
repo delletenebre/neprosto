@@ -1451,6 +1451,26 @@ class AppLocalizationsKy extends AppLocalizations {
   String get rotation => 'Бурулуш';
 
   @override
+  String get rotationBy => 'Буруу бурчу';
+
+  @override
+  String rotationAngleToAxis(String axis) {
+    return '$axis огуна карата бурч';
+  }
+
+  @override
+  String get partInclination => 'Эңкейиш';
+
+  @override
+  String get partInclinationHint =>
+      'Тетиктин узундугу боюнча горизонтко карата бурч. Тетикти түздөө үчүн 0° киргизиңиз.';
+
+  @override
+  String nonStandardPartAngle(String angle) {
+    return 'Стандарттан тыш бурч · $angle°';
+  }
+
+  @override
   String rotateShortcut(Object shortcut) {
     return 'Буруу · $shortcut';
   }

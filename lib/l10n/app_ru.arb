@@ -792,6 +792,23 @@
   "rotatePart": "Повернуть деталь",
   "rotateMenu": "Повернуть…",
   "rotation": "Поворот",
+  "rotationBy": "Поворот на",
+  "rotationAngleToAxis": "Угол к оси {axis}",
+  "@rotationAngleToAxis": {
+    "placeholders": {
+      "axis": {"type": "String"}
+    }
+  },
+  "partInclination": "Наклон",
+  "partInclinationHint": "Угол по длине детали к горизонтали. 0° выравнивает деталь по горизонтали.",
+  "nonStandardPartAngle": "Нестандартный угол · {angle}°",
+  "@nonStandardPartAngle": {
+    "placeholders": {
+      "angle": {
+        "type": "String"
+      }
+    }
+  },
   "rotateShortcut": "Поворот · {shortcut}",
   "@rotateShortcut": {
     "placeholders": {

@@ -33,6 +33,99 @@ Beam bar(
 void near(Vector3 a, Vector3 b) => expect(a.distanceTo(b), lessThan(1e-6));
 
 void main() {
+  group('Duplicate placement', () {
+    final rail = bar(1, 30, 0, 100, 240, width: 20, height: 40);
+    final posts = [
+      for (final (id, x) in [(2, 0.0), (3, 270.0)])
+        bar(id, x, 0, 0, 30, width: 45, height: 400),
+    ];
+
+    test('a rail stays between its uprights on repeated duplication', () {
+      final editor = Editor(Project('', [rail, ...posts]))..select(1);
+      for (var i = 0; i < 2; i++) {
+        final previous = editor.single!;
+        editor.duplicate();
+        final copy = editor.single!;
+        expect(copy.origin.x, rail.origin.x);
+        expect(copy.origin.y, rail.origin.y);
+        expect(copy.origin.z, greaterThanOrEqualTo(previous.origin.z + 40));
+        for (final post in posts) {
+          expect(connectionContacts([copy, post]), isNotEmpty);
+        }
+        expect(editor.project.overlaps, isEmpty);
+      }
+    });
+
+    test('uses the space below when a rail is blocked above', () {
+      final above = rail.copy(id: 4, origin: rail.origin + axis(2) * 45);
+      final editor = Editor(Project('', [rail, ...posts, above]))..select(1);
+      editor.duplicate();
+      final copy = editor.single!;
+      expect(copy.origin.x, rail.origin.x);
+      expect(copy.origin.y, rail.origin.y);
+      expect(copy.origin.z, lessThanOrEqualTo(rail.origin.z - 40));
+      expect(editor.project.overlaps, isEmpty);
+    });
+
+    test('a rotated frame keeps both end contacts', () {
+      final frame = Project('', [
+        rail,
+        ...posts,
+      ]).rotate({1, 2, 3}, axis(2), 32);
+      final editor = Editor(frame)..select(1);
+      final original = editor.single!;
+      editor.duplicate();
+      final copy = editor.single!;
+      near(copy.origin - original.origin, Vector3(0, 0, 50));
+      for (final id in [2, 3]) {
+        expect(connectionContacts([copy, frame.byId[id]!]), isNotEmpty);
+      }
+      expect(editor.project.overlaps, isEmpty);
+    });
+
+    test('a diagonal panel clears its thickness on one world axis', () {
+      final panel = bar(1, 0, 0, 0, 600, width: 20, height: 200);
+      final frame = Project('', [panel]).rotate({1}, axis(2), 45);
+      final editor = Editor(frame)..select(1);
+      editor.duplicate();
+      final offset = editor.single!.origin - frame.beams.single.origin;
+      near(offset, Vector3(20 * math.sqrt2 + 10, 0, 0));
+      expect(editor.project.overlaps, isEmpty);
+    });
+
+    test('finds an in-room slot beyond an occupied neighbour', () {
+      final a = bar(1, 0, 0, 0, 80);
+      final divider = bar(2, 0, 0, 44, 80, height: 6).copy(hidden: true);
+      final project = Project('', [
+        a,
+        divider,
+      ]).withWorkspace(Vector3(80, 30, 90));
+      final editor = Editor(project)..select(1);
+      editor.duplicate();
+      near(editor.single!.origin, Vector3(0, 0, 50));
+      expect(editor.project.overlaps, isEmpty);
+    });
+
+    test('fits a whole group into an exact-width slot', () {
+      final a = bar(1, 0, 0, 0, 80, height: 60).copy(group: 1);
+      final b = a.copy(id: 2, origin: Vector3(0, 0, 90));
+      final spacer = bar(3, 0, 30, 65, 80, height: 20);
+      final project = Project('', [
+        a,
+        b,
+        spacer,
+      ]).withWorkspace(Vector3(80, 60, 150));
+      final editor = Editor(project)..select(1);
+      editor.duplicate();
+      near(editor.project.byId[4]!.origin - a.origin, Vector3(0, 30, 0));
+      near(editor.project.byId[5]!.origin - b.origin, Vector3(0, 30, 0));
+      expect(editor.selection, {4, 5});
+      expect(editor.project.overlaps, isEmpty);
+      editor.undo();
+      expect(editor.project, same(project));
+    });
+  });
+
   test('Rear offset datum survives edits and reopening an unbounded project', () {
     final legacy = Project('', [
       bar(1, 0, 70, 0, 40),

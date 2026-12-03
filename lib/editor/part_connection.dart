@@ -13,9 +13,31 @@ List<PartContact> connectionContacts(List<Beam> selected) {
         continue;
       }
       contacts.addAll([
-        PartContact(a, face, b, other, gap.polygon, gap.from),
-        PartContact(b, other, a, face, gap.polygon, gap.from),
+        PartContact(a, face, b, other, gap.polygon, gap.from, gap.area),
+        PartContact(b, other, a, face, gap.polygon, gap.from, gap.area),
       ]);
+    }
+  }
+  return contacts;
+}
+
+/// Contacts oriented from each stationary support toward a selected part.
+List<PartContact> supportFaces(Project project, Set<int> ids) {
+  final contacts = <PartContact>[];
+  final margin = Vector3.all(1e-6);
+  final fixed = [
+    for (final b in project.beams)
+      if (!ids.contains(b.id)) (b, Bounds3.points(b.corners)),
+  ];
+  for (final id in ids) {
+    final part = project.byId[id]!;
+    final box = Bounds3.points(part.corners);
+    final near = Bounds3(box.low - margin, box.high + margin);
+    for (final (other, bounds) in fixed) {
+      if (!near.overlapsVolume(bounds)) continue;
+      contacts.addAll(
+        connectionContacts([part, other]).where((c) => c.part == other),
+      );
     }
   }
   return contacts;
@@ -29,12 +51,24 @@ class PartContact {
     this.mateFace,
     this.overlap,
     this.center,
+    this.area,
   );
 
   final Beam part, mate;
   final int face, mateFace;
   final List<Vector3> overlap;
   final Vector3 center;
+  final double area;
+
+  double retainedContact(Vector3 mateOffset) {
+    if (mateOffset.dot(normal).abs() > _contactTolerance) return 0;
+    final moved = mate.copy(origin: mate.origin + mateOffset);
+    final gap = _faceGap(part, face, moved, mateFace);
+    if (gap == null || gap.from.distanceTo(gap.to) >= _contactTolerance) {
+      return 0;
+    }
+    return math.min(1, gap.area / area);
+  }
 
   bool get cabinet => [part, mate].any(
     (b) => switch (b.finish.texture) {

@@ -1165,12 +1165,15 @@ class Editor extends ChangeNotifier {
     for (final b in project.beams) {
       if (!b.hidden && !selection.contains(b.id)) copiedDoors.remove(b.group);
     }
-    final copies = project.beams
+    final originals = project.beams
         .where((b) => selection.contains(b.id) || copiedDoors.contains(b.group))
+        .toList();
+    final offset = duplicateOffset(project, {for (final b in originals) b.id});
+    final copies = originals
         .map(
           (b) => b.copy(
             id: next++,
-            origin: b.origin + plane.u * 50 + plane.v * 50,
+            origin: b.origin + offset,
             group: b.group == null
                 ? null
                 : groups.putIfAbsent(b.group!, () => nextGroup++),

@@ -1446,6 +1446,26 @@ class AppLocalizationsRu extends AppLocalizations {
   String get rotation => 'Поворот';
 
   @override
+  String get rotationBy => 'Поворот на';
+
+  @override
+  String rotationAngleToAxis(String axis) {
+    return 'Угол к оси $axis';
+  }
+
+  @override
+  String get partInclination => 'Наклон';
+
+  @override
+  String get partInclinationHint =>
+      'Угол по длине детали к горизонтали. 0° выравнивает деталь по горизонтали.';
+
+  @override
+  String nonStandardPartAngle(String angle) {
+    return 'Нестандартный угол · $angle°';
+  }
+
+  @override
   String rotateShortcut(Object shortcut) {
     return 'Поворот · $shortcut';
   }

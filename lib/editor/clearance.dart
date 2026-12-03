@@ -12,6 +12,7 @@ typedef FaceGap = ({
   Vector3 to,
   Vector3 direction,
   List<Vector3> polygon,
+  double area,
 });
 
 FaceGap? _faceGap(Beam a, int fa, Beam b, int fb) {
@@ -71,6 +72,7 @@ FaceGap? projectedFaceGap(List<Vector3> face, List<Vector3> other, Vector3 n) {
     to: p + n * math.max(0, distance),
     direction: n,
     polygon: polygon,
+    area: area.abs() * .5,
   );
 }
 

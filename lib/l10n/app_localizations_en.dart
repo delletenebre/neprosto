@@ -1446,6 +1446,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rotation => 'Rotation';
 
   @override
+  String get rotationBy => 'Rotate by';
+
+  @override
+  String rotationAngleToAxis(String axis) {
+    return 'Angle from $axis';
+  }
+
+  @override
+  String get partInclination => 'Inclination';
+
+  @override
+  String get partInclinationHint =>
+      'Angle along the length of the part from horizontal. Enter 0° to level the part.';
+
+  @override
+  String nonStandardPartAngle(String angle) {
+    return 'Non-standard angle · $angle°';
+  }
+
+  @override
   String rotateShortcut(Object shortcut) {
     return 'Rotate · $shortcut';
   }
