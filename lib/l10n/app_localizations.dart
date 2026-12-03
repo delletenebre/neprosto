@@ -2920,6 +2920,24 @@ abstract class AppLocalizations {
   /// **'Равные зазоры · {distance} {unit}'**
   String equalGapValue(Object distance, Object unit);
 
+  /// No description provided for @distributeParts.
+  ///
+  /// In ru, this message translates to:
+  /// **'Распределить'**
+  String get distributeParts;
+
+  /// No description provided for @distributePartsNoSpace.
+  ///
+  /// In ru, this message translates to:
+  /// **'Между крайними деталями не хватает места для остальных.'**
+  String get distributePartsNoSpace;
+
+  /// No description provided for @distributedGapRange.
+  ///
+  /// In ru, this message translates to:
+  /// **'Зазоры · {min}–{max} {unit}'**
+  String distributedGapRange(String min, String max, String unit);
+
   /// No description provided for @unlock.
   ///
   /// In ru, this message translates to:

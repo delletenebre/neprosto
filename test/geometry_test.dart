@@ -33,6 +33,53 @@ Beam bar(
 void near(Vector3 a, Vector3 b) => expect(a.distanceTo(b), lessThan(1e-6));
 
 void main() {
+  test('Distribution follows rotated stock and balances off-step space', () {
+    final project = Project('', [
+      bar(1, 0, 0, 0, 320),
+      bar(2, 0, 32, 0, 320, width: 16),
+      bar(3, 0, 68, 0, 320, width: 22),
+      bar(4, 0, 99.25, 0, 320),
+      bar(5, 0, 145, 0, 320),
+    ]).rotate({1, 2, 3, 4, 5}, axis(2), 37);
+    final e = Editor(project)..selection = {4, 1, 3, 2};
+    e.distributeSelection();
+    for (final id in [1, 4, 5]) {
+      expect(e.project.byId[id], same(project.byId[id]));
+    }
+    final direction = project.byId[1]!.across;
+    final expected = [10.25, 11.0, 10.0];
+    for (var id = 1; id < 4; id++) {
+      final a = e.project.byId[id]!, b = e.project.byId[id + 1]!;
+      expect(
+        (b.origin - a.origin).dot(direction) - a.size.y,
+        closeTo(expected[id - 1], 1e-9),
+      );
+      near(a.along, project.byId[id]!.along);
+      expect(a.size, project.byId[id]!.size);
+    }
+    final distributed = e.project;
+    e.distributeSelection();
+    expect(e.project, same(distributed));
+    e.undo();
+    expect(e.project, same(project));
+  });
+
+  test('Distribution reports insufficient room without moving any part', () {
+    final project = Project('', [
+      bar(1, 0, 0, 0, 320),
+      bar(2, 0, 32, 0, 320, width: 60),
+      bar(3, 0, 80, 0, 320),
+    ]);
+    final e = Editor(project)..selection = {1, 2, 3};
+    e.distributeSelection();
+    expect(e.project, same(project));
+    expect(e.canUndo, isFalse);
+    expect(
+      e.message,
+      'Между крайними деталями не хватает места для остальных.',
+    );
+  });
+
   test(
     'A vertical part can turn around Z using its width as the reference',
     () {

@@ -1591,6 +1591,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get distributeParts => 'Distribute';
+
+  @override
+  String get distributePartsNoSpace =>
+      'There is not enough room for the remaining parts between the end parts.';
+
+  @override
+  String distributedGapRange(String min, String max, String unit) {
+    return 'Gaps · $min–$max $unit';
+  }
+
+  @override
   String get unlock => 'Unlock';
 
   @override

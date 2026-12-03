@@ -2208,6 +2208,50 @@ void main() {
       expect(editor.single!.size.y, 40);
     },
   );
+  testWidgets('One click distributes boards at the configured length step', (
+    t,
+  ) async {
+    await t.binding.setSurfaceSize(const Size(1280, 800));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final base = Beam(
+      1,
+      'Планка',
+      Vector3.zero(),
+      Vector3(320, 30, 18),
+      axis(0),
+      axis(1),
+    );
+    final project = Project('Полка', [
+      base,
+      base.copy(id: 2, origin: Vector3(0, 32, 0), size: Vector3(320, 16, 18)),
+      base.copy(id: 3, origin: Vector3(0, 68, 0), size: Vector3(320, 22, 18)),
+      base.copy(id: 4, origin: Vector3(0, 99, 0)),
+    ]);
+    final editor = Editor(project)..selection = {3, 4, 2, 1};
+    await t.pumpWidget(NeprostoApp(editor: editor));
+    await t.pumpAndSettle();
+
+    final button = find.text('Распределить');
+    expect(
+      t.getTopLeft(button).dy,
+      greaterThan(t.getBottomLeft(find.text('Z · от пола')).dy),
+    );
+    for (final (step, first, second) in [(1.0, 40.0, 67.0), (.1, 40.3, 66.7)]) {
+      editor.step = EditStep(values: {LengthUnit.millimeter: step});
+      editor.refresh();
+      await t.pumpAndSettle();
+      await t.tap(button);
+      await t.pumpAndSettle();
+      expect(editor.project.byId[1], same(base));
+      expect(editor.project.byId[4], same(project.byId[4]));
+      expect(editor.project.byId[2]!.origin.y, closeTo(first, 1e-9));
+      expect(editor.project.byId[3]!.origin.y, closeTo(second, 1e-9));
+      expect(editor.selection, {1, 2, 3, 4});
+      editor.undo();
+      expect(editor.project, same(project));
+    }
+  });
+
   testWidgets('Inclination and plan rotation can be edited independently', (
     t,
   ) async {

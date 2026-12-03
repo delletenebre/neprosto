@@ -1596,6 +1596,18 @@ class AppLocalizationsKy extends AppLocalizations {
   }
 
   @override
+  String get distributeParts => 'Бөлүштүрүү';
+
+  @override
+  String get distributePartsNoSpace =>
+      'Четки тетиктердин ортосунда калган тетиктерге орун жетишсиз.';
+
+  @override
+  String distributedGapRange(String min, String max, String unit) {
+    return 'Аралыктар · $min–$max $unit';
+  }
+
+  @override
   String get unlock => 'кулпудан чыгаруу';
 
   @override

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show HardwareKeyboard;
 
 import 'model.dart';
+import 'assembly.dart';
 import 'grid_visibility.dart';
 import 'hotkeys.dart';
 import 'joint.dart';
@@ -1149,6 +1150,24 @@ class Editor extends ChangeNotifier {
   }
 
   bool get canUngroup => selection.any((id) => project.byId[id]?.group != null);
+
+  bool get canDistribute => selection.length >= 3;
+
+  void distributeSelection() {
+    if (!canDistribute) return;
+    final result = distributeParts(
+      project,
+      selected,
+      lengthInput,
+      withinWorkspace: project.workspaceSize != null && movementSnapping,
+    );
+    message = result.message;
+    if (identical(result.project, project)) {
+      refresh();
+    } else {
+      commit(result.project);
+    }
+  }
 
   void group() {
     if (!canGroup) return;

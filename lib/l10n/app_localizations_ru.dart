@@ -1591,6 +1591,18 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get distributeParts => 'Распределить';
+
+  @override
+  String get distributePartsNoSpace =>
+      'Между крайними деталями не хватает места для остальных.';
+
+  @override
+  String distributedGapRange(String min, String max, String unit) {
+    return 'Зазоры · $min–$max $unit';
+  }
+
+  @override
   String get unlock => 'Разблокировать';
 
   @override

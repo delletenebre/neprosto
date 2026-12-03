@@ -534,6 +534,17 @@ class Inspector extends StatelessWidget {
                     ),
                   ),
                 const SizedBox(height: 6),
+                if (e.tool == Tool.select && e.canDistribute) ...[
+                  DeskButton(
+                    onPressed: e.distributeSelection,
+                    icon: const Icon(
+                      PhosphorIconsRegular.arrowsHorizontal,
+                      size: _actionIconSize,
+                    ),
+                    label: Text(context.strings.distributeParts),
+                  ),
+                  const SizedBox(height: 5),
+                ],
                 DeskButton(
                   onPressed: () => e.setTool(Tool.move),
                   icon: const Icon(

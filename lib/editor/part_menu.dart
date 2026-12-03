@@ -231,6 +231,14 @@ Future<void> showDrawingMenu(
         () => showGroupEdgeBanding(context, editor, referenceId: partId),
       );
     }
+    if (editor.canDistribute) {
+      add(
+        context.strings.distributeParts,
+        CupertinoIcons.resize,
+        'arrow.left.and.right',
+        editor.distributeSelection,
+      );
+    }
     if (ids.length == 2 && editor.canAddConnection) {
       add(
         context.strings.connectionsTool,

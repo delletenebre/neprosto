@@ -890,6 +890,16 @@
     }
   },
   "equalGapValue": "Равные зазоры · {distance} {unit}",
+  "distributeParts": "Распределить",
+  "distributePartsNoSpace": "Между крайними деталями не хватает места для остальных.",
+  "distributedGapRange": "Зазоры · {min}–{max} {unit}",
+  "@distributedGapRange": {
+    "placeholders": {
+      "min": {"type": "String"},
+      "max": {"type": "String"},
+      "unit": {"type": "String"}
+    }
+  },
   "@equalGapValue": {
     "placeholders": {
       "distance": {
