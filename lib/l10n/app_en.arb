@@ -634,6 +634,7 @@
   "cut": "Cut",
   "copy": "Copy",
   "paste": "Paste",
+  "partClipboardError": "Could not transfer parts using the clipboard.",
   "pasteAndMatchStyle": "Paste and Match Style",
   "selectAll": "Select All",
   "find": "Find",

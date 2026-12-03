@@ -346,7 +346,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     FocusManager.instance.addEarlyKeyEventHandler(dimensionTab);
     WidgetsBinding.instance.addObserver(this);
     menu.setMethodCallHandler((call) async {
-      if (!{'undo', 'redo', 'selectAll'}.contains(call.method)) {
+      if (!{
+        'undo',
+        'redo',
+        'selectAll',
+        'cut',
+        'copy',
+        'paste',
+      }.contains(call.method)) {
         if (ModalRoute.isCurrentOf(context) != true || fileBusy) return;
         if (active == null &&
             call.method != 'new' &&
@@ -390,6 +397,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         Actions.maybeInvoke(focus!, switch (call.method) {
           'undo' => const UndoTextIntent(SelectionChangedCause.keyboard),
           'redo' => const RedoTextIntent(SelectionChangedCause.keyboard),
+          'cut' => const CopySelectionTextIntent.cut(
+            SelectionChangedCause.keyboard,
+          ),
+          'copy' => CopySelectionTextIntent.copy,
+          'paste' => const PasteTextIntent(SelectionChangedCause.keyboard),
           _ => const SelectAllTextIntent(SelectionChangedCause.keyboard),
         });
       } else if (ModalRoute.of(context)?.isCurrent == true) {
@@ -707,6 +719,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         e.ungroup();
       case Command.duplicate:
         e.duplicate();
+      case Command.cut || Command.copy || Command.paste:
+        if (fileBusy || viewportKey.currentState?.down != null) return false;
+        unawaited(editClipboard(command));
       case Command.stretchWidth || Command.stretchHeight:
         if (e.tool != Tool.select || e.single == null) return false;
         e.stretchBetweenSupports(height: command == Command.stretchHeight);
@@ -782,6 +797,41 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         e.shift(horizontal ? 0 : 1, positive ? 1 : -1, untilStop: untilStop);
     }
     return true;
+  }
+
+  Future<void> editClipboard(Command command) async {
+    const header = 'NeProSto/parts/1:';
+    final tab = active!, editor = tab.editor, original = editor.project;
+    bool stillOpen() => mounted && tabs.items.contains(tab);
+    try {
+      if (command == Command.paste) {
+        final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+        if (text == null || !text.startsWith(header) || !stillOpen()) return;
+        final parts = Project.decode(text.substring(header.length));
+        editor.pasteParts(parts);
+      } else {
+        if (editor.selection.isEmpty ||
+            editor.selectedFitting != null ||
+            editor.selectedDimension != null) {
+          return;
+        }
+        final parts = editor.selectedParts();
+        await Clipboard.setData(
+          ClipboardData(text: '$header${parts.encode()}'),
+        );
+        if (command == Command.cut &&
+            stillOpen() &&
+            identical(editor.project, original)) {
+          editor.resetTransient();
+          editor.commit(original.remove(parts.byId.keys.toSet()));
+        }
+      }
+    } catch (_) {
+      if (stillOpen()) {
+        editor.message = editorStrings.partClipboardError;
+        editor.refresh();
+      }
+    }
   }
 
   Future<void> showPartsList() async {
@@ -979,6 +1029,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             Command.redo,
             Command.settings,
             Command.selectAll,
+            Command.cut,
+            Command.copy,
+            Command.paste,
           ])
             command.name: e.hotkeys[command] == command.standard,
         },

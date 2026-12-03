@@ -3753,6 +3753,12 @@ abstract class AppLocalizations {
   /// **'Вставить'**
   String get paste;
 
+  /// No description provided for @partClipboardError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось перенести детали через буфер обмена.'**
+  String get partClipboardError;
+
   /// No description provided for @pasteAndMatchStyle.
   ///
   /// In ru, this message translates to:

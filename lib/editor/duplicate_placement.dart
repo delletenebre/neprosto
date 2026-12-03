@@ -2,11 +2,18 @@ part of 'contact.dart';
 
 /// Keep the copy on its existing supports when there is room, translating
 /// every selected member along the same world axis.
-Vector3 duplicateOffset(Project project, Set<int> ids) {
+Vector3 duplicateOffset(
+  Project project,
+  Set<int> ids, {
+  bool keepFreePosition = false,
+}) {
+  final contacts = MoveContacts(project, ids);
+  if (keepFreePosition && !contacts.overlapsAt(Vector3.zero())) {
+    return Vector3.zero();
+  }
   final bounds = Bounds3.points(ids.expand((id) => project.byId[id]!.corners));
   final size = bounds.high - bounds.low;
   final limits = project.moveLimits(ids);
-  final contacts = MoveContacts(project, ids);
   final supports = supportFaces(project, ids);
   // A rotated part can clear its own faces well before its bounding box ends.
   // Keep whole groups side by side rather than interleaving their members.

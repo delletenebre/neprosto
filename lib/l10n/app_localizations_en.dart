@@ -2051,6 +2051,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paste => 'Paste';
 
   @override
+  String get partClipboardError =>
+      'Could not transfer parts using the clipboard.';
+
+  @override
   String get pasteAndMatchStyle => 'Paste and Match Style';
 
   @override

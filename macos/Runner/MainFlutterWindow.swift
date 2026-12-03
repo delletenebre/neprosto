@@ -224,6 +224,7 @@ class MainFlutterWindow: NSWindow {
     let actions = [
       "undoDrawing:": ("undo", "z"), "redoDrawing:": ("redo", "Z"),
       "drawingSettings:": ("settings", ","), "selectDrawing:": ("selectAll", "a"),
+      "cut:": ("cut", "x"), "copy:": ("copy", "c"), "paste:": ("paste", "v"),
       "terminate:": ("quit", "q")
     ]
     let fileKeys = ["np.new": ("newProject", "n"), "np.open": ("open", "o"),

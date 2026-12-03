@@ -2057,6 +2057,10 @@ class AppLocalizationsKy extends AppLocalizations {
   String get paste => 'Коюу';
 
   @override
+  String get partClipboardError =>
+      'Тетиктерди алмашуу буфери аркылуу өткөрүү ишке ашкан жок.';
+
+  @override
   String get pasteAndMatchStyle => 'Учурдагы стилде коюу';
 
   @override

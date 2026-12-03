@@ -2050,6 +2050,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get paste => 'Вставить';
 
   @override
+  String get partClipboardError =>
+      'Не удалось перенести детали через буфер обмена.';
+
+  @override
   String get pasteAndMatchStyle => 'Вставить в текущем стиле';
 
   @override

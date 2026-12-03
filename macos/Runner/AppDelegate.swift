@@ -23,12 +23,19 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     if item.action == #selector(drawingSettings(_:)) {
       return window?.workspaceMenuEnabled == true
     }
+    if [#selector(cut(_:)), #selector(copy(_:)), #selector(paste(_:))].contains(item.action) {
+      return window?.isKeyWindow == true && window?.workspaceMenuEnabled == true && window?.hasDocument == true
+    }
     return true
   }
 
   @IBAction func undoDrawing(_ sender: Any?) { performEditorCommand("undo") }
   @IBAction func redoDrawing(_ sender: Any?) { performEditorCommand("redo") }
   @IBAction func selectDrawing(_ sender: Any?) { performEditorCommand("selectAll") }
+  // Native text responders get the first chance to handle the Edit menu.
+  @IBAction func cut(_ sender: Any?) { performEditorCommand("cut") }
+  @IBAction func copy(_ sender: Any?) { performEditorCommand("copy") }
+  @IBAction func paste(_ sender: Any?) { performEditorCommand("paste") }
   @IBAction func drawingSettings(_ sender: Any?) { performEditorCommand("settings") }
 
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

@@ -16,6 +16,8 @@ import 'stock_sketch.dart';
 import 'contact.dart';
 import 'positioning.dart';
 
+part 'part_transfer.dart';
+
 enum Tool {
   select,
   move,
@@ -1204,45 +1206,10 @@ class Editor extends ChangeNotifier {
       tool = Tool.select;
       resetTransient();
     }
-    var next = project.nextId, nextGroup = project.nextGroup;
-    final groups = <int, int>{};
-    final copiedDoors = selection
-        .map((id) => project.byId[id]?.group)
-        .nonNulls
-        .where(project.groupDoors.containsKey)
-        .toSet();
-    for (final b in project.beams) {
-      if (!b.hidden && !selection.contains(b.id)) copiedDoors.remove(b.group);
-    }
-    final originals = project.beams
-        .where((b) => selection.contains(b.id) || copiedDoors.contains(b.group))
-        .toList();
-    final offset = duplicateOffset(project, {for (final b in originals) b.id});
-    final copies = originals
-        .map(
-          (b) => b.copy(
-            id: next++,
-            origin: b.origin + offset,
-            group: b.group == null
-                ? null
-                : groups.putIfAbsent(b.group!, () => nextGroup++),
-          ),
-        )
-        .toList();
-    selection = copies.map((b) => b.id).toSet();
-    commit(
-      project.copy(
-        beams: [...project.beams, ...copies],
-        groupNames: {
-          ...project.groupNames,
-          for (final entry in groups.entries)
-            entry.value: ?project.groupNames[entry.key],
-        },
-        groupDoors: {
-          ...project.groupDoors,
-          for (final g in copiedDoors) groups[g]!: project.groupDoors[g]!,
-        },
-      ),
+    final parts = selectedParts(includeDimensions: false);
+    _insertParts(
+      parts,
+      offset: duplicateOffset(project, parts.byId.keys.toSet()),
     );
   }
 

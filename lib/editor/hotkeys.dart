@@ -20,6 +20,9 @@ enum Command {
   undo(LogicalKeyboardKey.keyZ, primary: true),
   redo(LogicalKeyboardKey.keyZ, primary: true, shift: true),
   selectAll(LogicalKeyboardKey.keyA, primary: true),
+  cut(LogicalKeyboardKey.keyX, primary: true),
+  copy(LogicalKeyboardKey.keyC, primary: true),
+  paste(LogicalKeyboardKey.keyV, primary: true),
   hideSelected(LogicalKeyboardKey.keyH),
   duplicate(LogicalKeyboardKey.keyD, primary: true),
   stretchWidth(LogicalKeyboardKey.keyQ),
@@ -68,6 +71,9 @@ enum Command {
     Command.undo => editorStrings.undoAction,
     Command.redo => editorStrings.redoAction,
     Command.selectAll => editorStrings.selectAllParts,
+    Command.cut => editorStrings.cut,
+    Command.copy => editorStrings.copy,
+    Command.paste => editorStrings.paste,
     Command.hideSelected => editorStrings.hideSelectedParts,
     Command.duplicate => editorStrings.duplicate,
     Command.stretchWidth => editorStrings.stretchToWidth,
@@ -105,6 +111,9 @@ enum Command {
     Command.undo ||
     Command.redo ||
     Command.selectAll ||
+    Command.cut ||
+    Command.copy ||
+    Command.paste ||
     Command.hideSelected ||
     Command.duplicate ||
     Command.stretchWidth ||
@@ -225,7 +234,9 @@ class EditorHotkeys {
   }
 
   String? conflict(Command command, Chord chord) {
-    if (chord.reserved) return editorStrings.reservedShortcut;
+    if (chord.reserved && chord != command.standard) {
+      return editorStrings.reservedShortcut;
+    }
     final keys = [
       chord,
       if (chord == command.standard && command.alias != null)
