@@ -373,8 +373,13 @@ void main() {
       ExplodedAnnotations annotations() =>
           t.widget<CustomPaint>(layer).painter! as ExplodedAnnotations;
       final legend = find.byKey(const ValueKey('exploded-legend'));
-      DeskButton button(String title) =>
-          t.widget<DeskButton>(find.widgetWithText(DeskButton, title));
+      Finder icon(String title) => find.descendant(
+        of: find.byType(DeskDialog),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is DeskIcon && widget.tip == title,
+        ),
+      );
+      DeskIcon button(String title) => t.widget<DeskIcon>(icon(title));
       expect(
         annotations().groups.expand((g) => g.ids),
         editor.project.beams.map((b) => b.id),
@@ -394,6 +399,22 @@ void main() {
       expect(button('Размеры детали').active, isFalse);
       expect(button('Обозначения').active, isTrue);
       expect(button('Расшифровка').active, isTrue);
+      final spacing = find.text('115%');
+      for (final label in [
+        'Размеры детали',
+        'Обозначения',
+        'Расшифровка',
+        'Скрыть сборку',
+        'Печать',
+      ]) {
+        expect(find.byTooltip(label), findsOneWidget);
+        expect(find.text(label), findsNothing);
+        expect(
+          t.getTopLeft(icon(label)).dy,
+          greaterThanOrEqualTo(t.getBottomLeft(layer).dy),
+        );
+        expect(t.getCenter(icon(label)).dy, t.getCenter(spacing).dy);
+      }
       final first = find.descendant(of: legend, matching: find.text('A'));
       final second = find.descendant(of: legend, matching: find.text('B'));
       expect(t.getTopLeft(second).dx, t.getTopLeft(first).dx);
@@ -406,7 +427,7 @@ void main() {
         find.descendant(of: legend, matching: find.text('2 шт.')),
         findsNWidgets(2),
       );
-      await t.tap(find.text('Размеры детали'));
+      await t.tap(icon('Размеры детали'));
       await t.pumpAndSettle();
       expect(annotations().dimensions, isTrue);
       expect(button('Размеры детали').active, isTrue);
@@ -421,33 +442,26 @@ void main() {
       expect(yaw, isNot(initialYaw));
 
       Future<int> printPages() async {
-        final printButton = find.widgetWithText(DeskButton, 'Печать');
+        final printButton = icon('Печать');
         final spinner = find.descendant(
           of: printButton,
           matching: find.byType(CupertinoActivityIndicator),
         );
         final start =
-            t.widget<DeskButton>(printButton).onPressed!
-                as Future<void> Function();
+            t.widget<DeskIcon>(printButton).action! as Future<void> Function();
         final originalSize = t.getSize(printButton);
-        final label = find.descendant(
-          of: printButton,
-          matching: find.text('Печать'),
-        );
-        final originalLabel = t.getRect(label);
         await t.runAsync(() async {
           final printing = start();
           await t.pump();
           expect(spinner, findsOneWidget);
           expect(t.getSize(spinner), const Size.square(14));
-          expect(t.getRect(label), originalLabel);
-          expect(t.widget<DeskButton>(printButton).onPressed, isNull);
+          expect(t.widget<DeskIcon>(printButton).action, isNull);
           expect(t.getSize(printButton), originalSize);
           await printing.timeout(const Duration(seconds: 30));
         });
         await t.pumpAndSettle();
         expect(spinner, findsNothing);
-        expect(t.widget<DeskButton>(printButton).onPressed, isNotNull);
+        expect(t.widget<DeskIcon>(printButton).action, isNotNull);
         expect(
           RegExp(r'/Subtype\s*/Image\b')
               .allMatches(latin1.decode(preview.document))
@@ -460,14 +474,14 @@ void main() {
       expect(await printPages(), 5);
       expect(annotations().scene.camera.yaw, yaw);
       expect(editor.explosionAmount, 1.15);
-      await t.tap(find.text('Обозначения'));
+      await t.tap(icon('Обозначения'));
       await t.pumpAndSettle();
       expect(annotations().codes, isFalse);
       expect(button('Обозначения').active, isFalse);
       expect(annotations().dimensions, isTrue);
       expect(legend, findsOneWidget);
-      await t.tap(find.text('Размеры детали'));
-      await t.tap(find.text('Расшифровка'));
+      await t.tap(icon('Размеры детали'));
+      await t.tap(icon('Расшифровка'));
       await t.pumpAndSettle();
       expect(layer, findsNothing);
       expect(legend, findsNothing);

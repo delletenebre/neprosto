@@ -929,6 +929,15 @@ class AppLocalizationsKy extends AppLocalizations {
   String get stockLength => 'Даярдаманын узундугу';
 
   @override
+  String get woodStock => 'Жыгачтын жалпы узундугу';
+
+  @override
+  String get stockSection => 'Кесилиш';
+
+  @override
+  String get linearMeters => 'Погондук м';
+
+  @override
   String stockLengthInUnits(Object unit) {
     return 'Даярдаманын узундугу, $unit';
   }

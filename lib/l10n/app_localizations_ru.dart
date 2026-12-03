@@ -922,6 +922,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get stockLength => 'Длина заготовки';
 
   @override
+  String get woodStock => 'Погонаж дерева';
+
+  @override
+  String get stockSection => 'Сечение';
+
+  @override
+  String get linearMeters => 'Пог. м';
+
+  @override
   String stockLengthInUnits(Object unit) {
     return 'Длина заготовки, $unit';
   }

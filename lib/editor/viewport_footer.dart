@@ -220,15 +220,14 @@ class ViewportViews extends StatelessWidget {
       );
     }
 
-    Widget viewGroup(List<ViewAngle> angles, {Widget? trailing}) =>
-        _ViewportControlGroup(
-          Wrap(
-            spacing: 2,
-            runSpacing: 2,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [...angles.map(viewButton), ?trailing],
-          ),
-        );
+    Widget viewGroup(List<ViewAngle> angles) => _ViewportControlGroup(
+      Wrap(
+        spacing: 2,
+        runSpacing: 2,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: angles.map(viewButton).toList(),
+      ),
+    );
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -238,10 +237,7 @@ class ViewportViews extends StatelessWidget {
         runSpacing: 4,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          viewGroup(const [
-            ViewAngle.perspective,
-            ViewAngle.iso,
-          ], trailing: spatialAction),
+          viewGroup(const [ViewAngle.perspective, ViewAngle.iso]),
           viewGroup(const [
             ViewAngle.top,
             ViewAngle.bottom,
@@ -250,6 +246,7 @@ class ViewportViews extends StatelessWidget {
             ViewAngle.left,
             ViewAngle.right,
           ]),
+          if (spatialAction case final action?) _ViewportControlGroup(action),
         ],
       ),
     );

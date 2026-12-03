@@ -403,11 +403,11 @@ class _ExplodedViewState extends State<_ExplodedView> {
     ValueChanged<bool> change,
   ) => Semantics(
     toggled: value,
-    child: DeskButton(
+    child: DeskIcon(
+      icon,
+      label,
+      () => setState(() => change(!value)),
       active: value,
-      icon: Icon(icon),
-      label: Text(label),
-      onPressed: () => setState(() => change(!value)),
     ),
   );
 
@@ -501,50 +501,58 @@ class _ExplodedViewState extends State<_ExplodedView> {
     );
   }
 
-  Widget spacingControl(BuildContext context, double value) => ConstrainedBox(
-    constraints: const BoxConstraints(maxWidth: 280),
-    child: Row(
-      spacing: 6,
-      children: [
-        Text(context.strings.explosionSpacing),
-        Expanded(
-          child: Semantics(
-            label: context.strings.explosionSpacing,
-            child: m.SliderTheme(
-              data: m.SliderTheme.of(context).copyWith(
-                trackHeight: 4,
-                trackShape: const m.RoundedRectSliderTrackShape(),
-                thumbShape: const m.RoundSliderThumbShape(
-                  enabledThumbRadius: 7,
-                  elevation: 1,
+  Widget spacingControl(BuildContext context, double value) => m.Tooltip(
+    message: context.strings.explosionSpacing,
+    excludeFromSemantics: true,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 224),
+      child: Row(
+        spacing: 6,
+        children: [
+          Icon(
+            PhosphorIconsRegular.arrowsOutSimple,
+            size: 17,
+            color: context.colors.muted,
+          ),
+          Expanded(
+            child: Semantics(
+              label: context.strings.explosionSpacing,
+              child: m.SliderTheme(
+                data: m.SliderTheme.of(context).copyWith(
+                  trackHeight: 4,
+                  trackShape: const m.RoundedRectSliderTrackShape(),
+                  thumbShape: const m.RoundSliderThumbShape(
+                    enabledThumbRadius: 7,
+                    elevation: 1,
+                  ),
+                  overlayShape: const m.RoundSliderOverlayShape(
+                    overlayRadius: 12,
+                  ),
                 ),
-                overlayShape: const m.RoundSliderOverlayShape(
-                  overlayRadius: 12,
+                child: m.Slider(
+                  value: value,
+                  max: maxAmount,
+                  activeColor: EditorPalette.highlight,
+                  inactiveColor: context.colors.line,
+                  thumbColor: context.colors.ink,
+                  semanticFormatterCallback: (v) => '${(v * 100).round()}%',
+                  onChanged: changeAmount,
                 ),
-              ),
-              child: m.Slider(
-                value: value,
-                max: maxAmount,
-                activeColor: EditorPalette.highlight,
-                inactiveColor: context.colors.line,
-                thumbColor: context.colors.ink,
-                semanticFormatterCallback: (v) => '${(v * 100).round()}%',
-                onChanged: changeAmount,
               ),
             ),
           ),
-        ),
-        SizedBox(
-          width: 38,
-          child: Text(
-            '${(value * 100).round()}%',
-            textAlign: TextAlign.end,
-            style: const TextStyle(
-              fontFeatures: [FontFeature.tabularFigures()],
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 38),
+            child: Text(
+              '${(value * 100).round()}%',
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 
@@ -582,34 +590,6 @@ class _ExplodedViewState extends State<_ExplodedView> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              child: Wrap(
-                spacing: controlGap,
-                runSpacing: toolbarGap,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  option(
-                    PhosphorIconsRegular.ruler,
-                    s.partDimensions,
-                    widget.editor.showExplodedDimensions,
-                    (v) => widget.editor.showExplodedDimensions = v,
-                  ),
-                  option(
-                    PhosphorIconsRegular.tag,
-                    s.partCodes,
-                    widget.editor.showExplodedCodes,
-                    (v) => widget.editor.showExplodedCodes = v,
-                  ),
-                  option(
-                    PhosphorIconsRegular.listBullets,
-                    s.partLegend,
-                    widget.editor.showExplodedLegend,
-                    (v) => widget.editor.showExplodedLegend = v,
-                  ),
-                ],
-              ),
-            ),
             SizedBox(
               height: MediaQuery.sizeOf(context).height * .60,
               child: LayoutBuilder(
@@ -630,23 +610,43 @@ class _ExplodedViewState extends State<_ExplodedView> {
               Text(error, style: TextStyle(color: context.colors.danger)),
           ],
         ),
+        leadingActionRowWidth: 415,
         leadingAction: Wrap(
-          spacing: 16,
+          spacing: 14,
           runSpacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            DeskButton(
-              icon: Icon(
-                showAssembled
-                    ? PhosphorIconsRegular.eyeSlash
-                    : PhosphorIconsRegular.eye,
-              ),
-              label: Text(
-                showAssembled ? s.hideAssembledModel : s.showAssembledModel,
-              ),
-              onPressed: () => setState(
-                () => widget.editor.showAssembledModel = !showAssembled,
-              ),
+            Wrap(
+              spacing: controlGap,
+              runSpacing: 4,
+              children: [
+                option(
+                  PhosphorIconsRegular.ruler,
+                  s.partDimensions,
+                  widget.editor.showExplodedDimensions,
+                  (v) => widget.editor.showExplodedDimensions = v,
+                ),
+                option(
+                  PhosphorIconsRegular.tag,
+                  s.partCodes,
+                  widget.editor.showExplodedCodes,
+                  (v) => widget.editor.showExplodedCodes = v,
+                ),
+                option(
+                  PhosphorIconsRegular.listBullets,
+                  s.partLegend,
+                  widget.editor.showExplodedLegend,
+                  (v) => widget.editor.showExplodedLegend = v,
+                ),
+                option(
+                  showAssembled
+                      ? PhosphorIconsRegular.eye
+                      : PhosphorIconsRegular.eyeSlash,
+                  showAssembled ? s.hideAssembledModel : s.showAssembledModel,
+                  showAssembled,
+                  (v) => widget.editor.showAssembledModel = v,
+                ),
+              ],
             ),
             ValueListenableBuilder<double>(
               valueListenable: amount,
@@ -655,19 +655,18 @@ class _ExplodedViewState extends State<_ExplodedView> {
           ],
         ),
         actions: [
-          DeskButton(
-            icon: printing
-                ? const SizedBox.square(
-                    dimension: 15,
-                    child: Center(child: CupertinoActivityIndicator(radius: 7)),
+          DeskIcon(
+            PhosphorIconsRegular.printer,
+            s.printDrawing,
+            printing ? null : printDrawing,
+            glyphBuilder: printing
+                ? (_, size) => SizedBox.square(
+                    dimension: size,
+                    child: const Center(
+                      child: CupertinoActivityIndicator(radius: 7),
+                    ),
                   )
-                : const Icon(PhosphorIconsRegular.printer),
-            label: Text(s.printDrawing),
-            onPressed: printing ? null : printDrawing,
-          ),
-          DeskButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(s.close),
+                : null,
           ),
         ],
       ),

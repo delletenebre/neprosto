@@ -926,6 +926,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stockLength => 'Stock length';
 
   @override
+  String get woodStock => 'Timber totals';
+
+  @override
+  String get stockSection => 'Cross-section';
+
+  @override
+  String get linearMeters => 'Linear m';
+
+  @override
   String stockLengthInUnits(Object unit) {
     return 'Stock length, $unit';
   }

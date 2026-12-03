@@ -18,6 +18,7 @@ import 'package:neprosto/editor/stock_axis.dart';
 import 'package:neprosto/editor/step.dart';
 import 'package:neprosto/editor/parts_list.dart';
 import 'package:neprosto/editor/parts_panel.dart';
+import 'package:neprosto/editor/part_finish.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart'
     show PhosphorIconsRegular;
 
@@ -780,6 +781,62 @@ void main() {
       expect(t.widget<DeskButton>(exportButton).onPressed, isNull);
     },
   );
+
+  testWidgets('Timber totals combine swapped section sides in linear meters', (
+    t,
+  ) async {
+    await t.binding.setSurfaceSize(const Size(1320, 820));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final beam = Beam(
+      1,
+      'Рейка',
+      Vector3.zero(),
+      Vector3(1000, 30, 40),
+      axis(0),
+      axis(1),
+    );
+    final project = Project('Стеллаж', [
+      beam,
+      beam.copy(
+        id: 2,
+        name: 'Рейка со скосом',
+        size: Vector3(900, 40, 30),
+        startCut: (y: 40, z: 0),
+      ),
+      beam.copy(id: 3, size: Vector3(80, 40, 30), hidden: true),
+      beam.copy(id: 4, name: 'Опора', size: Vector3(780, 40, 40)),
+      beam.copy(id: 5, finish: FinishPreset.oakBoard.finish),
+      beam.copy(id: 6, finish: FinishPreset.aluminum.finish),
+    ]);
+    await t.pumpWidget(NeprostoApp(editor: Editor(project)));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Список деталей'));
+    await t.pumpAndSettle();
+    final dialog = find.byType(PartsList);
+    Finder inside(String text) =>
+        find.descendant(of: dialog, matching: find.text(text));
+    await t.tap(inside('Погонаж дерева'));
+    await t.pumpAndSettle();
+    final section = inside('30 × 40 мм');
+    final row = find.ancestor(of: section, matching: find.byType(Row)).first;
+    expect(section, findsOneWidget);
+    expect(inside('40 × 30 мм'), findsNothing);
+    expect(find.descendant(of: row, matching: find.text('3')), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.text('2')), findsOneWidget);
+    expect(inside('40 × 40 мм'), findsOneWidget);
+    expect(inside('0,78'), findsOneWidget);
+
+    final search = find.descendant(
+      of: find.byType(DeskSearchField),
+      matching: find.byType(EditableText),
+    );
+    await t.enterText(search, 'скосом');
+    await t.pumpAndSettle();
+    expect(section, findsOneWidget);
+    expect(inside('40 × 40 мм'), findsNothing);
+    expect(inside('0,92'), findsOneWidget);
+    expect(find.textContaining('Найдено 1 из 4'), findsOneWidget);
+  });
 
   for (final snap in [true, false]) {
     testWidgets('Place by anchor moves between drawing points (snap $snap)', (

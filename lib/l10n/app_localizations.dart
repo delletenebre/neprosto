@@ -1732,6 +1732,24 @@ abstract class AppLocalizations {
   /// **'Длина заготовки'**
   String get stockLength;
 
+  /// No description provided for @woodStock.
+  ///
+  /// In ru, this message translates to:
+  /// **'Погонаж дерева'**
+  String get woodStock;
+
+  /// No description provided for @stockSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сечение'**
+  String get stockSection;
+
+  /// No description provided for @linearMeters.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пог. м'**
+  String get linearMeters;
+
   /// No description provided for @stockLengthInUnits.
   ///
   /// In ru, this message translates to:

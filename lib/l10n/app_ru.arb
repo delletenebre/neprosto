@@ -487,6 +487,9 @@
   "alreadyTouchesReferences": "Деталь уже касается обеих опор",
   "length": "Длина",
   "stockLength": "Длина заготовки",
+  "woodStock": "Погонаж дерева",
+  "stockSection": "Сечение",
+  "linearMeters": "Пог. м",
   "stockLengthInUnits": "Длина заготовки, {unit}",
   "@stockLengthInUnits": {
     "placeholders": {

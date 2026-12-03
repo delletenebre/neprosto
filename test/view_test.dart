@@ -134,7 +134,7 @@ void main() {
     expect(scene().camera.yaw, isNot(yaw));
     expect(assembledScene().camera, same(scene().camera));
     final rotated = scene().camera.copy();
-    await t.tap(find.text('Скрыть сборку'));
+    await t.tap(find.byTooltip('Скрыть сборку'));
     await t.pumpAndSettle();
     expect(assembled, findsNothing);
     expect(scene().camera.yaw, rotated.yaw);
@@ -151,7 +151,7 @@ void main() {
     await t.tap(find.byTooltip('Схема · P'));
     await t.pumpAndSettle();
     expect(assembled, findsNothing);
-    await t.tap(find.text('Показать сборку'));
+    await t.tap(find.byTooltip('Показать сборку'));
     await t.pumpAndSettle();
     expect(assembledScene().project.beams, [project.byId[1], project.byId[3]]);
     expect(scene().project.byId[1]!.origin, isNot(panel.origin));
@@ -246,6 +246,10 @@ void main() {
         expect(find.byTooltip(angle.label), findsOneWidget);
         expect(displayed(angle.label), findsNothing);
       }
+      final lastView = find.byKey(const ValueKey(ViewAngle.right));
+      final scheme = find.byTooltip('Схема · P');
+      expect(t.getRect(scheme).left, greaterThan(t.getRect(lastView).right));
+      expect(t.getCenter(scheme).dy, t.getCenter(lastView).dy);
       expect(e.camera.perspective, isTrue);
       final axes = find.byWidgetPredicate(
         (w) => w is CustomPaint && w.painter is AxesPainter,
