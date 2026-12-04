@@ -148,28 +148,58 @@ void main() {
     }
   });
 
-  test('Pocket Hole uses the Kreg guide pairs and symmetric end margins', () {
-    for (final (width, pitch) in [
-      (30.0, 14.2875),
-      (60.0, 22.225),
-      (90.0, 36.5125),
-    ]) {
-      final plan = PocketSpacing.automatic.layout(width, 9.525, 20);
-      expect(plan.count, 2);
-      expect(plan.step, closeTo(pitch, 1e-6));
-      expect(plan.inset, closeTo((width - pitch) / 2, 1e-6));
-    }
-    expect(PocketSpacing.outer.layout(30, 9.525, 20).count, 1);
-    expect(PocketSpacing.automatic.layout(10, 9.525, 20).count, 0);
-    expect(PocketSpacing.custom.layout(30, 9.525, 18).inset, 6);
-    final panel = PocketSpacing.automatic.layout(600, 9.525, 20);
-    expect(panel.inset, 15.875);
-    expect(panel.count, 4);
-    expect(
-      panel.inset * 2 + panel.step * (panel.count - 1),
-      closeTo(600, 1e-6),
-    );
-  });
+  test(
+    'Pocket Hole rounds the metric layout and uses exact Kreg inch pitches',
+    () {
+      const metric = LengthUnit.millimeter;
+      const imperial = LengthUnit.inch;
+      for (final (width, mmPitch, inchPitch, near, far) in [
+        (30.0, 14.0, 9 / 16, 8.0, 8.0),
+        (60.0, 22.0, 7 / 8, 19.0, 19.0),
+        (90.0, 37.0, 23 / 16, 27.0, 26.0),
+        (30.25, 14.0, 9 / 16, 8.0, 8.25),
+      ]) {
+        final plan = PocketSpacing.automatic.layout(
+          width,
+          9.525,
+          20,
+          unit: metric,
+        );
+        expect(plan.count, 2);
+        expect(plan.step, mmPitch);
+        expect([plan.inset, plan.farInset], [near, far]);
+        final inches = PocketSpacing.automatic.layout(
+          width,
+          9.525,
+          20,
+          unit: imperial,
+        );
+        expect(inches.step, closeTo(inchPitch * imperial.factor, 1e-6));
+        expect(inches.inset, closeTo(inches.farInset, 1e-6));
+      }
+      expect(PocketSpacing.outer.layout(30, 9.525, 20, unit: metric).count, 1);
+      expect(
+        PocketSpacing.automatic.layout(10, 9.525, 20, unit: metric).count,
+        0,
+      );
+      final custom = PocketSpacing.custom.layout(30, 9.525, 17.8, unit: metric);
+      expect(custom.step, 18);
+      expect(custom.inset, 6);
+      final panel = PocketSpacing.automatic.layout(
+        600,
+        9.525,
+        20,
+        unit: metric,
+      );
+      expect([panel.inset, panel.farInset], [17, 16]);
+      expect(panel.step, 189);
+      expect(panel.count, 4);
+      expect(
+        panel.inset + panel.farInset + panel.step * (panel.count - 1),
+        closeTo(600, 1e-6),
+      );
+    },
+  );
 
   testWidgets(
     'Pick a Pocket Hole entry face on the model and place the Kreg pair',
@@ -208,20 +238,22 @@ void main() {
       expect(editor.pocketFace, (1, 2));
       expect(editor.pickingPocketFace, isFalse);
       expect(editor.project.installedConnections, isEmpty);
+      expect(find.text('От краёв 8 мм · Между центрами 14 мм'), findsOneWidget);
 
       final (contact, face) = editor.pocketPlacementFace!;
       final entry = contact.pocketBase(face) + contact.pocketEntryOffset(face);
-      for (final offset in [7.86, 22.14]) {
+      for (final (index, offset) in [7.86, 22.14].indexed) {
         await t.tapAt(screen(entry + contact.pocketAxis(face) * offset));
         await t.pumpAndSettle();
+        expect(editor.project.installedConnections, hasLength(index + 1));
       }
       final loaded = Project.decode(editor.project.encode());
       final holes = loaded.byId[1]!.edgeHoles;
       expect(holes, hasLength(2));
       expect(loaded.byId[2]!.edgeHoles, isEmpty);
       expect(holes.map((h) => h.entryFace), [2, 2]);
-      expect(holes[0].offset, closeTo(7.85625, 1e-6));
-      expect(holes[1].offset - holes[0].offset, closeTo(14.2875, 1e-6));
+      expect(holes[0].offset, closeTo(8, 1e-6));
+      expect(holes[1].offset - holes[0].offset, closeTo(14, 1e-6));
       expect(holes.first.drills(rail.size).first.entry.y, 0);
       expect(loaded.installedConnections, hasLength(2));
       expect(editor.connectionRuler.pitch, 32);
@@ -234,7 +266,7 @@ void main() {
         of: custom,
         matching: find.byType(EditableText),
       );
-      await t.enterText(text, '18');
+      await t.enterText(text, '17.8');
       await t.pumpAndSettle();
       expect(editor.pocketCustomStep, 18);
       t.widget<MenuChoice<PocketSpacing>>(menu).change(PocketSpacing.automatic);
@@ -247,6 +279,26 @@ void main() {
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
       expect(editor.project.installedConnections, hasLength(2));
+
+      editor.undo();
+      editor.undo();
+      editor.displayUnit = LengthUnit.inch;
+      editor.pocketSpacing = PocketSpacing.automatic;
+      await t.binding.setSurfaceSize(const Size(1300, 840));
+      editor.refresh();
+      await t.pumpAndSettle();
+      expect(find.textContaining('Между центрами 9/16 ″'), findsOneWidget);
+      for (final offset in [7.86, 22.14]) {
+        await t.tapAt(screen(entry + contact.pocketAxis(face) * offset));
+        await t.pumpAndSettle();
+      }
+      final inchHoles = editor.project.byId[1]!.edgeHoles;
+      expect(inchHoles, hasLength(2));
+      expect(inchHoles.first.offset, closeTo(7.85625, 1e-6));
+      expect(
+        inchHoles.last.offset - inchHoles.first.offset,
+        closeTo(25.4 * 9 / 16, 1e-6),
+      );
     },
   );
 

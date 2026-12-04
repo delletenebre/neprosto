@@ -81,10 +81,11 @@ class PartContact {
   bool get timberJoint =>
       part.material == PartMaterial.wood && mate.material == PartMaterial.wood;
   bool usesBothAxes(FittingChoice choice) =>
-      isSurface ||
-      timberJoint &&
-          (choice.kind == ConnectionKind.dowel ||
-              choice.kind == ConnectionKind.woodScrew);
+      choice.kind != ConnectionKind.pocket &&
+      (isSurface ||
+          timberJoint &&
+              (choice.kind == ConnectionKind.dowel ||
+                  choice.kind == ConnectionKind.woodScrew));
   Vector3 defaultBase(FittingChoice choice, bool back) {
     if (usesBothAxes(choice)) {
       return overlap.reduce((a, b) => (a - b).dot(along + across) <= 0 ? a : b);

@@ -27,15 +27,17 @@ enum PocketSpacing {
   const PocketSpacing(this.millimeters);
   final double? millimeters;
 
-  ({double inset, double step, int count}) layout(
+  ({double inset, double farInset, double step, int count}) layout(
     double width,
     double diameter,
-    double customStep,
-  ) {
+    double customStep, {
+    required LengthUnit unit,
+  }) {
     // Kreg K4/K5 guide pairs B–C, A–B and A–C. Center the pair across the stock.
     const inch = 25.4;
+    final wholeMillimeters = unit == LengthUnit.millimeter;
     final narrow = width <= 4 * inch;
-    final gap = this == custom
+    final requestedGap = this == custom
         ? customStep
         : millimeters ??
               (width <= 2 * inch
@@ -46,24 +48,46 @@ enum PocketSpacing {
     final minimumInset = narrow
         ? math.max(diameter / 2, (inch - close.millimeters!) / 2)
         : 5 * inch / 8;
-    if (width < 2 * minimumInset) {
-      return (inset: width / 2, step: gap, count: 0);
+    final first = wholeMillimeters ? minimumInset.ceilToDouble() : minimumInset;
+    final last = wholeMillimeters
+        ? (width - minimumInset + _contactTolerance).floorToDouble()
+        : width - minimumInset;
+    final usable = last - first;
+    final gap = wholeMillimeters
+        ? math.max(diameter.ceilToDouble(), requestedGap.roundToDouble())
+        : requestedGap;
+    if (usable < 0) {
+      return (inset: width / 2, farInset: width / 2, step: gap, count: 0);
     }
+
+    final int intervals;
+    final double step;
     if (this == automatic && !narrow) {
       final maxInset = 1.5 * inch, maxStep = 8 * inch;
-      final intervals = math.max(2, ((width - 2 * maxInset) / maxStep).ceil());
+      intervals = math.max(2, ((width - 2 * maxInset) / maxStep).ceil());
       final inset = math.max(minimumInset, (width - intervals * maxStep) / 2);
-      return (
-        inset: inset,
-        step: (width - 2 * inset) / intervals,
-        count: intervals + 1,
-      );
+      final idealStep = (width - 2 * inset) / intervals;
+      step = wholeMillimeters
+          ? math.min(
+              idealStep.roundToDouble(),
+              (usable / intervals).floorToDouble(),
+            )
+          : idealStep;
+    } else {
+      final available = (usable / gap).floor();
+      intervals = narrow ? math.min(1, available) : available;
+      step = gap;
     }
-    final available = math.max(0, ((width - 2 * minimumInset) / gap).floor());
-    final intervals = narrow ? math.min(1, available) : available;
+    final length = intervals * step;
+    final centered = (width - length) / 2;
+    // An odd remainder needs two different edge distances on a 1 mm grid.
+    final inset = wholeMillimeters
+        ? centered.roundToDouble().clamp(first, last - length)
+        : centered;
     return (
-      inset: (width - intervals * gap) / 2,
-      step: gap,
+      inset: inset,
+      farInset: width - inset - length,
+      step: step,
       count: intervals + 1,
     );
   }
@@ -280,6 +304,12 @@ String? connectionLayoutIssue(Beam part, DrillLayout layout) {
         math.sqrt(math.max(0, n.length2 - math.pow(n.dot(axis), 2)));
     for (final end in [false, true]) {
       final cut = end ? part.endCut : part.startCut;
+      if (drill.angled &&
+          drill.face == (end ? 1 : 0) &&
+          cut.y == 0 &&
+          cut.z == 0) {
+        continue;
+      }
       final normal = Vector3(1, -cut.y / part.size.y, -cut.z / part.size.z);
       final offset = (end ? part.size.x : 0) - (cut.y + cut.z) / 2;
       final rim = radiusOn(normal);

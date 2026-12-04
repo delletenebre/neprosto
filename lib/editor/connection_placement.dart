@@ -63,6 +63,7 @@ class _ConnectionPlacement {
           limits!.$2 - limits!.$1,
           ConnectionFitting.pocket.diameter,
           editor.pocketCustomStep,
+          unit: editor.displayUnit,
         );
   late final double pitch = editor.connectionRuler.pitch;
   late final Vector3? rowAxis = _rowAxis();
@@ -269,7 +270,10 @@ class _ConnectionPlacement {
         };
   String formatDistance(double n) {
     final unit = editor.displayUnit;
-    return '${unit.format(n, digits: precise ? unit.precision : 2)} ${unit.symbol}';
+    final value = pocket != null
+        ? unit.formatStockLength(n)
+        : unit.format(n, digits: precise ? unit.precision : 2);
+    return '$value ${unit.symbol}';
   }
 
   double distance(Vector3 a, Vector3 b) =>

@@ -11,6 +11,7 @@ import 'model.dart';
 import 'hole_dialog.dart';
 import 'palette.dart';
 import 'platform_ui.dart';
+import 'step.dart' show LengthInputValues;
 
 part 'connection_inspector.dart';
 
@@ -209,10 +210,15 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
     unit: widget.editor.displayUnit,
     increment: null,
   ), widget.editor.connectionRuler.pitch);
-  late final pocketPitch = LengthEditingController((
-    unit: widget.editor.displayUnit,
-    increment: null,
-  ), widget.editor.pocketCustomStep);
+  late final pocketPitch = LengthEditingController(
+    (
+      unit: widget.editor.displayUnit,
+      increment: widget.editor.displayUnit == LengthUnit.millimeter ? 1 : null,
+    ),
+    widget.editor.displayUnit == LengthUnit.millimeter
+        ? widget.editor.pocketCustomStep.roundToDouble()
+        : widget.editor.pocketCustomStep,
+  );
   @override
   void dispose() {
     position.dispose();
@@ -261,13 +267,14 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
               ? e.pocketPlacementFace
               : e.pocketFaceFor(editPocketEntry!.$1, editPocketEntry!.$2)
         : e.pocketPlacementFace;
-    final format = e.displayUnit.format;
-    final symbol = e.displayUnit.symbol;
+    final unit = e.displayUnit;
+    final format = unit.formatStockLength;
+    final symbol = unit.symbol;
     String spacingLabel(PocketSpacing spacing) => switch (spacing) {
       PocketSpacing.automatic => '${s.automatic} · Kreg',
       PocketSpacing.custom => s.pocketCustomSpacing,
       _ =>
-        '${format(spacing.millimeters!)} $symbol · ${switch (spacing) {
+        '${format(unit == LengthUnit.millimeter ? spacing.millimeters!.roundToDouble() : spacing.millimeters!)} $symbol · ${switch (spacing) {
           PocketSpacing.close => 'B–C',
           PocketSpacing.middle => 'A–B',
           _ => 'A–C',
@@ -283,7 +290,11 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
             range.$2 - range.$1,
             ConnectionFitting.pocket.diameter,
             e.pocketCustomStep,
+            unit: unit,
           );
+    final nearInset = layout == null ? '' : format(layout.inset);
+    final farInset = layout == null ? '' : format(layout.farInset);
+    final insets = nearInset == farInset ? nearInset : '$nearInset / $farInset';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 6,
@@ -316,6 +327,11 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
                 (spacing, spacingLabel(spacing)),
             ],
             change: (spacing) {
+              if (spacing == PocketSpacing.custom) {
+                pocketPitch.setMillimeters(
+                  pocketPitch.input.round(e.pocketCustomStep),
+                );
+              }
               e.pocketSpacing = spacing;
               e.refresh();
             },
@@ -350,7 +366,7 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
           if (layout != null && layout.count > 0)
             Text(
               [
-                s.pocketEdgeInset('${format(layout.inset)} $symbol'),
+                s.pocketEdgeInset('$insets $symbol'),
                 if (layout.count > 1)
                   '${s.pocketSpacing} ${format(layout.step)} $symbol',
               ].join(' · '),

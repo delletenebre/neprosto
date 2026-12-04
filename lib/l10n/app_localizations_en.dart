@@ -410,7 +410,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String pocketEdgeInset(String value) {
-    return 'From either edge $value';
+    return 'From the edges $value';
   }
 
   @override

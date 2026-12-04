@@ -145,7 +145,7 @@
   "pocketShoulder": "Depth to shoulder",
   "pocketSpacing": "Center-to-center spacing",
   "pocketCustomSpacing": "Custom spacing…",
-  "pocketEdgeInset": "From either edge {value}",
+  "pocketEdgeInset": "From the edges {value}",
   "@@locale": "en",
   "edgeBanding": "Edge banding",
   "groupBanding": "Band selected edges",
