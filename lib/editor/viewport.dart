@@ -8,6 +8,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'assembly.dart';
 import 'contact.dart';
 import 'controller.dart';
 import 'connection_picker.dart';
@@ -248,6 +249,7 @@ class DrawingViewportState extends State<DrawingViewport> {
   }
 
   ResizeEdge? resizeEdge;
+  int? resizeGroup;
   WorkPlane? dragPlane;
   Contact? stop;
   WorkspaceSnap? resizeWorkspace;
@@ -273,6 +275,33 @@ class DrawingViewportState extends State<DrawingViewport> {
   bool canResizeEdge(ResizeEdge edge) =>
       canResizePart(edge.face.beam) && edge.canResize(e.camera);
 
+  List<SceneFace> _groupResizeFaces(int? group) {
+    if (group == null) return const [];
+    final members = e.project.groupMembers(group).toList();
+    if (members.isEmpty) return const [];
+    final bounds = Bounds3.points(members.expand((b) => b.corners));
+    var locks = 0;
+    for (var i = 0; i < 3; i++) {
+      if (!canResizeAssembly(members, axis(i))) locks |= 1 << i;
+    }
+    final box = Beam(
+      0,
+      '',
+      bounds.low,
+      bounds.high - bounds.low,
+      axis(0),
+      axis(1),
+      locks: locks,
+    );
+    return scene.boxFaces(box).toList();
+  }
+
+  ResizeEdge? _groupResizeEdge(Offset pos, List<SceneFace> faces) {
+    final surface = faces.where((face) => face.path.contains(pos)).firstOrNull;
+    final edge = scene.edgeAt(pos, surface: surface, candidates: faces);
+    return edge != null && edge.canResize(e.camera) ? edge : null;
+  }
+
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(modifierChanged);
@@ -293,7 +322,7 @@ class DrawingViewportState extends State<DrawingViewport> {
   }
 
   ({Set<int> move, int? resize, ResizeEdge? edge, MouseCursor cursor})
-  selectionFeedback() {
+  selectionFeedback(List<SceneFace> groupFaces) {
     const idle = (
       move: <int>{},
       resize: null,
@@ -343,6 +372,17 @@ class DrawingViewportState extends State<DrawingViewport> {
     }
     if (down != null) {
       final edge = resizeEdge;
+      if (edge != null && resizeGroup != null) {
+        final face = groupFaces
+            .where((f) => f.face == edge.face.face)
+            .firstOrNull;
+        return (
+          move: const {},
+          resize: null,
+          edge: face == null ? null : ResizeEdge(face, edge.index),
+          cursor: resizeCursor(edge),
+        );
+      }
       if (edge != null && scene.project.byId.containsKey(edge.face.beam.id)) {
         return (
           move: const {},
@@ -360,6 +400,15 @@ class DrawingViewportState extends State<DrawingViewport> {
       );
     }
     final pos = hoverPosition;
+    if (groupFaces.isNotEmpty) {
+      final edge = pos == null ? null : _groupResizeEdge(pos, groupFaces);
+      return (
+        move: const {},
+        resize: null,
+        edge: edge,
+        cursor: edge == null ? SystemMouseCursors.basic : resizeCursor(edge),
+      );
+    }
     final surface = pos == null ? null : scene.hit(pos);
     final edge = pos != null && (shiftResize || surface == null)
         ? scene.edgeAt(pos, surface: surface)
@@ -396,10 +445,36 @@ class DrawingViewportState extends State<DrawingViewport> {
     if (point == null) return;
     final initial = before!, part = edge.face.beam;
     final dim = edge.axis, travel = (point - plane.origin).dot(plane.u);
-    final stepped =
-        e.step.round(part.size[dim] + travel, e.displayUnit) - part.size[dim];
+    final extent = part.size[dim];
+    ({Project project, double change, String? error}) resize(double change) {
+      if (resizeGroup case final group?) {
+        final result = resizeAssembly(
+          initial,
+          initial.groupMembers(group).map((b) => b.id).toSet(),
+          edge.direction,
+          extent + change,
+          displayUnit: e.displayUnit,
+        );
+        return (
+          project: result.project,
+          change: identical(result.project, initial) ? 0 : change,
+          error: result.error,
+        );
+      }
+      final resized = resizeEnd(part, dim, edge.positive, change, stop: stop);
+      final actual = resized.size[dim] - extent;
+      return (
+        project: actual == 0
+            ? initial
+            : initial.edit({part.id}, (_) => resized),
+        change: actual,
+        error: null,
+      );
+    }
+
+    final stepped = e.step.round(extent + travel, e.displayUnit) - extent;
     var change = stepped;
-    Beam? atWall;
+    ({Project project, double change, String? error})? atWall;
     moveGuides = [];
     final workspace = resizeWorkspace;
     if (workspace != null && e.movementSnapping) {
@@ -417,14 +492,8 @@ class DrawingViewportState extends State<DrawingViewport> {
       );
       final snapped = snap.delta.dot(direction);
       if (snap.guides.isNotEmpty && snapped <= limit + 1e-7) {
-        final target = resizeEnd(
-          part,
-          dim,
-          edge.positive,
-          math.min(snapped, limit),
-          stop: stop,
-        );
-        if ((target.size[dim] - part.size[dim] - snapped).abs() < 1e-7) {
+        final target = resize(math.min(snapped, limit));
+        if (target.error == null && (target.change - snapped).abs() < 1e-7) {
           atWall = target;
           moveGuides = snap.guides;
         }
@@ -433,17 +502,15 @@ class DrawingViewportState extends State<DrawingViewport> {
     } else {
       workspace?.release();
     }
-    final resized =
-        atWall ?? resizeEnd(part, dim, edge.positive, change, stop: stop);
-    e.project = resized.size[dim] == part.size[dim]
-        ? initial
-        : initial.edit({part.id}, (_) => resized);
-    e.message = moveGuides.isNotEmpty
-        ? context.strings.projectBounds
-        : stop != null &&
-              resized.size[dim] - part.size[dim] >= stop!.travel - 1e-7
-        ? context.strings.stop(initial.byId[stop!.obstacle]!.name)
-        : '';
+    final result = atWall ?? resize(change);
+    e.project = result.project;
+    e.message =
+        result.error ??
+        (moveGuides.isNotEmpty
+            ? context.strings.projectBounds
+            : stop != null && result.change >= stop!.travel - 1e-7
+            ? context.strings.stop(initial.byId[stop!.obstacle]!.name)
+            : '');
   }
 
   bool dragged = false;
@@ -1057,6 +1124,31 @@ class DrawingViewportState extends State<DrawingViewport> {
     }
   }
 
+  bool _startResize(ResizeEdge edge, {int? group}) {
+    final anchor = e.camera.onPlane(down!, size, edge.face.plane);
+    if (anchor == null) return false;
+    final part = edge.face.beam, direction = edge.direction;
+    resizeEdge = edge;
+    resizeGroup = group;
+    before = e.project;
+    modifierClick = group == null ? part.id : null;
+    dragPlane = WorkPlane(
+      '',
+      anchor,
+      direction,
+      e.camera.towardEye(anchor).cross(direction).normalized(),
+    );
+    stop = group == null
+        ? firstContact(part, edge.axis, edge.positive, scene.project.beams)
+        : null;
+    if (before!.workspaceSize case final room?) {
+      final face = faceCorners[edge.axis * 2 + (edge.positive ? 1 : 0)];
+      resizeWorkspace = WorkspaceSnap(room, face.map(part.corner));
+    }
+    e.refresh();
+    return true;
+  }
+
   void start(PointerDownEvent ev) {
     if (_gapInput != null) _cancelGapInput();
     FocusManager.instance.primaryFocus?.unfocus();
@@ -1069,6 +1161,7 @@ class DrawingViewportState extends State<DrawingViewport> {
     before = null;
     moving = {};
     resizeEdge = null;
+    resizeGroup = null;
     resizeWorkspace = null;
     source = null;
     partDrag = null;
@@ -1105,33 +1198,12 @@ class DrawingViewportState extends State<DrawingViewport> {
     final edge = shiftResize || face == null
         ? scene.edgeAt(down!, surface: face)
         : null;
-    if (shiftResize && edge != null && canResizeEdge(edge)) {
-      final anchor = e.camera.onPlane(down!, size, edge.face.plane);
-      if (anchor != null) {
-        resizeEdge = edge;
-        before = e.project;
-        modifierClick = edge.face.beam.id;
-        final direction = edge.direction;
-        dragPlane = WorkPlane(
-          '',
-          anchor,
-          direction,
-          e.camera.towardEye(anchor).cross(direction).normalized(),
-        );
-        stop = firstContact(
-          edge.face.beam,
-          edge.axis,
-          edge.positive,
-          scene.project.beams,
-        );
-        if (before!.workspaceSize case final room?) {
-          final face = faceCorners[edge.axis * 2 + (edge.positive ? 1 : 0)];
-          resizeWorkspace = WorkspaceSnap(
-            room,
-            face.map(edge.face.beam.corner),
-          );
-        }
-        e.refresh();
+    if (shiftResize) {
+      final group = e.selectedGroup;
+      if (group != null) {
+        final groupEdge = _groupResizeEdge(down!, _groupResizeFaces(group));
+        if (groupEdge != null && _startResize(groupEdge, group: group)) return;
+      } else if (edge != null && canResizeEdge(edge) && _startResize(edge)) {
         return;
       }
     }
@@ -1481,6 +1553,7 @@ class DrawingViewportState extends State<DrawingViewport> {
     down = null;
     before = null;
     resizeEdge = null;
+    resizeGroup = null;
     resizeWorkspace = null;
     moveSnap = null;
     moveGuides = [];
@@ -1610,7 +1683,12 @@ class DrawingViewportState extends State<DrawingViewport> {
         final measurements = activeMove?.measure(
           _gapInput?.datum ?? _moveDatum,
         );
-        final feedback = selectionFeedback();
+        final resizeTarget = e.tool == Tool.select
+            ? resizeGroup ??
+                  (shiftResize && down == null ? e.selectedGroup : null)
+            : null;
+        final groupFaces = _groupResizeFaces(resizeTarget);
+        final feedback = selectionFeedback(groupFaces);
         final inspectingPart =
             _inspectGroupMember &&
             scene.project.byId[feedback.move.singleOrNull]?.group != null;
@@ -1660,6 +1738,7 @@ class DrawingViewportState extends State<DrawingViewport> {
               cancelSketchDrag();
               _gapInput = null;
               resizeEdge = null;
+              resizeGroup = null;
               resizeWorkspace = null;
               moveSnap = null;
               _partPlacement = null;
@@ -1802,6 +1881,7 @@ class DrawingViewportState extends State<DrawingViewport> {
                             : e.overlaps,
                         moveHighlight: feedback.move,
                         resizePart: feedback.resize,
+                        resizeGroupFaces: groupFaces,
                         activeEdge: feedback.edge,
                         edgePointer: hoverPosition,
                         original: e.tool == Tool.rotate ? e.project : null,

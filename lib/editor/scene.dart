@@ -804,7 +804,8 @@ class Scene {
     const radius = 7.0;
     ResizeEdge? nearest;
     var distance = radius * radius;
-    for (final f in surface == null ? candidates ?? faces.reversed : [surface]) {
+    for (final f
+        in surface == null ? candidates ?? faces.reversed : [surface]) {
       if (!f.bounds.inflate(radius).contains(pos)) continue;
       for (var i = 0; i < f.points.length; i++) {
         final edge = ResizeEdge(f, i);

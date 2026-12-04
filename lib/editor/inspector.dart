@@ -528,6 +528,7 @@ class Inspector extends StatelessWidget {
                         );
                       },
                       signed: true,
+                      editOnFocus: true,
                       onFocusChanged: (focused) =>
                           e.focusPositionAxis(i, focused),
                       key: ValueKey('position-$i'),

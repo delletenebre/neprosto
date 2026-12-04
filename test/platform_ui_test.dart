@@ -397,6 +397,105 @@ void main() {
     }),
   );
 
+  testWidgets('Shift stretches the outer edge of the selected group', (
+    t,
+  ) async {
+    await t.binding.setSurfaceSize(const Size(1040, 720));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final post = Beam(
+      1,
+      'Стойка',
+      Vector3(40, 0, 0),
+      Vector3(110, 20, 40),
+      axis(2),
+      axis(0),
+      locks: 6,
+      group: 1,
+    );
+    final rear = post.copy(id: 2, origin: Vector3(210, 0, 0), hidden: true);
+    final rail = Beam(
+      3,
+      'Царга',
+      Vector3(60, 0, 90),
+      Vector3(150, 40, 20),
+      axis(0),
+      axis(1),
+      locks: 6,
+      group: 1,
+    );
+    final other = post.copy(id: 4, origin: Vector3(40, 80, 0), ungroup: true);
+    final project = Project('Рама', [
+      post,
+      rear,
+      rail,
+      other,
+    ]).withWorkspace(Vector3(260, 180, 120));
+    final editor = Editor(project)
+      ..setView(ViewAngle.top)
+      ..select(1)
+      ..fitRequested = false;
+    editor.camera
+      ..scale = 2
+      ..target = Vector3(140, 20, 40);
+    await t.pumpWidget(NeprostoApp(editor: editor));
+    await t.pumpAndSettle();
+    final drawing = find.byKey(const Key('drawing'));
+    DrawingPainter painter() =>
+        t.widget<CustomPaint>(drawing).painter! as DrawingPainter;
+    Offset at(double x, [double y = 20]) =>
+        t.getTopLeft(drawing) +
+        editor.camera.project(Vector3(x, y, 110), t.getSize(drawing));
+    final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: at(230));
+    addTearDown(mouse.removePointer);
+    await t.pump();
+    expect(painter().resizeGroupFaces, isEmpty);
+
+    await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await t.pump();
+    expect(painter().resizeGroupFaces, isNotEmpty);
+    expect(painter().activeEdge?.axis, 0);
+    expect(painter().activeEdge?.positive, isTrue);
+    await mouse.moveTo(at(135, 40));
+    await t.pump();
+    expect(painter().activeEdge, isNull);
+
+    await mouse.moveTo(at(230));
+    await mouse.down(at(230));
+    await mouse.moveTo(at(275));
+    await t.pump();
+    expect(painter().activeEdge?.face.beam.size.x, 220);
+    expect(editor.project.byId[1]!.size, post.size);
+    expect(editor.project.byId[2]!.origin.x, 240);
+    expect(editor.project.byId[2]!.hidden, isTrue);
+    expect(editor.project.byId[3]!.size.x, 180);
+    expect(editor.project.byId[4], same(other));
+    expect(editor.selection, {1, 3});
+    expect(editor.canUndo, isFalse);
+    await mouse.up();
+    await t.pump();
+    editor.undo();
+    await t.pump();
+    expect(editor.project, same(project));
+    expect(editor.canUndo, isFalse);
+
+    await mouse.moveTo(at(40));
+    await t.pump();
+    expect(painter().activeEdge?.positive, isFalse);
+    await mouse.down(at(40));
+    await mouse.moveTo(at(10));
+    await t.pump();
+    expect(editor.project.byId[1]!.origin.x, 10);
+    expect(editor.project.byId[2]!.origin.x, rear.origin.x);
+    await mouse.cancel();
+    await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await t.pump();
+    expect(editor.project, same(project));
+    expect(editor.canUndo, isFalse);
+    expect(painter().resizeGroupFaces, isEmpty);
+    await t.pump(kDoubleTapTimeout);
+  });
+
   testWidgets(
     'A locked dimension has a distinct fill and space before its lock',
     (t) async {

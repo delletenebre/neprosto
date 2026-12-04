@@ -124,7 +124,8 @@ typedef _PartSpan = ({Beam beam, double lo, double hi, int dim});
   double extent,
   double fixed,
   double free,
-})? _assemblySpan(Iterable<Beam> members, Vector3 direction) {
+})?
+_assemblySpan(Iterable<Beam> members, Vector3 direction) {
   final spans = <_PartSpan>[];
   for (final b in members) {
     final coords = b.corners.map((p) => p.dot(direction));
@@ -156,8 +157,14 @@ typedef _PartSpan = ({Beam beam, double lo, double hi, int dim});
   }
   final fixed = intervals.fold(0.0, (a, b) => a + b.hi - b.lo);
   final free = end - start - fixed;
-  return (spans: spans, intervals: intervals, start: start,
-      extent: end - start, fixed: fixed, free: free);
+  return (
+    spans: spans,
+    intervals: intervals,
+    start: start,
+    extent: end - start,
+    fixed: fixed,
+    free: free,
+  );
 }
 
 bool canResizeAssembly(Iterable<Beam> members, Vector3 direction) =>

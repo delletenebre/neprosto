@@ -110,6 +110,7 @@ class DrawingPainter extends CustomPainter {
   final Set<int> overlaps;
   final Set<int> moveHighlight;
   final int? resizePart;
+  final List<SceneFace> resizeGroupFaces;
   final ResizeEdge? activeEdge;
   final Offset? edgePointer;
   final Project? original;
@@ -151,6 +152,7 @@ class DrawingPainter extends CustomPainter {
     this.overlaps = const {},
     this.moveHighlight = const {},
     this.resizePart,
+    this.resizeGroupFaces = const [],
     this.activeEdge,
     this.edgePointer,
     this.original,
@@ -210,6 +212,9 @@ class DrawingPainter extends CustomPainter {
         _rulerGuide(c);
       }
       if (clip != null) c.restore();
+    }
+    for (final face in resizeGroupFaces) {
+      _resizeHandles(c, face);
     }
     if (hiddenOutlines.isNotEmpty) {
       final pen = Paint()
@@ -444,14 +449,25 @@ class DrawingPainter extends CustomPainter {
       }
     }
     if (activeEdge case final edge? when edgePointer != null) {
-      final part = scene.project.byId[edge.face.beam.id]!;
+      final resizingGroup = resizeGroupFaces.isNotEmpty;
+      final part = resizingGroup
+          ? edge.face.beam
+          : scene.project.byId[edge.face.beam.id]!;
+      final label = resizingGroup
+          ? [
+              editorStrings.xWidth,
+              editorStrings.yDepth,
+              editorStrings.zHeight,
+            ][edge.axis]
+          : StockAxis.values[edge.axis].label;
       final unit = scene.input.unit;
       _label(
         c,
         edgePointer! + const Offset(0, -24),
-        '${StockAxis.values[edge.axis].label} · ${scene.input.format(part.size[edge.axis])} ${unit.symbol}',
+        '$label · ${scene.input.format(part.size[edge.axis])} ${unit.symbol}',
         colors.accent,
         filled: true,
+        keepInView: resizingGroup,
       );
     }
     if (positionGuide case final guide?) {
@@ -867,42 +883,45 @@ class DrawingPainter extends CustomPainter {
             : .8
         ..strokeJoin = StrokeJoin.round,
     );
-    if (f.beam.id == resizePart) {
-      for (var i = 0; i < f.points.length; i++) {
-        final edge = ResizeEdge(f, i);
-        if (!edge.canResize(scene.camera)) continue;
-        final active =
-            activeEdge?.face.face == f.face &&
-            activeEdge?.index == i &&
-            activeEdge?.start == edge.start;
-        final midpoint = (edge.start + edge.end) / 2;
-        // On a shared edge, each face offers a different resize direction.
-        // Put its marker just inside the face that owns that gesture.
-        final inward = f.points.length == 4
-            ? (points[(i + 2) % 4] + points[(i + 3) % 4]) / 2 - midpoint
-            : f.bounds.center - midpoint;
-        final inset = inward * math.min(.2, 3 / math.max(1, inward.distance));
-        final center = midpoint + inset;
-        final line = edge.end - edge.start;
-        final half = line * math.min(.5, 6 / line.distance);
-        final start = active ? edge.start : center - half;
-        final end = active ? edge.end : center + half;
-        final pen = Paint()..strokeCap = StrokeCap.round;
-        c.drawLine(
-          start,
-          end,
-          pen
-            ..color = colors.paper
-            ..strokeWidth = 5,
-        );
-        c.drawLine(
-          start,
-          end,
-          pen
-            ..color = colors.diagramColor(StockAxis.values[edge.axis].color)
-            ..strokeWidth = 3,
-        );
-      }
+    if (f.beam.id == resizePart) _resizeHandles(c, f);
+  }
+
+  void _resizeHandles(Canvas c, SceneFace face) {
+    final points = face.points;
+    for (var i = 0; i < points.length; i++) {
+      final edge = ResizeEdge(face, i);
+      if (!edge.canResize(scene.camera)) continue;
+      final active =
+          activeEdge?.face.face == face.face &&
+          activeEdge?.index == i &&
+          activeEdge?.start == edge.start;
+      final midpoint = (edge.start + edge.end) / 2;
+      // On a shared edge, each face offers a different resize direction.
+      // Put its marker just inside the face that owns that gesture.
+      final inward = points.length == 4
+          ? (points[(i + 2) % 4] + points[(i + 3) % 4]) / 2 - midpoint
+          : face.bounds.center - midpoint;
+      final inset = inward * math.min(.2, 3 / math.max(1, inward.distance));
+      final center = midpoint + inset;
+      final line = edge.end - edge.start;
+      final half = line * math.min(.5, 6 / line.distance);
+      final start = active ? edge.start : center - half;
+      final end = active ? edge.end : center + half;
+      final pen = Paint()..strokeCap = StrokeCap.round;
+      c.drawLine(
+        start,
+        end,
+        pen
+          ..color = colors.paper
+          ..strokeWidth = 5,
+      );
+      c.drawLine(
+        start,
+        end,
+        pen
+          ..color = colors.diagramColor(StockAxis.values[edge.axis].color)
+          ..strokeWidth = 3,
+      );
     }
   }
 

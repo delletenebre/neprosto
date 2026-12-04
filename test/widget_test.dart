@@ -3207,13 +3207,24 @@ void main() {
       await t.pumpWidget(NeprostoApp(editor: e));
       await t.pumpAndSettle();
       final focus = FocusManager.instance.primaryFocus!;
+      final positionBox = find.byKey(const ValueKey('position-2'));
+      final position = find.descendant(
+        of: positionBox,
+        matching: find.byType(EditableText),
+      );
+      final mac = defaultTargetPlatform == TargetPlatform.macOS;
+      if (mac) {
+        final semantics = t.getSemantics(positionBox);
+        expect(semantics.flagsCollection.isTextField, isFalse);
+        expect(semantics.value, '${start.round()}');
+      }
 
-      await t.sendKeyDownEvent(LogicalKeyboardKey.tab);
       await t.sendKeyDownEvent(LogicalKeyboardKey.arrowUp);
       await t.pump();
-      expect(e.dimensionsVisible, isTrue);
+      expect(e.dimensionsVisible, isFalse);
       expect(e.single!.origin.z, start + 1);
 
+      await t.sendKeyDownEvent(LogicalKeyboardKey.tab);
       for (final steps in [2, 3, 4]) {
         await t.sendKeyRepeatEvent(LogicalKeyboardKey.arrowUp);
         await t.pump();
@@ -3233,6 +3244,11 @@ void main() {
       expect(e.selection, {1});
       expect(e.single!.origin.z, start + 5);
       expect(FocusManager.instance.primaryFocus, same(focus));
+
+      await t.tap(position);
+      await t.pumpAndSettle();
+      expect(t.widget<EditableText>(position).focusNode.hasFocus, isTrue);
+      expect(t.getSemantics(position).flagsCollection.isTextField, isTrue);
     },
     variant: TargetPlatformVariant({
       TargetPlatform.macOS,

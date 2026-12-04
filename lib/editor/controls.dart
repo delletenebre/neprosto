@@ -420,6 +420,7 @@ class ValueBox extends StatefulWidget {
     this.live = false,
     this.autofocus = false,
     this.enabled = true,
+    this.editOnFocus = false,
     this.onSubmitted,
     this.onValidityChanged,
     this.onFocusChanged,
@@ -429,7 +430,7 @@ class ValueBox extends StatefulWidget {
   final double? value;
   final String? placeholder;
   final String Function(double)? formatValue;
-  final bool angle, exactAngle, signed, live, autofocus, enabled;
+  final bool angle, exactAngle, signed, live, autofocus, enabled, editOnFocus;
   final VoidCallback? onSubmitted, onCleared;
   final ValueChanged<bool>? onValidityChanged;
   final ValueChanged<bool>? onFocusChanged;
@@ -568,6 +569,7 @@ class _ValueBoxState extends State<ValueBox> {
       focusNode: focus,
       autofocus: widget.autofocus,
       enabled: widget.enabled,
+      editOnFocus: widget.editOnFocus,
       onStep: arrow,
       placeholder: widget.placeholder,
       style: mono.copyWith(

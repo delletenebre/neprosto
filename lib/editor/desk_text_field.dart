@@ -16,6 +16,7 @@ class DeskTextField extends StatelessWidget {
     this.focusNode,
     this.autofocus = false,
     this.enabled = true,
+    this.editOnFocus = false,
     this.textAlign = TextAlign.start,
     this.style,
     this.onChanged,
@@ -29,7 +30,7 @@ class DeskTextField extends StatelessWidget {
   final TextEditingController? controller;
   final String? initialValue, placeholder;
   final FocusNode? focusNode;
-  final bool autofocus, enabled;
+  final bool autofocus, enabled, editOnFocus;
   final TextAlign textAlign;
   final TextStyle? style;
   final ValueChanged<String>? onChanged, onSubmitted;
@@ -128,7 +129,7 @@ class DeskTextField extends StatelessWidget {
         onFieldSubmitted: onSubmitted,
       );
     }
-    return CupertinoTextField(
+    final field = CupertinoTextField(
       placeholder: placeholder,
       controller: controller,
       focusNode: focusNode,
@@ -146,6 +147,17 @@ class DeskTextField extends StatelessWidget {
       suffix: suffix,
       decoration: decoration,
     );
+    // On macOS, updating an editable accessibility value can activate the
+    // native field editor even when a model update came from the drawing.
+    final idle = enabled && !focused;
+    return macControls && editOnFocus
+        ? Semantics(
+            excludeSemantics: idle,
+            value: idle ? controller?.text : null,
+            onTap: idle ? focusNode?.requestFocus : null,
+            child: field,
+          )
+        : field;
   }
 }
 
