@@ -1,6 +1,6 @@
 part of 'hole_dialog.dart';
 
-String _drillSideLabel(Beam part, int face) {
+String drillSideLabel(Beam part, int face) {
   if (part.supportsEdgeBanding) {
     return face < 4
         ? part.bandingEdgeLabel(PanelEdge.values[face])

@@ -803,6 +803,24 @@ abstract class AppLocalizations {
   /// **'Глубина до уступа'**
   String get pocketShoulder;
 
+  /// No description provided for @pocketSpacing.
+  ///
+  /// In ru, this message translates to:
+  /// **'Между центрами'**
+  String get pocketSpacing;
+
+  /// No description provided for @pocketCustomSpacing.
+  ///
+  /// In ru, this message translates to:
+  /// **'Свой шаг…'**
+  String get pocketCustomSpacing;
+
+  /// No description provided for @pocketEdgeInset.
+  ///
+  /// In ru, this message translates to:
+  /// **'От краёв {value}'**
+  String pocketEdgeInset(String value);
+
   /// No description provided for @edgeBanding.
   ///
   /// In ru, this message translates to:

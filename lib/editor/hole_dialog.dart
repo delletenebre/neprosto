@@ -1312,7 +1312,7 @@ class _HoleDialogState extends State<_HoleDialog> {
                       children: {
                         for (final back in [false, true])
                           back: Tooltip(
-                            message: _drillSideLabel(widget.part, back ? 5 : 4),
+                            message: drillSideLabel(widget.part, back ? 5 : 4),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 7,
@@ -1606,6 +1606,7 @@ class _HoleDialogState extends State<_HoleDialog> {
             ? edges[index]
             : (
                 edge: side,
+                pocketFaces: null,
                 kind: EdgeHoleKind.plain,
                 name: '',
                 datum: null,
@@ -1658,14 +1659,15 @@ class _HoleDialogState extends State<_HoleDialog> {
       final h = edges[ref.$2];
       return (
         along: h.position(size),
-        z: h.kind == EdgeHoleKind.pocket && h.back
-            ? size.z - h.height
-            : h.height,
+        z: h.stockHeight(size),
         diameter: h.diameter,
         depth: h.depth,
         far: h.fromEnd,
         zero: h.datum == null
-            ? Offset(h.fromEnd ? side.length(size) : 0, h.back ? size.z : 0)
+            ? Offset(
+                h.fromEnd ? h.rowLength(size) : 0,
+                h.heightFromFar ? h.sectionHeight(size) : 0,
+              )
             : Offset(h.datum!.u, h.datum!.v),
       );
     }
@@ -1682,8 +1684,20 @@ class _HoleDialogState extends State<_HoleDialog> {
     );
   }
 
+  (int, int, int) edgeSection(HoleRef ref) {
+    if (ref.$1 == HoleKind.edge) {
+      final hole = edges[ref.$2];
+      return (hole.joiningFace, hole.rowAxis, hole.heightAxis);
+    }
+    final side = edgeFor(ref);
+    return (side.faceIndex, side.alongWidth ? 1 : 0, 2);
+  }
+
   Widget edgePreview(HoleRef ref, double height) {
-    final side = edgeFor(ref), span = side.length(size), g = edgeGeometry(ref);
+    final (faceIndex, rowAxis, heightAxis) = edgeSection(ref);
+    final span = size[rowAxis],
+        thickness = size[heightAxis],
+        g = edgeGeometry(ref);
     return Container(
       height: height,
       decoration: BoxDecoration(
@@ -1696,19 +1710,19 @@ class _HoleDialogState extends State<_HoleDialog> {
         children: [
           Padding(
             padding: const EdgeInsets.all(10),
-            child: Text('2D · ${_drillSideLabel(widget.part, side.faceIndex)}'),
+            child: Text('2D · ${drillSideLabel(widget.part, faceIndex)}'),
           ),
           Expanded(
             child: LayoutBuilder(
               builder: (ctx, box) {
                 final scale = math.min(
                   (box.maxWidth - 40).clamp(1, double.infinity) / span,
-                  (box.maxHeight - 60).clamp(1, double.infinity) / size.z,
+                  (box.maxHeight - 60).clamp(1, double.infinity) / thickness,
                 );
                 final face = Rect.fromCenter(
                   center: box.biggest.center(Offset.zero),
                   width: span * scale,
-                  height: size.z * scale,
+                  height: thickness * scale,
                 );
                 Offset pos(double u, double v) =>
                     Offset(face.left + u * scale, face.bottom - v * scale);
@@ -1716,11 +1730,12 @@ class _HoleDialogState extends State<_HoleDialog> {
                     .where(
                       (r) =>
                           r.$1 != HoleKind.face &&
-                          (edgeFor(r) == side ||
+                          (edgeSection(r) == (faceIndex, rowAxis, heightAxis) ||
                               (r.$1 == HoleKind.edge &&
                                   edges[r.$2].kind != EdgeHoleKind.pocket &&
                                   edges[r.$2].depth == null &&
-                                  edgeFor(r).alongWidth == side.alongWidth)),
+                                  edgeSection(r) ==
+                                      (faceIndex ^ 1, rowAxis, heightAxis))),
                     )
                     .toList();
                 final marks = <_HoleMark>[
@@ -1761,7 +1776,8 @@ class _HoleDialogState extends State<_HoleDialog> {
 
   Widget edgeInspector(HoleRef ref) {
     final s = context.strings, g = edgeGeometry(ref), side = edgeFor(ref);
-    final at = g.far ? side.length(size) - g.along : g.along;
+    final (face, rowAxis, _) = edgeSection(ref);
+    final at = g.far ? size[rowAxis] - g.along : g.along;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
@@ -1771,7 +1787,7 @@ class _HoleDialogState extends State<_HoleDialog> {
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
         Text(
-          '${_drillSideLabel(widget.part, side.faceIndex)} · ${s.offset} ${length(at)}',
+          '${drillSideLabel(widget.part, face)} · ${s.offset} ${length(at)}',
         ),
         Text(
           '${s.boltBoreDepth} · ${g.depth == null ? s.throughHole : length(g.depth!)}',
@@ -1880,7 +1896,7 @@ class _HoleDialogState extends State<_HoleDialog> {
                     : 'Ø${bit == null ? '—' : length(bit)} · $type';
               } else {
                 details =
-                    'Ø${length(edgeGeometry(ref).diameter)} · ${_drillSideLabel(widget.part, edgeFor(ref).faceIndex)}';
+                    'Ø${length(edgeGeometry(ref).diameter)} · ${drillSideLabel(widget.part, edgeSection(ref).$1)}';
               }
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 1),
@@ -2147,7 +2163,7 @@ class _HoleDialogState extends State<_HoleDialog> {
         label: context.strings.addEdgeBore,
         items: [
           for (final e in PanelEdge.values)
-            (e, _drillSideLabel(widget.part, e.faceIndex)),
+            (e, drillSideLabel(widget.part, e.faceIndex)),
         ],
         change: (side) => editStandalone(side),
       ),

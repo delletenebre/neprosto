@@ -127,10 +127,12 @@ class _ConnectionPicker extends StatefulWidget {
 }
 
 class _ConnectionPickerState extends State<_ConnectionPicker> {
+  bool supports(FittingChoice f) =>
+      widget.editor.supportsConnection(widget.contact, f);
   List<FittingChoice> get available => <FittingChoice>[
     ...ConnectionFitting.values,
     ...widget.editor.fittingLibrary.templates,
-  ].where(widget.contact.supports).toList();
+  ].where(supports).toList();
   Set<ConnectionKind> get kinds => {
     if (widget.originalChoice case final original?) original.kind,
     ...available.map((f) => f.kind),
@@ -142,7 +144,7 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
   FittingChoice initial(ConnectionClick click) {
     if (widget.originalChoice case final installed?) return installed;
     final previous = widget.editor.preferredFitting(click, widget.contact);
-    if (previous is ConnectionFitting && widget.contact.supports(previous)) {
+    if (previous is ConnectionFitting && supports(previous)) {
       return previous;
     }
     if (previous is FittingTemplate) {
@@ -170,22 +172,30 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
           .byId[f.camPart!]!
           .holes[f.refs[f.camPart!]!.first.$2]
           .back,
-    final f? when f.kind == EdgeHoleKind.pocket =>
-      widget
-          .editor
-          .project
-          .byId[f.refs.keys.first]!
-          .edgeHoles[f.refs.values.first.first.$2]
-          .back,
     _ => widget.editor.connectionBack,
   };
+  late final originalPocketEntry = switch (widget.editing) {
+    final f? when f.kind == EdgeHoleKind.pocket => (
+      f.refs.keys.first,
+      f.pocketEntryFace(widget.editor.project),
+    ),
+    _ => null,
+  };
+  (int, int)? get editPocketEntry =>
+      widget.editor.pocketEditFace ?? originalPocketEntry;
   Vector3 get editBase =>
       widget.editor.connectionDatum ??
-      widget.contact.defaultBase(widget.originalChoice!, originalBack);
+      (originalPocketEntry == null
+          ? widget.contact.defaultBase(widget.originalChoice!, originalBack)
+          : widget.contact.pocketBase(originalPocketEntry!.$2));
   double offsetFromBase(Vector3 axis) => widget.editing == null
       ? 0
       : (widget.editing!.position - editBase).dot(axis);
-  late final startDistance = offsetFromBase(widget.contact.along);
+  late final startDistance = offsetFromBase(
+    originalPocketEntry == null
+        ? widget.contact.along
+        : widget.contact.pocketAxis(originalPocketEntry!.$2),
+  );
   late final startAcross = offsetFromBase(widget.contact.across);
   late final position = LengthEditingController((
     unit: widget.editor.displayUnit,
@@ -199,11 +209,16 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
     unit: widget.editor.displayUnit,
     increment: null,
   ), widget.editor.connectionRuler.pitch);
+  late final pocketPitch = LengthEditingController((
+    unit: widget.editor.displayUnit,
+    increment: null,
+  ), widget.editor.pocketCustomStep);
   @override
   void dispose() {
     position.dispose();
     acrossPosition.dispose();
     pitch.dispose();
+    pocketPitch.dispose();
     super.dispose();
   }
 
@@ -226,8 +241,124 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
   }
 
   void assign(ConnectionClick click, FittingChoice fitting) {
+    if (fitting.kind != ConnectionKind.pocket &&
+        widget.editor.pickingPocketFace) {
+      widget.editor.togglePocketFacePick();
+    }
+    if (widget.panel &&
+        widget.editing == null &&
+        fitting.kind == ConnectionKind.pocket) {
+      widget.editor.fitRequested = true;
+    }
     choices[click] = fitting;
     changed();
+  }
+
+  Widget pocketSettings({required bool editing}) {
+    final e = widget.editor, s = context.strings;
+    final pick = editing
+        ? editPocketEntry == null
+              ? e.pocketPlacementFace
+              : e.pocketFaceFor(editPocketEntry!.$1, editPocketEntry!.$2)
+        : e.pocketPlacementFace;
+    final format = e.displayUnit.format;
+    final symbol = e.displayUnit.symbol;
+    String spacingLabel(PocketSpacing spacing) => switch (spacing) {
+      PocketSpacing.automatic => '${s.automatic} · Kreg',
+      PocketSpacing.custom => s.pocketCustomSpacing,
+      _ =>
+        '${format(spacing.millimeters!)} $symbol · ${switch (spacing) {
+          PocketSpacing.close => 'B–C',
+          PocketSpacing.middle => 'A–B',
+          _ => 'A–C',
+        }}',
+    };
+    final row = pick?.$1.pocketRow(pick.$2);
+    final range = row == null
+        ? null
+        : pick!.$1.limits(row, pick.$1.pocketAxis(pick.$2));
+    final layout = range == null
+        ? null
+        : e.pocketSpacing.layout(
+            range.$2 - range.$1,
+            ConnectionFitting.pocket.diameter,
+            e.pocketCustomStep,
+          );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 6,
+      children: [
+        if (pick != null)
+          Text(
+            '${s.drillingFace} · ${pick.$1.part.name} · ${drillSideLabel(pick.$1.part, pick.$2)}',
+          ),
+        if (widget.panel)
+          DeskButton(
+            key: const ValueKey('pocket-pick-face'),
+            icon: const Icon(PhosphorIconsRegular.crosshair, size: 16),
+            active: e.pickingPocketFace,
+            onPressed: e.togglePocketFacePick,
+            label: Text(s.onDrawing),
+          ),
+        if (!editing) ...[
+          Text(
+            s.pocketSpacing,
+            style: TextStyle(fontSize: 12, color: context.colors.muted),
+          ),
+          MenuChoice<PocketSpacing>(
+            expanded: true,
+            key: const ValueKey('pocket-spacing'),
+            label: spacingLabel(e.pocketSpacing),
+            title: s.pocketSpacing,
+            selected: e.pocketSpacing,
+            items: [
+              for (final spacing in PocketSpacing.values)
+                (spacing, spacingLabel(spacing)),
+            ],
+            change: (spacing) {
+              e.pocketSpacing = spacing;
+              e.refresh();
+            },
+          ),
+          if (e.pocketSpacing == PocketSpacing.custom)
+            DraftLengthField(
+              pocketPitch,
+              () {
+                setState(() {});
+                final step = pocketPitch.millimeters;
+                if (step != null &&
+                    step >= ConnectionFitting.pocket.diameter &&
+                    step <= 1e8) {
+                  e.pocketCustomStep = step;
+                  e.refresh();
+                }
+              },
+              error:
+                  pocketPitch.millimeters == null ||
+                      pocketPitch.millimeters! <
+                          ConnectionFitting.pocket.diameter ||
+                      pocketPitch.millimeters! > 1e8
+                  ? s.connectionSizeDoesNotFit
+                  : null,
+              key: const ValueKey('pocket-custom-spacing'),
+            ),
+          if (layout != null && layout.count == 0)
+            Text(
+              s.connectionDoesNotFit,
+              style: TextStyle(color: context.colors.danger),
+            ),
+          if (layout != null && layout.count > 0)
+            Text(
+              [
+                s.pocketEdgeInset('${format(layout.inset)} $symbol'),
+                if (layout.count > 1)
+                  '${s.pocketSpacing} ${format(layout.step)} $symbol',
+              ].join(' · '),
+              style: TextStyle(fontSize: 12, color: context.colors.muted),
+            ),
+        ],
+      ],
+    );
   }
 
   @override
@@ -445,11 +576,21 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
     final step = pitch.millimeters;
     final editing = widget.editing, distance = position.millimeters;
     final choice = choices[ConnectionClick.plain]!;
-    final hasAcross = editing != null && widget.contact.usesBothAxes(choice);
+    final defaultPocket = widget.editor.pocketPlacementFace;
+    final replacementEntry =
+        editPocketEntry ??
+        (defaultPocket == null
+            ? null
+            : (defaultPocket.$1.part.id, defaultPocket.$2));
+    final hasAcross =
+        editing != null &&
+        choice.kind != ConnectionKind.pocket &&
+        widget.contact.usesBothAxes(choice);
     final across = acrossPosition.millimeters;
     final dirty =
         choice != widget.originalChoice ||
         back != originalBack ||
+        editPocketEntry != originalPocketEntry ||
         distance != startDistance ||
         hasAcross && across != startAcross;
     final replacement =
@@ -463,6 +604,9 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
             back,
             distance - startDistance,
             acrossOffset: hasAcross ? across! - startAcross : 0,
+            pocketEntry: choice.kind == ConnectionKind.pocket
+                ? replacementEntry
+                : null,
           )
         : null;
     final active = editing == null && !widget.panel
@@ -501,16 +645,15 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
             assignments(),
           if (replacement?.issue case final issue?)
             Text(issue, style: TextStyle(color: context.colors.danger)),
-          if (!active.every(widget.contact.supports))
+          if (!active.every(supports))
             Text(
               s.connectionSizeDoesNotFit,
               style: TextStyle(color: context.colors.danger),
             ),
-          if (active.any(
-            (f) =>
-                f.kind == ConnectionKind.minifix ||
-                f.kind == ConnectionKind.pocket,
-          ))
+          if (active.any((f) => f.kind == ConnectionKind.pocket) &&
+              (widget.panel || editing != null))
+            pocketSettings(editing: editing != null),
+          if (active.any((f) => f.kind == ConnectionKind.minifix))
             Row(
               spacing: 12,
               children: [
@@ -528,32 +671,34 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
                 ),
               ],
             ),
-          Row(
-            spacing: 12,
-            children: [
-              Expanded(
-                child: Text(
-                  editing == null
-                      ? s.markPitch
-                      : hasAcross
-                      ? 'X · ${s.measureDatum}'
-                      : s.baseDistance,
-                ),
-              ),
-              SizedBox(
-                width: 85,
-                child: DraftLengthField(
-                  editing == null ? pitch : position,
-                  changed,
-                  key: ValueKey(
+          if (editing != null ||
+              active.any((f) => f.kind != ConnectionKind.pocket))
+            Row(
+              spacing: 12,
+              children: [
+                Expanded(
+                  child: Text(
                     editing == null
-                        ? 'connection-tool-pitch'
-                        : 'connection-edit-position',
+                        ? s.markPitch
+                        : hasAcross
+                        ? 'X · ${s.measureDatum}'
+                        : s.baseDistance,
                   ),
                 ),
-              ),
-            ],
-          ),
+                SizedBox(
+                  width: 85,
+                  child: DraftLengthField(
+                    editing == null ? pitch : position,
+                    changed,
+                    key: ValueKey(
+                      editing == null
+                          ? 'connection-tool-pitch'
+                          : 'connection-edit-position',
+                    ),
+                  ),
+                ),
+              ],
+            ),
           if (hasAcross)
             Row(
               spacing: 12,
@@ -626,7 +771,7 @@ class _ConnectionPickerState extends State<_ConnectionPicker> {
             primary: true,
             onPressed:
                 kinds.isEmpty ||
-                    !choices.values.every(widget.contact.supports) ||
+                    !choices.values.every(supports) ||
                     choices.values.whereType<FittingTemplate>().any(
                       (t) => t.needsDepth,
                     ) ||

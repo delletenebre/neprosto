@@ -325,7 +325,7 @@ class SceneFace {
           ...hole.drills(beam.size),
       for (final hole in beam.edgeHoles)
         if (hole.kind == EdgeHoleKind.pocket
-            ? face == (hole.back ? 5 : 4)
+            ? face == hole.entryFace
             : hole.edge.faceIndex ~/ 2 == axis)
           hole.drills(beam.size).first,
     ];
@@ -356,7 +356,7 @@ class SceneFace {
         continue;
       }
       final lateral = drill.angled
-          ? beam.up.cross(direction).normalized()
+          ? basis[axis].cross(direction).normalized()
           : basis[(axis + 1) % 3];
       final u = lateral * (drill.diameter / 2);
       final v = direction.cross(lateral) * (drill.diameter / 2);

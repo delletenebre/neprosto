@@ -146,6 +146,85 @@ class PartContact {
       ? 8
       : 7.5;
 
+  Vector3 stockAxis(int index) => [part.along, part.across, part.up][index];
+
+  Vector3 pocketAxis(int entry) => stockAxis(3 - face ~/ 2 - entry ~/ 2);
+
+  Vector3 pocketRow(int entry) {
+    final axis = stockAxis(entry ~/ 2);
+    return center +
+        axis * (part.size[entry ~/ 2] / 2 - (center - part.origin).dot(axis));
+  }
+
+  Vector3 pocketBase(int entry) {
+    final row = pocketRow(entry), along = pocketAxis(entry);
+    return row + along * (limits(row, along)?.$1 ?? 0);
+  }
+
+  EdgeHole _pocketHole(int entry, Vector3 point, double diameter) {
+    final thickness = part.size[entry ~/ 2];
+    final p = _stockPoint(part, point);
+    return (
+      datum: null,
+      kind: EdgeHoleKind.pocket,
+      name: '',
+      edge: PanelEdge.values[face < 4 ? face : entry],
+      pocketFaces: face < 4 && entry >= 4 ? null : (joint: face, entry: entry),
+      fromEnd: false,
+      offset: p[3 - face ~/ 2 - entry ~/ 2],
+      height: entry.isOdd ? thickness - p[entry ~/ 2] : p[entry ~/ 2],
+      diameter: diameter,
+      back: entry.isOdd,
+      depth: thickness / (2 * math.sin(pocketAngle)) - 12,
+    );
+  }
+
+  Vector3 pocketEntryOffset(int entry) {
+    final height = part.size[entry ~/ 2] / 2;
+    return part.faceNormal(entry) * height -
+        normal * (height / math.tan(pocketAngle));
+  }
+
+  List<Vector3> pocketEntryEnds(int entry) {
+    final row = pocketRow(entry), along = pocketAxis(entry);
+    final range = limits(row, along);
+    if (range == null) return const [];
+    final origin = row + pocketEntryOffset(entry);
+    return [origin + along * range.$1, origin + along * range.$2];
+  }
+
+  late final List<int> pocketEntryFaces = [
+    if (_drillableFaces &&
+        !cabinet &&
+        (part.finish.texture == PartTexture.wood ||
+            part.finish.texture == PartTexture.plywood))
+      for (var entry = 0; entry < 6; entry++)
+        if (entry ~/ 2 != face ~/ 2 &&
+            part.faceNormal(entry).dot(stockAxis(entry ~/ 2)).abs() >
+                1 - _contactTolerance &&
+            _pocketFaceFits(entry))
+          entry,
+  ];
+
+  bool _pocketFaceFits(int entry) {
+    final row = pocketRow(entry), axis = pocketAxis(entry);
+    final range = limits(row, axis);
+    if (range == null) return false;
+    final midpoint = row + axis * ((range.$1 + range.$2) / 2);
+    final f = ConnectionFitting.pocket;
+    return contains(midpoint, f.diameter / 2) &&
+        _pocketHole(entry, midpoint, f.diameter).fits(part.size) &&
+        _pocketTipFits(entry, midpoint);
+  }
+
+  bool _pocketTipFits(int entry, Vector3 point) {
+    final direction =
+        normal * math.cos(pocketAngle) -
+        part.faceNormal(entry) * math.sin(pocketAngle);
+    final tip = _stockPoint(mate, point + direction * 12);
+    return [0, 1, 2].every((i) => tip[i] >= 2 && tip[i] <= mate.size[i] - 2);
+  }
+
   Vector3 rowCenter(FittingChoice f, bool back) {
     final height = switch (f.kind) {
       ConnectionKind.minifix => _camAxis(f as ConnectionFitting),
@@ -225,12 +304,7 @@ class PartContact {
             f.length >= diameter / 2 &&
             f.length + diameter / 2 <= depth &&
             diameter <= (face < 2 ? part.size.y : part.size.x),
-      ConnectionKind.pocket =>
-        !cabinet &&
-            face < 4 &&
-            part.size.z >= 12 &&
-            (part.finish.texture == PartTexture.wood ||
-                part.finish.texture == PartTexture.plywood),
+      ConnectionKind.pocket => pocketEntryFaces.isNotEmpty,
       ConnectionKind.saved => false,
       ConnectionKind.woodScrew =>
         f.pilot.isFinite &&
@@ -292,7 +366,7 @@ class PartContact {
       for (final p in entries(part, face))
         if (opposite.any((q) => q.distanceToSquared(p) < 1e-8)) p,
       for (final h in part.edgeHoles)
-        if (h.kind == EdgeHoleKind.pocket && h.edge.faceIndex == face)
+        if (h.kind == EdgeHoleKind.pocket && h.joiningFace == face)
           world(part, h.drill(part.size).entry),
       ...savedOrigins(part, face),
       ...savedOrigins(mate, mateFace),
@@ -304,6 +378,7 @@ class PartContact {
     FittingChoice choice,
     Vector3 point, {
     bool back = false,
+    int? pocketFace,
   }) {
     final first = (faces: <PanelHole>[], edges: <EdgeHole>[]);
     final second = (faces: <PanelHole>[], edges: <EdgeHole>[]);
@@ -420,25 +495,12 @@ class PartContact {
           name: f.sizeLabel,
         );
       case ConnectionKind.pocket:
-        final direction =
-            normal * math.cos(pocketAngle) +
-            part.up * ((back ? -1 : 1) * math.sin(pocketAngle));
-        final tip = _stockPoint(mate, point + direction * 12);
-        if ([0, 1, 2].any((i) => tip[i] < 2 || tip[i] > mate.size[i] - 2)) {
+        final entry = pocketFace ?? (back ? 5 : 4);
+        if (!pocketEntryFaces.contains(entry) ||
+            !_pocketTipFits(entry, point)) {
           return (layouts: layouts, issue: editorStrings.connectionDoesNotFit);
         }
-        first.edges.add((
-          datum: null,
-          kind: EdgeHoleKind.pocket,
-          name: '',
-          edge: edge!,
-          fromEnd: false,
-          offset: edge.alongWidth ? p.y : p.x,
-          height: p.z,
-          diameter: f.diameter,
-          back: back,
-          depth: part.size.z / (2 * math.sin(pocketAngle)) - 12,
-        ));
+        first.edges.add(_pocketHole(entry, point, f.diameter));
     }
     return (
       layouts: layouts,
@@ -485,6 +547,7 @@ void _addBore(
   final edge = PanelEdge.values[face];
   final position = p[edge.alongWidth ? 1 : 0];
   layout.edges.add((
+    pocketFaces: null,
     edge: edge,
     kind: kind,
     name: name ?? '',

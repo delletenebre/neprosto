@@ -184,6 +184,8 @@ class ProjectTabs extends ValueNotifier<ProjectTab?> {
       ..persistConnectionPitch = previous.persistConnectionPitch
       ..fittingLibrary = previous.fittingLibrary
       ..connectionRuler = previous.connectionRuler
+      ..pocketSpacing = previous.pocketSpacing
+      ..pocketCustomStep = previous.pocketCustomStep
       ..snapByDefault = previous.snapByDefault
       ..dimensionsByDefault = previous.dimensionsByDefault
       ..showHiddenOutlines = previous.showHiddenOutlines

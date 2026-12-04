@@ -400,6 +400,17 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pocketShoulder => 'Глубина до уступа';
 
   @override
+  String get pocketSpacing => 'Между центрами';
+
+  @override
+  String get pocketCustomSpacing => 'Свой шаг…';
+
+  @override
+  String pocketEdgeInset(String value) {
+    return 'От краёв $value';
+  }
+
+  @override
   String get edgeBanding => 'Кромка';
 
   @override

@@ -12,6 +12,17 @@ class InstalledConnection {
 
   bool get isCam => camPart != null;
 
+  EdgeHole pocketHole(Project project) =>
+      project.byId[refs.keys.first]!.edgeHoles[refs.values.first.first.$2];
+
+  int pocketEntryFace(Project project) => pocketHole(project).entryFace;
+
+  Vector3 pocketEntryPoint(Project project) {
+    final part = project.byId[refs.keys.first]!;
+    final p = drills[part.id]!.first.entry;
+    return part.origin + part.along * p.x + part.across * p.y + part.up * p.z;
+  }
+
   PartContact? contactIn(List<PartContact> contacts) {
     final through = drills.entries
         .where((e) => e.value.any((d) => d.through))
@@ -139,13 +150,14 @@ class FittingMove {
       final dx = delta.dot(part.along),
           dy = delta.dot(part.across),
           dz = delta.dot(part.up);
+      final shift = [dx, dy, dz];
       final moved = (faces: <PanelHole>[], edges: <EdgeHole>[]);
       final faces = [...part.holes], edges = [...part.edgeHoles];
       for (final (kind, i) in refs) {
         if (kind == HoleKind.edge) {
           final h = edges[i];
           moved.edges.add(
-            edges[i] = h.translate(h.edge.alongWidth ? dy : dx, dz),
+            edges[i] = h.translate(shift[h.rowAxis], shift[h.heightAxis]),
           );
         } else {
           moved.faces.add(faces[i] = faces[i].translate(dx, dy));
@@ -271,7 +283,7 @@ List<InstalledConnection> _installedConnections(List<Beam> parts) {
           h.name,
           h.kind,
           datum: h.datum,
-          side: h.edge.faceIndex,
+          side: h.joiningFace,
         );
       }
     }

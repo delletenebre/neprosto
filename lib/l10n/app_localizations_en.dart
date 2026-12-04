@@ -403,6 +403,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pocketShoulder => 'Depth to shoulder';
 
   @override
+  String get pocketSpacing => 'Center-to-center spacing';
+
+  @override
+  String get pocketCustomSpacing => 'Custom spacing…';
+
+  @override
+  String pocketEdgeInset(String value) {
+    return 'From either edge $value';
+  }
+
+  @override
   String get edgeBanding => 'Edge banding';
 
   @override

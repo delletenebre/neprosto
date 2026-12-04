@@ -17,6 +17,58 @@ class ConnectionRuler {
       first + math.max(0, ((distance - first) / pitch).round()) * pitch;
 }
 
+enum PocketSpacing {
+  automatic(null),
+  close(25.4 * 9 / 16),
+  middle(25.4 * 7 / 8),
+  outer(25.4 * 23 / 16),
+  custom(null);
+
+  const PocketSpacing(this.millimeters);
+  final double? millimeters;
+
+  ({double inset, double step, int count}) layout(
+    double width,
+    double diameter,
+    double customStep,
+  ) {
+    // Kreg K4/K5 guide pairs B–C, A–B and A–C. Center the pair across the stock.
+    const inch = 25.4;
+    final narrow = width <= 4 * inch;
+    final gap = this == custom
+        ? customStep
+        : millimeters ??
+              (width <= 2 * inch
+                  ? close.millimeters!
+                  : width <= 3 * inch
+                  ? middle.millimeters!
+                  : outer.millimeters!);
+    final minimumInset = narrow
+        ? math.max(diameter / 2, (inch - close.millimeters!) / 2)
+        : 5 * inch / 8;
+    if (width < 2 * minimumInset) {
+      return (inset: width / 2, step: gap, count: 0);
+    }
+    if (this == automatic && !narrow) {
+      final maxInset = 1.5 * inch, maxStep = 8 * inch;
+      final intervals = math.max(2, ((width - 2 * maxInset) / maxStep).ceil());
+      final inset = math.max(minimumInset, (width - intervals * maxStep) / 2);
+      return (
+        inset: inset,
+        step: (width - 2 * inset) / intervals,
+        count: intervals + 1,
+      );
+    }
+    final available = math.max(0, ((width - 2 * minimumInset) / gap).floor());
+    final intervals = narrow ? math.min(1, available) : available;
+    return (
+      inset: (width - intervals * gap) / 2,
+      step: gap,
+      count: intervals + 1,
+    );
+  }
+}
+
 enum ConnectionKind {
   confirmat,
   dowel,

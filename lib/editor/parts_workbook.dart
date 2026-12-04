@@ -58,9 +58,9 @@ Record stockShape(Beam b) {
     ([
       for (final h in b.edgeHoles)
         [
-          h.edge.index,
+          h.joiningFace,
           h.kind.index,
-          if (h.kind == EdgeHoleKind.pocket) h.back ? 1 : 0,
+          if (h.kind == EdgeHoleKind.pocket) h.entryFace,
           stockSizeKey(h.position(b.size)),
           stockSizeKey(h.height),
           stockSizeKey(h.diameter),
@@ -134,6 +134,8 @@ String stockRabbets(
 
 String stockHoles(Beam part, LengthUnit unit) {
   final s = editorStrings;
+  String side(int axis, bool far) =>
+      '${[s.lengthInitial, s.widthInitial, s.thickness][axis]}${far ? '+' : '−'}';
   return [
     for (final h in part.holes) ...[
       'Ø${unit.format(h.diameter)} · ${s.length} ${unit.format(h.centerX(part.size))} · '
@@ -147,9 +149,9 @@ String stockHoles(Beam part, LengthUnit unit) {
             '${s.rabbetDepth} ${unit.format(h.boringEdge!.centerInset(h, part.size))}',
     ],
     for (final h in part.edgeHoles)
-      '${h.kind.label} Ø${unit.format(h.diameter)} · ${h.edge.alongWidth ? s.lengthInitial : s.widthInitial}${h.edge.atMax ? '+' : '−'} · '
-          '${s.datum} ${h.edge.alongWidth ? s.widthInitial : s.lengthInitial}${h.fromEnd ? '+' : '−'} → ${unit.format(h.offset)} · '
-          '${h.back ? s.faceB : s.faceA} → ${unit.format(h.height)} · '
+      '${h.kind.label} Ø${unit.format(h.diameter)} · ${side(h.joiningFace ~/ 2, h.joiningFace.isOdd)} · '
+          '${s.datum} ${side(h.rowAxis, h.fromEnd)} → ${unit.format(h.offset)} · '
+          '${h.heightAxis == 2 ? (h.back ? s.faceB : s.faceA) : side(h.heightAxis, h.entryFace.isOdd)} → ${unit.format(h.height)} · '
           '${h.kind == EdgeHoleKind.pocket
               ? '15° · Ø${unit.format(pocketPilotDiameter)} · ${s.pocketShoulder} ${unit.format(h.depth!)}'
               : h.depth == null

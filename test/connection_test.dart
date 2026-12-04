@@ -148,6 +148,108 @@ void main() {
     }
   });
 
+  test('Pocket Hole uses the Kreg guide pairs and symmetric end margins', () {
+    for (final (width, pitch) in [
+      (30.0, 14.2875),
+      (60.0, 22.225),
+      (90.0, 36.5125),
+    ]) {
+      final plan = PocketSpacing.automatic.layout(width, 9.525, 20);
+      expect(plan.count, 2);
+      expect(plan.step, closeTo(pitch, 1e-6));
+      expect(plan.inset, closeTo((width - pitch) / 2, 1e-6));
+    }
+    expect(PocketSpacing.outer.layout(30, 9.525, 20).count, 1);
+    expect(PocketSpacing.automatic.layout(10, 9.525, 20).count, 0);
+    expect(PocketSpacing.custom.layout(30, 9.525, 18).inset, 6);
+    final panel = PocketSpacing.automatic.layout(600, 9.525, 20);
+    expect(panel.inset, 15.875);
+    expect(panel.count, 4);
+    expect(
+      panel.inset * 2 + panel.step * (panel.count - 1),
+      closeTo(600, 1e-6),
+    );
+  });
+
+  testWidgets(
+    'Pick a Pocket Hole entry face on the model and place the Kreg pair',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(1300, 840));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final rail = board.copy(size: Vector3(220, 30, 30));
+      final mate = rail.copy(id: 2, origin: Vector3(220, 0, 0));
+      final editor = Editor(Project('Рама', [rail, mate]))
+        ..select(1)
+        ..select(2, multi: true)
+        ..beginConnection(
+          {...defaultFittings, ConnectionClick.plain: ConnectionFitting.pocket},
+          false,
+          32,
+        )
+        ..setView(ViewAngle.front);
+      await t.pumpWidget(NeprostoApp(editor: editor));
+      await t.pumpAndSettle();
+      final drawing = find.byKey(const Key('drawing'));
+      Offset screen(Vector3 p) =>
+          t.getTopLeft(drawing) + editor.camera.project(p, t.getSize(drawing));
+
+      await t.tap(find.byKey(const ValueKey('pocket-pick-face')));
+      await t.pumpAndSettle();
+      expect(editor.pickingPocketFace, isTrue);
+      final facePoint = screen(Vector3(165, 0, 15));
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: facePoint);
+      await mouse.moveTo(facePoint);
+      await t.pumpAndSettle();
+      expect(editor.faceHover?.face, 2);
+      await mouse.removePointer();
+      await t.tapAt(facePoint);
+      await t.pumpAndSettle();
+      expect(editor.pocketFace, (1, 2));
+      expect(editor.pickingPocketFace, isFalse);
+      expect(editor.project.installedConnections, isEmpty);
+
+      final (contact, face) = editor.pocketPlacementFace!;
+      final entry = contact.pocketBase(face) + contact.pocketEntryOffset(face);
+      for (final offset in [7.86, 22.14]) {
+        await t.tapAt(screen(entry + contact.pocketAxis(face) * offset));
+        await t.pumpAndSettle();
+      }
+      final loaded = Project.decode(editor.project.encode());
+      final holes = loaded.byId[1]!.edgeHoles;
+      expect(holes, hasLength(2));
+      expect(loaded.byId[2]!.edgeHoles, isEmpty);
+      expect(holes.map((h) => h.entryFace), [2, 2]);
+      expect(holes[0].offset, closeTo(7.85625, 1e-6));
+      expect(holes[1].offset - holes[0].offset, closeTo(14.2875, 1e-6));
+      expect(holes.first.drills(rail.size).first.entry.y, 0);
+      expect(loaded.installedConnections, hasLength(2));
+      expect(editor.connectionRuler.pitch, 32);
+
+      final menu = find.byKey(const ValueKey('pocket-spacing'));
+      t.widget<MenuChoice<PocketSpacing>>(menu).change(PocketSpacing.custom);
+      await t.pumpAndSettle();
+      final custom = find.byKey(const ValueKey('pocket-custom-spacing'));
+      final text = find.descendant(
+        of: custom,
+        matching: find.byType(EditableText),
+      );
+      await t.enterText(text, '18');
+      await t.pumpAndSettle();
+      expect(editor.pocketCustomStep, 18);
+      t.widget<MenuChoice<PocketSpacing>>(menu).change(PocketSpacing.automatic);
+      await t.pumpAndSettle();
+      t.widget<MenuChoice<PocketSpacing>>(menu).change(PocketSpacing.custom);
+      await t.pumpAndSettle();
+      expect(t.widget<EditableText>(text).controller.text, '18');
+
+      await t.binding.setSurfaceSize(const Size(900, 640));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(editor.project.installedConnections, hasLength(2));
+    },
+  );
+
   testWidgets(
     'Pick a touching pair, assign click sizes, place repeatedly and measure from a new datum',
     (t) async {
@@ -1094,6 +1196,7 @@ void main() {
             datum: null,
             edge: PanelEdge.near,
             kind: EdgeHoleKind.dowel,
+            pocketFaces: null,
             name: '',
             fromEnd: false,
             back: false,

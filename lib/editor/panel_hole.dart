@@ -352,6 +352,7 @@ typedef EdgeHole = ({
   EdgeHoleKind kind,
   String name,
   DrillDatum? datum,
+  ({int joint, int entry})? pocketFaces,
   bool fromEnd,
   bool back,
   double offset,
@@ -364,31 +365,46 @@ const double pocketAngle = math.pi / 12;
 const double pocketPilotDiameter = 3.175;
 
 extension EdgeHoleGeometry on EdgeHole {
+  int get joiningFace => pocketFaces?.joint ?? edge.faceIndex;
+  int get entryFace => pocketFaces?.entry ?? (back ? 5 : 4);
+  int get heightAxis => kind == EdgeHoleKind.pocket ? entryFace ~/ 2 : 2;
+  int get rowAxis => 3 - joiningFace ~/ 2 - heightAxis;
+  double rowLength(Vector3 size) => size[rowAxis];
+  double sectionHeight(Vector3 size) => size[heightAxis];
+  double stockHeight(Vector3 size) =>
+      kind == EdgeHoleKind.pocket && entryFace.isOdd
+      ? sectionHeight(size) - height
+      : height;
+  bool get heightFromFar =>
+      kind == EdgeHoleKind.pocket ? entryFace.isOdd : back;
+
   EdgeHole translate(double along, double z) => (
     edge: edge,
     kind: kind,
     name: name,
+    pocketFaces: pocketFaces,
     datum: kind == EdgeHoleKind.savedFitting && datum != null
         ? (u: datum!.u + along, v: datum!.v + z)
         : datum,
     fromEnd: fromEnd,
     back: back,
     offset: offset + (fromEnd ? -along : along),
-    height: height + z,
+    height: height + (kind == EdgeHoleKind.pocket && entryFace.isOdd ? -z : z),
     diameter: diameter,
     depth: depth,
   );
-  double position(Vector3 size) =>
-      fromEnd ? edge.length(size) - offset : offset;
+  double position(Vector3 size) => fromEnd ? rowLength(size) - offset : offset;
   PanelDrill drill(Vector3 size) {
-    final ax = edge.faceIndex ~/ 2, p = Vector3.zero()..z = height;
-    p[1 - ax] = position(size);
-    p[ax] = edge.atMax ? size[ax] : 0;
+    final face = joiningFace, ax = face ~/ 2;
+    final p = Vector3.zero()
+      ..[heightAxis] = stockHeight(size)
+      ..[rowAxis] = position(size)
+      ..[ax] = face.isOdd ? size[ax] : 0;
     final distance = depth ?? size[ax];
     return PanelDrill(
-      edge.faceIndex,
+      face,
       p,
-      p.clone()..[ax] += edge.atMax ? -distance : distance,
+      p.clone()..[ax] += face.isOdd ? -distance : distance,
       diameter,
       through: depth == null,
     );
@@ -399,26 +415,20 @@ extension EdgeHoleGeometry on EdgeHole {
       yield drill(size);
       return;
     }
-    final normal = edge.faceIndex ~/ 2;
-    final z = height;
-    final entry = Vector3.zero()..z = back ? size.z : 0;
-    entry[1 - normal] = position(size);
-    entry[normal] = edge.atMax
-        ? size[normal] - z / math.tan(pocketAngle)
-        : z / math.tan(pocketAngle);
+    final joint = joiningFace, surface = entryFace;
+    final normal = joint ~/ 2, thickness = surface ~/ 2;
+    final inset = height / math.tan(pocketAngle);
+    final entry = Vector3.zero()
+      ..[thickness] = surface.isOdd ? size[thickness] : 0
+      ..[rowAxis] = position(size)
+      ..[normal] = joint.isOdd ? size[normal] - inset : inset;
     final direction = Vector3.zero()
-      ..[normal] = (edge.atMax ? 1 : -1) * math.cos(pocketAngle)
-      ..z = (back ? -1 : 1) * math.sin(pocketAngle);
+      ..[normal] = (joint.isOdd ? 1 : -1) * math.cos(pocketAngle)
+      ..[thickness] = (surface.isOdd ? -1 : 1) * math.sin(pocketAngle);
     final shoulder = entry + direction * (depth ?? 0);
-    final tip = entry + direction * (z / math.sin(pocketAngle) - 2);
-    yield PanelDrill(back ? 5 : 4, entry, shoulder, diameter, angled: true);
-    yield PanelDrill(
-      back ? 5 : 4,
-      shoulder,
-      tip,
-      pocketPilotDiameter,
-      angled: true,
-    );
+    final tip = entry + direction * (height / math.sin(pocketAngle) - 2);
+    yield PanelDrill(surface, entry, shoulder, diameter, angled: true);
+    yield PanelDrill(surface, shoulder, tip, pocketPilotDiameter, angled: true);
   }
 
   bool fits(Vector3 size) {
@@ -426,19 +436,20 @@ extension EdgeHoleGeometry on EdgeHole {
       final z = height;
       final r = diameter / 2;
       final d = depth;
+      final thickness = sectionHeight(size);
       return d != null &&
           d.isFinite &&
           d > 0 &&
           diameter.isFinite &&
           diameter > pocketPilotDiameter &&
-          z + pocketPilotDiameter / 2 < size.z &&
+          z + pocketPilotDiameter / 2 < thickness &&
           offset >= r &&
-          offset + r <= edge.length(size) &&
+          offset + r <= rowLength(size) &&
           z / math.tan(pocketAngle) + r / math.sin(pocketAngle) <=
-              edge.width(size) &&
+              size[joiningFace ~/ 2] &&
           d * math.sin(pocketAngle) >= r * math.cos(pocketAngle) &&
           d < z / math.sin(pocketAngle) - 2 &&
-          d * math.sin(pocketAngle) + r * math.cos(pocketAngle) <= size.z;
+          d * math.sin(pocketAngle) + r * math.cos(pocketAngle) <= thickness;
     }
     return diameter.isFinite &&
         diameter > 0 &&
@@ -452,11 +463,11 @@ extension EdgeHoleGeometry on EdgeHole {
   double minimumSize(int axis) {
     if (kind == EdgeHoleKind.pocket) {
       final z = height;
-      if (axis == edge.faceIndex ~/ 2) {
+      if (axis == joiningFace ~/ 2) {
         return z / math.tan(pocketAngle) +
             diameter / (2 * math.sin(pocketAngle));
       }
-      if (axis == 2) {
+      if (axis == heightAxis) {
         return math.max(
               height + pocketPilotDiameter / 2,
               (depth ?? 0) * math.sin(pocketAngle) +
@@ -464,6 +475,7 @@ extension EdgeHoleGeometry on EdgeHole {
             ) +
             1e-6;
       }
+      return offset + diameter / 2;
     }
     return axis == 2
         ? height + diameter / 2
@@ -476,6 +488,8 @@ extension EdgeHoleGeometry on EdgeHole {
     if (datum case final p?) 'datum': [p.u, p.v],
     'edge': edge.name,
     'kind': kind.name,
+    if (pocketFaces case final faces?)
+      'pocketFaces': [faces.joint, faces.entry],
     if (name.isNotEmpty) 'name': name,
     if (back) 'back': true,
     'offset': offset,
@@ -497,9 +511,21 @@ extension EdgeHoleGeometry on EdgeHole {
       final depth = json['depth'],
           fromEnd = json['fromEnd'] ?? false,
           back = json['back'] ?? false;
+      final faces = switch (json['pocketFaces']) {
+        [int joint, int entry]
+            when joint >= 0 &&
+                joint < 6 &&
+                entry >= 0 &&
+                entry < 6 &&
+                joint ~/ 2 != entry ~/ 2 =>
+          (joint: joint, entry: entry),
+        _ => null,
+      };
       if (edge != null &&
           kind != null &&
           back is bool &&
+          (json['pocketFaces'] == null ||
+              kind == EdgeHoleKind.pocket && faces != null) &&
           (kind != EdgeHoleKind.pocket || depth != null) &&
           fromEnd is bool &&
           o.isFinite &&
@@ -514,6 +540,7 @@ extension EdgeHoleGeometry on EdgeHole {
           kind: kind,
           name: json['name'] as String? ?? '',
           datum: _readDrillDatum(json['datum']),
+          pocketFaces: faces,
           back: back,
           fromEnd: fromEnd,
           offset: o.toDouble(),

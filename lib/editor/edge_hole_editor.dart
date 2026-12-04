@@ -15,7 +15,7 @@ class _EditEdgeHoleState extends State<_EditEdgeHole> {
   late final offset = LengthEditingController(input, h.offset),
       height = LengthEditingController(input, h.height),
       bit = LengthEditingController(input, h.diameter),
-      depth = _HoleDepth(input, h.depth, h.edge.width(widget.part.size));
+      depth = _HoleDepth(input, h.depth, widget.part.size[h.joiningFace ~/ 2]);
   late bool far = h.fromEnd;
   late DrillDatum? datum = h.datum;
   @override
@@ -32,6 +32,7 @@ class _EditEdgeHoleState extends State<_EditEdgeHole> {
     final pocket = h.kind == EdgeHoleKind.pocket;
     final candidate = (
       edge: h.edge,
+      pocketFaces: h.pocketFaces,
       kind: h.kind,
       name: h.name,
       datum: datum,
@@ -42,17 +43,18 @@ class _EditEdgeHoleState extends State<_EditEdgeHole> {
       diameter: bit.millimeters ?? double.nan,
       depth: depth.millimeters,
     );
-    final length = h.edge.length(widget.part.size);
-    final start = h.edge.alongWidth ? PanelEdge.near : PanelEdge.start;
-    final end = h.edge.alongWidth ? PanelEdge.far : PanelEdge.end;
+    final length = h.rowLength(widget.part.size);
+    final thickness = h.sectionHeight(widget.part.size);
+    String side(int face) => pocket
+        ? drillSideLabel(widget.part, face)
+        : widget.part.bandingEdgeLabel(PanelEdge.values[face]);
+    final start = side(h.rowAxis * 2), end = side(h.rowAxis * 2 + 1);
     final zero = datum == null
-        ? Offset(far ? length : 0, pocket && h.back ? widget.part.size.z : 0)
+        ? Offset(far ? length : 0, pocket && h.heightFromFar ? thickness : 0)
         : Offset(datum!.u, datum!.v);
     final center = Offset(
       candidate.position(widget.part.size),
-      pocket && h.back
-          ? widget.part.size.z - candidate.height
-          : candidate.height,
+      candidate.stockHeight(widget.part.size),
     );
     final issue = depth.blind && depth.millimeters == null
         ? s.connectionDoesNotFit
@@ -73,11 +75,10 @@ class _EditEdgeHoleState extends State<_EditEdgeHole> {
         spacing: 10,
         children: [
           Text(
-            '${widget.part.bandingEdgeLabel(h.edge)} · ${input.format(length)} × ${input.format(widget.part.size.z)} ${input.unit.symbol}',
+            '${side(h.joiningFace)} · ${input.format(length)} × ${input.format(thickness)} ${input.unit.symbol}',
           ),
           LayoutBuilder(
             builder: (_, box) {
-              final thickness = widget.part.size.z;
               final span = math.max(1.0, box.maxWidth - 24);
               final section = Rect.fromLTWH(
                 12,
@@ -127,24 +128,21 @@ class _EditEdgeHoleState extends State<_EditEdgeHole> {
             ),
           DeskSegments(
             far,
-            {
-              false: widget.part.bandingEdgeLabel(start),
-              true: widget.part.bandingEdgeLabel(end),
-            },
+            {false: start, true: end},
             (value) => setState(() {
               if (offset.millimeters case final mm? when far != value) {
-                offset.setMillimeters(h.edge.length(widget.part.size) - mm);
+                offset.setMillimeters(length - mm);
               }
               far = value;
               datum = null;
             }),
           ),
           field(
-            '${s.offset} · ${widget.part.bandingEdgeLabel(far ? end : start)}',
+            '${s.offset} · ${far ? end : start}',
             DraftLengthField(offset, changed),
           ),
           field(
-            '${s.boltFaceOffset} · ${pocket && h.back ? s.faceB : s.faceA}',
+            '${s.boltFaceOffset} · ${pocket ? drillSideLabel(widget.part, h.entryFace) : s.faceA}',
             DraftLengthField(height, changed),
           ),
           Row(

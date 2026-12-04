@@ -79,6 +79,11 @@ class Editor extends ChangeNotifier {
   ConnectionRuler connectionRuler = const ConnectionRuler();
   Map<ConnectionClick, FittingChoice> connectionFittings = defaultFittings;
   bool connectionBack = false;
+  PocketSpacing pocketSpacing = PocketSpacing.automatic;
+  double pocketCustomStep = PocketSpacing.outer.millimeters!;
+  bool pickingPocketFace = false;
+  (int, int)? pocketFace;
+  (int, int)? pocketEditFace;
   bool snapConnectionCenters = true;
   ConnectionMeasure connectionMeasure = ConnectionMeasure.nearest;
   Vector3? connectionRowOrigin;
@@ -106,6 +111,52 @@ class Editor extends ChangeNotifier {
       selectedFitting?.contactIn(selectedContacts) ??
       selectedContacts.where((c) => c.face < 4).firstOrNull ??
       selectedContacts.firstOrNull;
+
+  bool supportsConnection(PartContact contact, FittingChoice choice) =>
+      choice.kind == ConnectionKind.pocket
+      ? selectedContacts.any((c) => c.supports(choice))
+      : contact.supports(choice);
+
+  (PartContact, int)? pocketFaceFor(int part, int face) => selectedContacts
+      .where((c) => c.part.id == part && c.pocketEntryFaces.contains(face))
+      .map((c) => (c, face))
+      .firstOrNull;
+
+  (PartContact, int)? get pocketPlacementFace {
+    if (pocketFace case (final id, final face)) {
+      final picked = pocketFaceFor(id, face);
+      if (picked != null) return picked;
+    }
+    final joints = selectedContacts.where((c) => c.pocketEntryFaces.isNotEmpty);
+    final joint = joints.firstOrNull;
+    if (joint == null) return null;
+    final preferred = connectionBack ? 5 : 4;
+    return (
+      joint,
+      joint.pocketEntryFaces.contains(preferred)
+          ? preferred
+          : joint.pocketEntryFaces.first,
+    );
+  }
+
+  void togglePocketFacePick() {
+    pickingPocketFace = !pickingPocketFace;
+    if (pickingPocketFace) fitRequested = true;
+    faceHover = null;
+    refresh();
+  }
+
+  void selectPocketFace(int part, int face) {
+    if (pocketFaceFor(part, face) == null) return;
+    if (selectedFitting == null) {
+      pocketFace = (part, face);
+      connectionDatum = null;
+      connectionRowOrigin = null;
+    } else {
+      pocketEditFace = (part, face);
+    }
+    togglePocketFacePick();
+  }
 
   bool get canAddConnection => selection.length < 2
       ? project.visibleGeometry.beams.length >= 2
@@ -164,14 +215,19 @@ class Editor extends ChangeNotifier {
       return v / (v.distance < 1e-9 ? 1 : v.distance);
     }
 
-    final u = projected(joint.along), v = projected(joint.across);
+    final pocket = fit.kind == EdgeHoleKind.pocket;
+    final along = pocket
+        ? joint.pocketAxis(fit.pocketEntryFace(project))
+        : joint.along;
+    final u = projected(along), v = projected(joint.across);
     final choice = fit.choice(project, fittingLibrary);
     final twoAxes =
-        joint.isSurface || choice != null && joint.usesBothAxes(choice);
+        !pocket &&
+        (joint.isSurface || choice != null && joint.usesBothAxes(choice));
     // Assign one screen arrow pair to each joint axis, even in an oblique view.
     final horizontalAlong = u.dx.abs() + v.dy.abs() >= u.dy.abs() + v.dx.abs();
     final useAlong = !twoAxes || (arrow.dx != 0) == horizontalAlong;
-    final axis = useAlong ? joint.along : joint.across;
+    final axis = useAlong ? along : joint.across;
     final direction = useAlong ? u : v;
     final dot = arrow.dx * direction.dx + arrow.dy * direction.dy;
     if (dot.abs() > 1e-6) {
@@ -207,12 +263,13 @@ class Editor extends ChangeNotifier {
 
   Map<ConnectionClick, FittingChoice> fittingsFor(PartContact contact) {
     final options = [...ConnectionFitting.values, ...fittingLibrary.templates]
-        .where(contact.supports)
+        .where((f) => supportsConnection(contact, f))
         .where((f) => f is! FittingTemplate || !f.needsDepth)
         .toList();
     FittingChoice resolve(ConnectionClick click) {
       final preferred = preferredFitting(click, contact);
-      if (preferred is ConnectionFitting && contact.supports(preferred)) {
+      if (preferred is ConnectionFitting &&
+          supportsConnection(contact, preferred)) {
         return preferred;
       }
       if (preferred is FittingTemplate) {
@@ -265,6 +322,8 @@ class Editor extends ChangeNotifier {
     }
     tool = Tool.connection;
     selectedFitting = fitting;
+    pocketEditFace = null;
+    pickingPocketFace = false;
     _blockedMove = null;
     if (selectedContact case final joint?) {
       final existing = FittingMove(project, fitting, joint, fitting.position);
@@ -311,6 +370,7 @@ class Editor extends ChangeNotifier {
     bool back,
     double offset, {
     double acrossOffset = 0,
+    (int, int)? pocketEntry,
   }) {
     final contact = selectedContact;
     if (contact == null || !project.installedConnections.contains(fitting)) {
@@ -321,16 +381,20 @@ class Editor extends ChangeNotifier {
       );
     }
     final clean = fitting.removeFrom(project);
+    final target = pocketEntry == null
+        ? null
+        : pocketFaceFor(pocketEntry.$1, pocketEntry.$2)?.$1;
+    final requested = target ?? contact;
     final joint =
         connectionContacts([
-              clean.byId[contact.part.id]!,
-              clean.byId[contact.mate.id]!,
+              clean.byId[requested.part.id]!,
+              clean.byId[requested.mate.id]!,
             ])
             .where(
               (c) =>
-                  c.face == contact.face &&
-                  c.part.id == contact.part.id &&
-                  c.mateFace == contact.mateFace,
+                  c.face == requested.face &&
+                  c.part.id == requested.part.id &&
+                  c.mateFace == requested.mateFace,
             )
             .firstOrNull;
     if (joint == null) {
@@ -340,13 +404,19 @@ class Editor extends ChangeNotifier {
         point: null,
       );
     }
-    final row = joint.rowCenter(choice, back);
-    var pos =
-        fitting.position + joint.along * offset + joint.across * acrossOffset;
-    if (!joint.usesBothAxes(choice)) {
-      pos = pos + joint.across * (row - pos).dot(joint.across);
-    }
-    final replacement = joint.bore(choice, pos, back: back);
+    final entry = choice.kind == ConnectionKind.pocket ? pocketEntry?.$2 : null;
+    final along = entry == null ? joint.along : joint.pocketAxis(entry);
+    final row = entry == null
+        ? joint.rowCenter(choice, back)
+        : joint.pocketRow(entry);
+    final shifted =
+        fitting.position + along * offset + joint.across * acrossOffset;
+    final pos = entry != null
+        ? row + along * (shifted - row).dot(along)
+        : joint.usesBothAxes(choice)
+        ? shifted
+        : shifted + joint.across * (row - shifted).dot(joint.across);
+    final replacement = joint.bore(choice, pos, back: back, pocketFace: entry);
     if (replacement.issue != null) {
       return (project: null, issue: replacement.issue, point: null);
     }
@@ -365,6 +435,9 @@ class Editor extends ChangeNotifier {
   void _leaveConnection() {
     _blockedMove = null;
     selectedFitting = null;
+    pickingPocketFace = false;
+    pocketFace = null;
+    pocketEditFace = null;
     if (_beforeConnection case final saved?) {
       camera = saved.$1;
       selectedView = saved.$2;

@@ -100,6 +100,7 @@ class _DrillSurface {
       edges: [
         (
           edge: PanelEdge.values[index],
+          pocketFaces: null,
           kind: jig.kind,
           name: '',
           datum: datum ?? (u: far ? part.size[u] : 0.0, v: part.size.z / 2),
@@ -727,7 +728,7 @@ class _DrillViewState extends State<_DrillView> with TickerProviderStateMixin {
                                 child: Align(
                                   alignment: Alignment.centerLeft,
                                   child: _DrillBadge(
-                                    '${_drillSideLabel(widget.part, focus)}   ·   ${surface!.u == 0 ? s.length : s.width} Δ ${measure(farFor(focus) ? -delta.dx : delta.dx)}   ·   ${surface.v == 2 ? s.thickness : s.width} Δ ${measure(delta.dy)}${hit?.issue == null ? '' : '   ·   ${hit!.issue}'}',
+                                    '${drillSideLabel(widget.part, focus)}   ·   ${surface!.u == 0 ? s.length : s.width} Δ ${measure(farFor(focus) ? -delta.dx : delta.dx)}   ·   ${surface.v == 2 ? s.thickness : s.width} Δ ${measure(delta.dy)}${hit?.issue == null ? '' : '   ·   ${hit!.issue}'}',
                                     error: hit?.issue != null,
                                     key: const ValueKey('drill-distance'),
                                   ),

@@ -382,6 +382,7 @@ Beam? _withDrill(Beam b, _Bore hole) {
       ? (side ? PanelEdge.end : PanelEdge.start)
       : (side ? PanelEdge.far : PanelEdge.near);
   final EdgeHole h = (
+    pocketFaces: null,
     edge: edge,
     kind: EdgeHoleKind.plain,
     name: '',

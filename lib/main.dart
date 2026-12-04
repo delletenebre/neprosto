@@ -592,6 +592,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         event.logicalKey == LogicalKeyboardKey.escape) {
       if (e.editedDimensionEndpoint != null) {
         e.finishDimensionAnchorEdit();
+      } else if (e.pickingPocketFace) {
+        e.togglePocketFacePick();
       } else {
         e.setTool(
           e.tool == Tool.measure || e.tool == Tool.gap

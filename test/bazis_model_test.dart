@@ -34,6 +34,7 @@ void main() {
         (
           edge: PanelEdge.near,
           kind: EdgeHoleKind.plain,
+          pocketFaces: null,
           name: '',
           datum: null,
           fromEnd: false,

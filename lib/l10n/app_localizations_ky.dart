@@ -405,6 +405,17 @@ class AppLocalizationsKy extends AppLocalizations {
   String get pocketShoulder => 'Баскычка чейинки тереңдик';
 
   @override
+  String get pocketSpacing => 'Борборлордун аралыгы';
+
+  @override
+  String get pocketCustomSpacing => 'Өз кадамы…';
+
+  @override
+  String pocketEdgeInset(String value) {
+    return 'Четтеринен $value';
+  }
+
+  @override
   String get edgeBanding => 'Жээк тасмасы';
 
   @override

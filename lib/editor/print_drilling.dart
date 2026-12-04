@@ -168,19 +168,24 @@ class DrawingParts {
       if (hole.kind == EdgeHoleKind.pocket) {
         final drills = hole.drills(size);
         final entry = drills.first.entry, tip = drills.last.stop;
+        final surface = hole.entryFace, joint = hole.joiningFace;
+        final normal = surface ~/ 2;
+        Offset onFace(Vector3 p) =>
+            Offset(p[normal == 0 ? 1 : 0], p[normal == 2 ? 1 : 2]);
         // Project the edge datum onto the entry face parallel to the inclined bit.
         final z = datum == null
             ? 0.0
-            : (hole.back ? size.z - zero.dy : zero.dy);
+            : (surface.isOdd ? hole.sectionHeight(size) - zero.dy : zero.dy);
         final inset = z / math.tan(pocketAngle);
-        final across = edge.atMax ? edge.width(size) - inset : inset;
+        final origin = Vector3.zero()
+          ..[joint ~/ 2] = joint.isOdd ? size[joint ~/ 2] - inset : inset
+          ..[hole.rowAxis] =
+              datum?.u ?? (hole.fromEnd ? hole.rowLength(size) : 0);
         yield (
-          face: drills.first.face,
-          center: Offset(entry.x, entry.y),
-          pilotTip: Offset(tip.x, tip.y),
-          datum: edge.alongWidth
-              ? Offset(across, zero.dx)
-              : Offset(zero.dx, across),
+          face: surface,
+          center: onFace(entry),
+          pilotTip: onFace(tip),
+          datum: onFace(origin),
           fitting: fitting,
           diameter: hole.diameter,
           depth: hole.depth,

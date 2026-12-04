@@ -7,6 +7,8 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart'
+    show PhosphorIconsRegular;
 
 import 'assembly.dart';
 import 'contact.dart';
@@ -374,6 +376,7 @@ class DrawingViewportState extends State<DrawingViewport> {
       );
     }
     if (down == null &&
+        !e.pickingPocketFace &&
         !_precisionConnection &&
         hoverPosition != null &&
         (e.tool == Tool.connection ||
@@ -673,6 +676,11 @@ class DrawingViewportState extends State<DrawingViewport> {
 
   void hover(Offset pos) {
     hoverPosition = pos;
+    if (e.pickingPocketFace) {
+      e.faceHover = _pocketFaceAt(pos);
+      e.refresh();
+      return;
+    }
     if (e.partToPlace != null) {
       e.refresh();
       return;
@@ -744,6 +752,16 @@ class DrawingViewportState extends State<DrawingViewport> {
       }
     }
     e.refresh();
+  }
+
+  SceneFace? _pocketFaceAt(Offset at) {
+    final face = scene.hit(at);
+    if (face == null ||
+        !face.isOuterFace ||
+        e.pocketFaceFor(face.beam.id, face.face) == null) {
+      return null;
+    }
+    return face;
   }
 
   Anchor? beamPoint(Offset pos) {
@@ -931,6 +949,12 @@ class DrawingViewportState extends State<DrawingViewport> {
 
   void clickTool(Offset pos) {
     if (e.tool == Tool.connection) {
+      if (e.pickingPocketFace) {
+        if (_pocketFaceAt(pos) case final face?) {
+          e.selectPocketFace(face.beam.id, face.face);
+        }
+        return;
+      }
       if (!e.placingConnections) {
         final part = scene.hit(pos)?.beam;
         if (part != null) pickConnectionPart(context, e, part.id);
@@ -1273,6 +1297,7 @@ class DrawingViewportState extends State<DrawingViewport> {
     pressedFitting = null;
     fittingDragDocument = null;
     if (buttons == kPrimaryMouseButton &&
+        !e.pickingPocketFace &&
         !HardwareKeyboard.instance.isSpacePressed &&
         (e.tool == Tool.connection ||
             (e.tool == Tool.select &&
@@ -1281,8 +1306,10 @@ class DrawingViewportState extends State<DrawingViewport> {
       if (hit != null && (!_precisionConnection || hit == e.selectedFitting)) {
         pressedFitting = hit;
         fittingDragDocument = e.project;
-        grabOffset =
-            scene.camera.project(hit.position, size) - ev.localPosition;
+        final anchor = hit.kind == EdgeHoleKind.pocket
+            ? hit.pocketEntryPoint(e.project)
+            : hit.position;
+        grabOffset = scene.camera.project(anchor, size) - ev.localPosition;
         return;
       }
     }
@@ -1758,9 +1785,27 @@ class DrawingViewportState extends State<DrawingViewport> {
           if (contact == null) {
             e.camera.fit(e.framedProject, size);
           } else {
-            e.camera.fitPoints(contact.overlap, size);
-            e.camera.target = (e.selectedFitting?.position ?? contact.center)
-                .clone();
+            final points = [...contact.overlap];
+            if (e.selectedFitting case final fitting?
+                when fitting.kind == EdgeHoleKind.pocket) {
+              points.add(fitting.pocketEntryPoint(e.project));
+            }
+            if (e.pickingPocketFace) {
+              for (final joint in e.selectedContacts) {
+                for (final face in joint.pocketEntryFaces) {
+                  points.addAll(joint.pocketEntryEnds(face));
+                }
+              }
+            } else if (e.pocketPlacementFace case (final joint, final face)
+                when e.connectionFittings[ConnectionClick.plain]?.kind ==
+                    ConnectionKind.pocket) {
+              points.addAll(joint.pocketEntryEnds(face));
+            }
+            e.camera.fitPoints(points, size);
+            if (points.length == contact.overlap.length) {
+              e.camera.target = (e.selectedFitting?.position ?? contact.center)
+                  .clone();
+            }
             e.camera.pan = Offset.zero;
           }
           e.fitRequested = false;
@@ -1807,7 +1852,9 @@ class DrawingViewportState extends State<DrawingViewport> {
           signature = sig;
         }
         if (sceneChanged && hoverPosition != null) {
-          if (e.editedDimensionEndpoint != null) {
+          if (e.pickingPocketFace) {
+            e.faceHover = _pocketFaceAt(hoverPosition!);
+          } else if (e.editedDimensionEndpoint != null) {
             _updateDimensionAnchorHover(hoverPosition!);
           } else if (e.tool == Tool.measure) {
             e.hover = measurePoint(hoverPosition!, e.first);
@@ -1844,7 +1891,7 @@ class DrawingViewportState extends State<DrawingViewport> {
         final drag = _fittingDragAt(hoverPosition);
         final connection =
             drag ??
-            (contact != null
+            (contact != null && !e.pickingPocketFace
                 ? _ConnectionPlacement(
                     scene,
                     contact,

@@ -16,7 +16,7 @@ bool get _precisionConnection =>
 class _ConnectionPlacement {
   _ConnectionPlacement(
     this.scene,
-    this.contact,
+    this.joint,
     this.editor,
     this.pointer, {
     this.inspected,
@@ -25,7 +25,7 @@ class _ConnectionPlacement {
   final InstalledConnection? inspected;
   final bool moving;
   final Scene scene;
-  final PartContact contact;
+  final PartContact joint;
   final Editor editor;
   final Offset? pointer;
   final click = _connectionClick;
@@ -35,15 +35,35 @@ class _ConnectionPlacement {
   late final fitting =
       inspected?.choice(editor.project, editor.fittingLibrary) ??
       editor.connectionFittings[click]!;
-  late final twoAxes = contact.usesBothAxes(fitting);
+  late final pocket = fitting.kind != ConnectionKind.pocket
+      ? null
+      : inspected == null
+      ? editor.pocketPlacementFace
+      : (joint, inspected!.pocketEntryFace(editor.project));
+  PartContact get contact => pocket?.$1 ?? joint;
+  late final along = pocket == null
+      ? contact.along
+      : contact.pocketAxis(pocket!.$2);
+  late final twoAxes = pocket == null && contact.usesBothAxes(fitting);
   late final center = moving && !twoAxes
-      ? contact.center +
-            contact.across *
-                (inspected!.position - contact.center).dot(contact.across)
-      : contact.rowCenter(fitting, editor.connectionBack);
-  late final limits = contact.limits(center, contact.along);
-  late final start = center + contact.along * (limits?.$1 ?? 0);
-  late final end = center + contact.along * (limits?.$2 ?? 0);
+      ? pocket == null
+            ? contact.center +
+                  contact.across *
+                      (inspected!.position - contact.center).dot(contact.across)
+            : inspected!.position
+      : pocket == null
+      ? contact.rowCenter(fitting, editor.connectionBack)
+      : contact.pocketRow(pocket!.$2);
+  late final limits = contact.limits(center, along);
+  late final start = center + along * (limits?.$1 ?? 0);
+  late final end = center + along * (limits?.$2 ?? 0);
+  late final pocketLayout = pocket == null || limits == null
+      ? null
+      : editor.pocketSpacing.layout(
+          limits!.$2 - limits!.$1,
+          ConnectionFitting.pocket.diameter,
+          editor.pocketCustomStep,
+        );
   late final double pitch = editor.connectionRuler.pitch;
   late final Vector3? rowAxis = _rowAxis();
   Vector3? _rowAxis() {
@@ -68,15 +88,29 @@ class _ConnectionPlacement {
         center;
   }
 
-  late final Vector3 base =
-      editor.connectionDatum ??
-      contact.defaultBase(fitting, editor.connectionBack);
+  late final Vector3 base = editor.connectionDatum ?? edgeBase;
+  Vector3 get edgeBase => pocket == null
+      ? contact.defaultBase(fitting, editor.connectionBack)
+      : start;
   Offset screen(Vector3 point) => scene.camera.project(point, scene.size);
+  late final _entryOffset = pocket == null
+      ? Vector3.zero()
+      : inspected == null
+      ? contact.pocketEntryOffset(pocket!.$2)
+      : inspected!.pocketEntryPoint(editor.project) - inspected!.position;
+  Offset rowScreen(Vector3 point) => screen(point + _entryOffset);
+  bool get rowVisible =>
+      pocket == null ||
+      inspected != null ||
+      contact.part
+              .faceNormal(pocket!.$2)
+              .dot(scene.camera.towardEye(center + _entryOffset)) >
+          .015;
 
   /// Project the mouse onto an edge centreline in screen space, correcting
   /// the interpolation for perspective. A broad face uses both coordinates.
   Vector3? pick(Offset? at, {bool choosingDatum = false}) {
-    if (at == null || limits == null) return null;
+    if (at == null || limits == null || !rowVisible) return null;
     final axis = choosingDatum ? null : rowAxis;
     if (twoAxes &&
         axis == null &&
@@ -88,25 +122,25 @@ class _ConnectionPlacement {
     final rowLimits = axis == null ? null : contact.limits(rowOrigin, axis);
     final from = rowLimits == null ? start : rowOrigin + axis! * rowLimits.$1;
     final to = rowLimits == null ? end : rowOrigin + axis! * rowLimits.$2;
-    final a = screen(from), b = screen(to), line = b - a;
+    final a = rowScreen(from), b = rowScreen(to), line = b - a;
     if (line.distanceSquared < 4) return null;
     final delta = at - a;
     final fraction =
         (delta.dx * line.dx + delta.dy * line.dy) / line.distanceSquared;
     final t = moving ? fraction : fraction.clamp(0.0, 1.0);
-    final polygon = Path()
-      ..addPolygon(contact.overlap.map(screen).toList(), true);
-    if (!moving &&
-        (at - (a + line * t)).distance > 14 &&
-        !polygon.contains(at)) {
-      return null;
+    if (!moving && (at - (a + line * t)).distance > 14) {
+      if (pocket != null ||
+          !(Path()..addPolygon(contact.overlap.map(screen).toList(), true))
+              .contains(at)) {
+        return null;
+      }
     }
     if (choosingDatum) {
       if ((at - a).distance <= 8) return from;
       if ((at - b).distance <= 8) return to;
     }
-    final f0 = scene.camera.projectionFactor(from),
-        f1 = scene.camera.projectionFactor(to);
+    final f0 = scene.camera.projectionFactor(from + _entryOffset),
+        f1 = scene.camera.projectionFactor(to + _entryOffset);
     return from + (to - from) * (t * f1 / ((1 - t) * f0 + t * f1));
   }
 
@@ -118,14 +152,10 @@ class _ConnectionPlacement {
     ConnectionMeasure.nearest when raw != null =>
       nearestTo(raw!, installed: false) ??
           (moving ? inspected!.position : base),
-    ConnectionMeasure.edges => contact.defaultBase(
-      fitting,
-      editor.connectionBack,
-    ),
+    ConnectionMeasure.edges => edgeBase,
     _ => base,
   };
-  Vector3 onRow(Vector3 p) =>
-      center + contact.along * (p - center).dot(contact.along);
+  Vector3 onRow(Vector3 p) => center + along * (p - center).dot(along);
   late final Vector3 guideStart = twoAxes ? fineOrigin : onRow(fineOrigin);
   late final int octant = twoAxes && raw != null
       ? (math.atan2(
@@ -140,7 +170,7 @@ class _ConnectionPlacement {
     final delta = p - guideStart;
     final input = editor.lengthInput;
     if (!twoAxes) {
-      return guideStart + contact.along * input.round(delta.dot(contact.along));
+      return guideStart + along * input.round(delta.dot(along));
     }
     if (!lockAngle && editor.connectionMeasure == ConnectionMeasure.edges) {
       return WorkPlane(
@@ -164,6 +194,20 @@ class _ConnectionPlacement {
     if (p == null) return null;
     if (precise) return fineTarget(p);
     final custom = editor.connectionDatum != null;
+    if (pocketLayout case final layout?) {
+      final distance = (p - start).dot(along);
+      if (custom) {
+        final offset = (p - base).dot(along);
+        return onRow(base) +
+            along * ((offset / layout.step).round() * layout.step);
+      }
+      if (layout.count == 0) return null;
+      final index = ((distance - layout.inset) / layout.step).round().clamp(
+        0,
+        layout.count - 1,
+      );
+      return start + along * (layout.inset + index * layout.step);
+    }
     double snap(Vector3 axis) {
       if (rowAxis != null && axis != rowAxis) return 0;
       final d = (p - base).dot(axis);
@@ -194,7 +238,7 @@ class _ConnectionPlacement {
       return stepOffset;
     }
 
-    final result = p + contact.along * snap(contact.along);
+    final result = p + along * snap(along);
     if (twoAxes) result.add(contact.across * snap(contact.across));
     return result;
   }
@@ -202,7 +246,12 @@ class _ConnectionPlacement {
   late final point = _target();
   late final drilling = point == null
       ? null
-      : contact.bore(fitting, point!, back: editor.connectionBack);
+      : contact.bore(
+          fitting,
+          point!,
+          back: editor.connectionBack,
+          pocketFace: pocket?.$2,
+        );
   late final FittingMove? move = moving && point != null
       ? FittingMove(editor.project, inspected!, contact, point!)
       : null;
@@ -224,7 +273,7 @@ class _ConnectionPlacement {
   }
 
   double distance(Vector3 a, Vector3 b) =>
-      twoAxes ? a.distanceTo(b) : (a - b).dot(contact.along).abs();
+      twoAxes ? a.distanceTo(b) : (a - b).dot(along).abs();
   Vector3? nearestTo(Vector3 p, {required bool installed}) {
     final marks = contact.marks.where(
       (m) =>
@@ -238,7 +287,7 @@ class _ConnectionPlacement {
 
   List<String> measurements(Vector3 at, {bool installed = false}) {
     final edges = [
-      for (final axis in [contact.along, if (twoAxes) contact.across])
+      for (final axis in [along, if (twoAxes) contact.across])
         if (contact.limits(at, axis) case final bounds?) ...[
           formatDistance(bounds.$1.abs()),
           formatDistance(bounds.$2.abs()),
@@ -267,22 +316,34 @@ class _ConnectionScalePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final contact = view.contact;
+    if (!view.rowVisible) return;
     final outline = Path()
       ..addPolygon(contact.overlap.map(view.screen).toList(), true);
-    canvas.drawPath(
-      outline,
-      Paint()..color = colors.accent.withValues(alpha: .05),
-    );
     final pen = Paint()
       ..color = colors.accent.withValues(alpha: .65)
       ..strokeWidth = 1
       ..style = PaintingStyle.stroke;
-    canvas.drawPath(outline, pen);
-    final start = view.screen(view.start), end = view.screen(view.end);
+    if (view.pocket == null) {
+      canvas.drawPath(
+        outline,
+        Paint()..color = colors.accent.withValues(alpha: .05),
+      );
+      canvas.drawPath(outline, pen);
+    }
+    final start = view.rowScreen(view.start), end = view.rowScreen(view.end);
     if (!view.twoAxes) {
       canvas.drawLine(start, end, pen);
       final axis = end - start;
-      if (axis.distance > 2) {
+      if (view.pocketLayout case final layout?) {
+        final stride = math.max(
+          1,
+          (8 * layout.count / math.max(1, axis.distance)).ceil(),
+        );
+        for (var i = 0; i < layout.count; i += stride) {
+          final at = view.start + view.along * (layout.inset + i * layout.step);
+          canvas.drawCircle(view.rowScreen(at), 3, pen);
+        }
+      } else if (axis.distance > 2) {
         final normal = Offset(-axis.dy, axis.dx) / axis.distance;
         final origin =
             (view.base - view.start).dot(contact.along) +
@@ -318,7 +379,9 @@ class _ConnectionScalePainter extends CustomPainter {
         );
       }
     }
-    if (view.editor.snapConnectionCenters && !view.precise) {
+    if (view.pocket == null &&
+        view.editor.snapConnectionCenters &&
+        !view.precise) {
       for (final axis in [contact.along, if (view.twoAxes) contact.across]) {
         final other = axis == contact.along ? contact.across : contact.along;
         final interval = contact.limits(view.center, other);
@@ -335,7 +398,7 @@ class _ConnectionScalePainter extends CustomPainter {
       }
       canvas.drawCircle(view.screen(view.center), 3, pen);
     }
-    final base = view.screen(view.base);
+    final base = view.rowScreen(view.base);
     canvas.drawRect(
       Rect.fromCenter(center: base, width: 8, height: 8),
       Paint()..color = colors.field,
@@ -344,7 +407,7 @@ class _ConnectionScalePainter extends CustomPainter {
     if (p == null || view.editor.selectedFitting != null && !view.moving) {
       return;
     }
-    final at = view.screen(p);
+    final at = view.rowScreen(p);
     if (view.lockAngle) {
       final origin = view.screen(view.guideStart);
       canvas.drawLine(origin, at, pen);
@@ -446,8 +509,8 @@ class _ConnectionDimensionPainter extends CustomPainter {
     final measured = selected?.position ?? p;
     final occupied = <Rect>[if (fittingLabel() case final r?) r.inflate(3)];
     void dimension(Vector3 p, Vector3 near) {
-      final previous = view.screen(near);
-      final at = view.screen(p);
+      final previous = view.rowScreen(near);
+      final at = view.rowScreen(p);
       final span = at - previous;
       if (span.distance >= 1) {
         var normal = Offset(-span.dy, span.dx) / span.distance;
@@ -520,10 +583,7 @@ class _ConnectionDimensionPainter extends CustomPainter {
         case ConnectionMeasure.datum:
           dimension(measured, view.twoAxes ? view.base : view.onRow(view.base));
         case ConnectionMeasure.edges:
-          for (final axis in [
-            contact.along,
-            if (view.twoAxes) contact.across,
-          ]) {
+          for (final axis in [view.along, if (view.twoAxes) contact.across]) {
             final span = contact.limits(measured, axis);
             if (span == null) continue;
             dimension(measured, measured + axis * span.$1);
@@ -681,7 +741,9 @@ class _ConnectionModeBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.strings;
-    final title = moving
+    final title = editor.pickingPocketFace
+        ? s.selectWorkPlaneFace
+        : moving
         ? s.movingFitting
         : editor.selectedFitting != null
         ? s.editConnectionTitle
@@ -708,6 +770,19 @@ class _ConnectionModeBar extends StatelessWidget {
                 color: EditorPalette.onHighlight,
               ),
             ),
+            if (!inspectorVisible &&
+                (editor.selectedFitting?.kind == EdgeHoleKind.pocket ||
+                    editor.selectedFitting == null &&
+                        editor.placingConnections &&
+                        editor.connectionFittings.values.any(
+                          (f) => f.kind == ConnectionKind.pocket,
+                        )))
+              DeskIcon(
+                PhosphorIconsRegular.crosshair,
+                s.drillingFace,
+                editor.togglePocketFacePick,
+                active: editor.pickingPocketFace,
+              ),
             if (!inspectorVisible)
               DeskIcon(
                 Icons.tune,
