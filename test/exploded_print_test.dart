@@ -40,6 +40,7 @@ class _PrintPreview extends PrintingPlatform {
     bool usePrinterSettings,
     OutputType outputType,
     bool forceCustomPrintPaper,
+    bool windowsModernDialog,
   ) async {
     document = await onLayout(format);
     expect(identical(document, await onLayout(format)), isTrue);
