@@ -429,9 +429,8 @@ class _MoveContact extends Contact {
         final a = _stockEnds(moving.stock, moved, planeNormal, across);
         final b = _stockEnds(fixed.stock, reference, planeNormal, across);
         if (a != null && b != null) {
-          span = datum == MoveDatum.outer
-              ? (a.$1 + offset, b.$2)
-              : ((a.$1 + a.$2) * .5 + offset, (b.$1 + b.$2) * .5);
+          final (from, to) = datum.between(a, b);
+          span = (from + offset, to);
         }
       }
     }

@@ -3103,18 +3103,13 @@ void main() {
     final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer();
     addTearDown(mouse.removePointer);
+    final toggle = find.byKey(const ValueKey('show-dimensions'));
     for (final byDefault in [false, true]) {
-      final toggle = find.byTooltip(
-        byDefault ? 'Показать размеры' : 'Скрыть размеры',
-      );
       await t.tap(toggle);
       await t.pumpAndSettle();
       expect(e.dimensionsByDefault, byDefault);
       expect(labels().isNotEmpty, byDefault);
-      expect(
-        find.byTooltip(byDefault ? 'Скрыть размеры' : 'Показать размеры'),
-        findsOneWidget,
-      );
+      expect(t.widget<Semantics>(toggle).properties.toggled, byDefault);
       await t.sendKeyEvent(LogicalKeyboardKey.keyD);
       await t.pumpAndSettle();
       expect(labels(), unorderedEquals(StockAxis.values));
@@ -3197,5 +3192,51 @@ void main() {
       await t.sendKeyUpEvent(LogicalKeyboardKey.tab);
       expect(t.widget<EditableText>(field).focusNode.hasFocus, false);
     },
+  );
+
+  testWidgets(
+    'Holding Tab and an arrow keeps moving the selected part without moving focus',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(1300, 820));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final e = Editor(Project.bench())
+        ..setView(ViewAngle.front)
+        ..dimensionsByDefault = false
+        ..select(1);
+      final start = e.single!.origin.z;
+      await t.pumpWidget(NeprostoApp(editor: e));
+      await t.pumpAndSettle();
+      final focus = FocusManager.instance.primaryFocus!;
+
+      await t.sendKeyDownEvent(LogicalKeyboardKey.tab);
+      await t.sendKeyDownEvent(LogicalKeyboardKey.arrowUp);
+      await t.pump();
+      expect(e.dimensionsVisible, isTrue);
+      expect(e.single!.origin.z, start + 1);
+
+      for (final steps in [2, 3, 4]) {
+        await t.sendKeyRepeatEvent(LogicalKeyboardKey.arrowUp);
+        await t.pump();
+        expect(FocusManager.instance.primaryFocus, same(focus));
+        expect(e.single!.origin.z, start + steps);
+        expect(e.dimensionsVisible, isTrue);
+      }
+
+      await t.sendKeyUpEvent(LogicalKeyboardKey.tab);
+      await t.sendKeyRepeatEvent(LogicalKeyboardKey.arrowUp);
+      await t.pump();
+      expect(e.dimensionsVisible, isFalse);
+      expect(e.single!.origin.z, start + 5);
+
+      await t.sendKeyUpEvent(LogicalKeyboardKey.arrowUp);
+      await t.pumpAndSettle();
+      expect(e.selection, {1});
+      expect(e.single!.origin.z, start + 5);
+      expect(FocusManager.instance.primaryFocus, same(focus));
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+    }),
   );
 }

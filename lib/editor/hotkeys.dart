@@ -57,6 +57,12 @@ enum Command {
   final LogicalKeyboardKey? alias;
   final bool primary, shift, alt;
   Chord get standard => (key: key, primary: primary, shift: shift, alt: alt);
+
+  bool get movesByStep => switch (this) {
+    Command.left || Command.right || Command.up || Command.down => true,
+    _ => false,
+  };
+
   String get label => switch (this) {
     Command.add => editorStrings.newPart,
     Command.addWithDimensions => editorStrings.newPartWithDimensions,

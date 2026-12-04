@@ -115,17 +115,18 @@ class AssemblyResize {
   AssemblyResize(this.project, [this.error]);
 }
 
-// Reserve spans occupied by rigid cross-sections. Scale only the intervals
-// between them so a rail ending at a post face still ends at that same face.
-AssemblyResize resizeAssembly(
-  Project project,
-  Set<int> ids,
-  Vector3 direction,
-  double target, {
-  LengthUnit? displayUnit,
-}) {
-  final spans = <({Beam beam, double lo, double hi, int dim})>[];
-  for (final b in project.beams.where((b) => ids.contains(b.id))) {
+typedef _PartSpan = ({Beam beam, double lo, double hi, int dim});
+
+({
+  List<_PartSpan> spans,
+  List<({double lo, double hi})> intervals,
+  double start,
+  double extent,
+  double fixed,
+  double free,
+})? _assemblySpan(Iterable<Beam> members, Vector3 direction) {
+  final spans = <_PartSpan>[];
+  for (final b in members) {
     final coords = b.corners.map((p) => p.dot(direction));
     final basis = [b.along, b.across, b.up];
     final dim = basis.indexWhere((n) => n.dot(direction).abs() > 1 - 1e-7);
@@ -136,7 +137,7 @@ AssemblyResize resizeAssembly(
       dim: dim,
     ));
   }
-  if (spans.isEmpty) return AssemblyResize(project);
+  if (spans.isEmpty) return null;
   final start = spans.map((s) => s.lo).reduce(math.min),
       end = spans.map((s) => s.hi).reduce(math.max);
   final rigid =
@@ -155,7 +156,30 @@ AssemblyResize resizeAssembly(
   }
   final fixed = intervals.fold(0.0, (a, b) => a + b.hi - b.lo);
   final free = end - start - fixed;
-  if ((target - (end - start)).abs() < 1e-7) return AssemblyResize(project);
+  return (spans: spans, intervals: intervals, start: start,
+      extent: end - start, fixed: fixed, free: free);
+}
+
+bool canResizeAssembly(Iterable<Beam> members, Vector3 direction) =>
+    (_assemblySpan(members, direction)?.free ?? 0) >= 1e-6;
+
+// Reserve spans occupied by rigid cross-sections. Scale only the intervals
+// between them so a rail ending at a post face still ends at that same face.
+AssemblyResize resizeAssembly(
+  Project project,
+  Set<int> ids,
+  Vector3 direction,
+  double target, {
+  LengthUnit? displayUnit,
+}) {
+  final plan = _assemblySpan(
+    project.beams.where((b) => ids.contains(b.id)),
+    direction,
+  );
+  if (plan == null || (target - plan.extent).abs() < 1e-7) {
+    return AssemblyResize(project);
+  }
+  final (:spans, :intervals, :start, :fixed, :free, extent: _) = plan;
   if (free < 1e-6) {
     return AssemblyResize(project, editorStrings.fixedDimensionsFillSpan);
   }

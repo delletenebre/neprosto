@@ -3,7 +3,9 @@ import '../l10n/strings.dart';
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'contact.dart';
 import 'model.dart';
+import 'positioning.dart';
 import 'step.dart';
 
 class WorkPlane {
@@ -560,7 +562,7 @@ class Scene {
   final Size size;
   final List<SceneFace> faces = [];
   Set<int> _clearanceSelection = {};
-  List<Dimension> _clearances = const [];
+  final _clearances = <MoveDatum, List<Dimension>>{};
 
   Set<int> _completeGroups(Set<int> selection) {
     final groups = <int>{for (final id in selection) ?project.byId[id]?.group};
@@ -581,13 +583,24 @@ class Scene {
     );
   }
 
-  List<Dimension> clearancesFor(Set<int> selection) {
+  List<Dimension> clearancesFor(
+    Set<int> selection, {
+    MoveDatum datum = MoveDatum.inner,
+  }) {
     if (selection.length < 2) return const [];
-    if (_clearanceSelection.length == selection.length &&
-        _clearanceSelection.containsAll(selection)) {
-      return _clearances;
+    if (_clearanceSelection.length != selection.length ||
+        !_clearanceSelection.containsAll(selection)) {
+      _clearanceSelection = Set.of(selection);
+      _clearances
+        ..clear()
+        ..[MoveDatum.inner] = _measureClearances(selection);
     }
-    _clearanceSelection = Set.of(selection);
+    return _clearances[datum] ??= _clearances[MoveDatum.inner]!
+        .map((gap) => _clearanceAtDatum(gap, datum))
+        .toList();
+  }
+
+  List<Dimension> _measureClearances(Set<int> selection) {
     final parts = selection.map((id) => project.byId[id]).nonNulls.toList();
     final groups = _completeGroups(selection);
     final groupOwners = <int, int>{}, owners = <int, int>{};
@@ -600,7 +613,7 @@ class Scene {
       owners[part.id] = owner;
       (assemblies[owner] ??= []).add(part);
     }
-    if (assemblies.length < 2) return _clearances = const [];
+    if (assemblies.length < 2) return const [];
 
     final seen = <(int, int), List<Vector3>>{};
     bool addSide(Dimension gap) {
@@ -627,7 +640,28 @@ class Scene {
         }
       }
     }
-    return _clearances = result;
+    return result;
+  }
+
+  Dimension _clearanceAtDatum(Dimension gap, MoveDatum datum) {
+    final first = project.byId[gap.a.beam]!, second = project.byId[gap.b.beam]!;
+    final direction = first.faceNormal(gap.a.face!);
+    (Vector3, Vector3) ends(Beam part, Vector3 point) {
+      final extent = span(part, direction), at = point.dot(direction);
+      return (
+        point + direction * (extent.lo - at),
+        point + direction * (extent.hi - at),
+      );
+    }
+
+    final (from, to) = datum.between(
+      ends(first, gap.a.point),
+      ends(second, gap.b.point),
+    );
+    return Dimension(
+      Anchor(from, first.id, 0, first.localAt(from), gap.a.label),
+      Anchor(to, second.id, 0, second.localAt(to), gap.b.label),
+    );
   }
 
   Scene(Project document, this.camera, this.size, {LengthInput? input})
@@ -636,11 +670,9 @@ class Scene {
       project = document.visibleGeometry {
     camera.includeDepth(project.beams.expand((b) => b.corners));
     for (final b in project.beams) {
-      final corners = b.corners;
-      final normals = List.generate(6, b.faceNormal);
       if (b.rabbets.isNotEmpty) {
         for (final surface in b.profileFaces) {
-          final normal = normals[surface.face];
+          final normal = b.faceNormal(surface.face);
           if (normal.dot(camera.towardEye(b.pointAt(surface.local.first))) <
               1e-6) {
             continue;
@@ -661,26 +693,27 @@ class Scene {
         }
         continue;
       }
-      for (var i = 0; i < 6; i++) {
-        if (normals[i].dot(camera.towardEye(corners[faceCorners[i].first])) <
-            1e-6) {
-          continue;
-        }
-        final world = [for (final k in faceCorners[i]) corners[k]];
-        faces.add(
-          SceneFace(
-            b,
-            i,
-            world,
-            [for (final p in world) camera.project(p, size)],
-            normals[i],
-            camera,
-            size,
-          ),
-        );
-      }
+      faces.addAll(boxFaces(b));
     }
     _order();
+  }
+
+  Iterable<SceneFace> boxFaces(Beam box) sync* {
+    final corners = box.corners;
+    for (var i = 0; i < 6; i++) {
+      final world = [for (final k in faceCorners[i]) corners[k]];
+      final normal = box.faceNormal(i);
+      if (normal.dot(camera.towardEye(world.first)) < 1e-6) continue;
+      yield SceneFace(
+        box,
+        i,
+        world,
+        [for (final p in world) camera.project(p, size)],
+        normal,
+        camera,
+        size,
+      );
+    }
   }
 
   // Order overlapping faces by their depths on the same viewing ray. Sorting
@@ -763,11 +796,15 @@ class Scene {
     return null;
   }
 
-  ResizeEdge? edgeAt(Offset pos, {required SceneFace? surface}) {
+  ResizeEdge? edgeAt(
+    Offset pos, {
+    required SceneFace? surface,
+    Iterable<SceneFace>? candidates,
+  }) {
     const radius = 7.0;
     ResizeEdge? nearest;
     var distance = radius * radius;
-    for (final f in surface == null ? faces.reversed : [surface]) {
+    for (final f in surface == null ? candidates ?? faces.reversed : [surface]) {
       if (!f.bounds.inflate(radius).contains(pos)) continue;
       for (var i = 0; i < f.points.length; i++) {
         final edge = ResizeEdge(f, i);

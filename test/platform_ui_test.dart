@@ -763,8 +763,15 @@ void main() {
       Finder control(String label) =>
           find.descendant(of: bar, matching: find.byTooltip(label));
       final magnet = control('Магнит при перемещении');
-      final dimensions = control('Скрыть размеры');
+      final dimensions = find.byKey(const ValueKey('show-dimensions'));
       final connections = find.byKey(const ValueKey('show-connections'));
+      final mac = defaultTargetPlatform == TargetPlatform.macOS;
+      final dimensionsTip = [
+        'Скрыть размеры',
+        'Tab — внутренний зазор',
+        '${mac ? '⌥Tab' : 'Alt+Tab'} — внешний зазор',
+        '${mac ? '⇧⌥Tab' : 'Shift+Alt+Tab'} — расстояние между центрами',
+      ].join('\n');
 
       for (final width in [1380.0, 880.0, 790.0]) {
         await t.binding.setSurfaceSize(Size(width, 800));
@@ -833,7 +840,7 @@ void main() {
       await mouse.addPointer();
       for (final (button, label) in [
         (magnet, 'Магнит при перемещении'),
-        (dimensions, 'Скрыть размеры'),
+        (dimensions, dimensionsTip),
       ]) {
         final text = find.text(label);
         final count = text.evaluate().length;
@@ -841,6 +848,10 @@ void main() {
         await t.pump(const Duration(milliseconds: 400));
         await t.pumpAndSettle();
         expect(text, findsNWidgets(count + 1));
+        const surface = Rect.fromLTWH(0, 0, 790, 800);
+        final tipBounds = t.getRect(text.last);
+        expect(surface.contains(tipBounds.topLeft), isTrue);
+        expect(surface.contains(tipBounds.bottomRight), isTrue);
       }
       await mouse.removePointer();
     },

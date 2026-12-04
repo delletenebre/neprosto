@@ -470,6 +470,7 @@
   "redoAction": "Redo action",
   "showHideDimensions": "Show / hide dimensions",
   "showDimensions": "Show dimensions",
+  "dimensionGapShortcuts": "{inner} — inner gap\n{outer} — outer gap\n{centers} — center-to-center distance",
   "floor": "Floor",
   "partOffsets": "Offsets",
   "xFromLeft": "X · from left",

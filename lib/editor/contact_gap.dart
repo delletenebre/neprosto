@@ -1,6 +1,19 @@
 part of 'contact.dart';
 
-enum MoveDatum { inner, outer, centers }
+enum MoveDatum {
+  inner,
+  outer,
+  centers;
+
+  (Vector3, Vector3) between(
+    (Vector3, Vector3) first,
+    (Vector3, Vector3) second,
+  ) => switch (this) {
+    inner => (first.$2, second.$1),
+    outer => (first.$1, second.$2),
+    centers => ((first.$1 + first.$2) * .5, (second.$1 + second.$2) * .5),
+  };
+}
 
 typedef MoveMeasurements = ({
   MoveDatum datum,

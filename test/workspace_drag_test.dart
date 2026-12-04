@@ -116,6 +116,27 @@ void main() {
     final gap = painter().selectionClearances.single;
     expect({gap.a.beam, gap.b.beam}, {lower.id, upper.id});
     expect([gap.a.point.z, gap.b.point.z], unorderedEquals([40, 120]));
+
+    await t.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await t.pump();
+    final outer = painter().selectionClearances.single;
+    expect(outer.clearance, isFalse);
+    expect({outer.a.beam, outer.b.beam}, {lower.id, upper.id});
+    expect([outer.a.point.z, outer.b.point.z], unorderedEquals([24, 136]));
+    await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await t.pump();
+    final centers = painter().selectionClearances.single;
+    expect({centers.a.beam, centers.b.beam}, {lower.id, upper.id});
+    expect([centers.a.point.z, centers.b.point.z], unorderedEquals([32, 128]));
+    expect(centers.length(project), 96);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await t.pump();
+    expect(painter().selectionClearances.single.length(project), 112);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await t.pump();
+    expect(painter().selectionClearances.single.clearance, isTrue);
+    expect(painter().selectionClearances.single.length(project), 80);
+
     e.select(4, multi: true);
     await t.pump();
     expect(
@@ -131,13 +152,34 @@ void main() {
     await t.sendKeyUpEvent(LogicalKeyboardKey.tab);
     await t.pump();
     expect(painter().selectionClearances, isEmpty);
+
+    await t.sendKeyDownEvent(LogicalKeyboardKey.altRight);
+    await t.pump();
+    expect(painter().selectionClearances, isEmpty);
+    await t.sendKeyDownEvent(LogicalKeyboardKey.tab);
+    await t.pump();
+    expect(painter().selectionClearances.single.length(project), 112);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.tab);
+    await t.pump();
+    expect(painter().selectionClearances, isEmpty);
+
+    await t.sendKeyDownEvent(LogicalKeyboardKey.shiftRight);
+    await t.sendKeyDownEvent(LogicalKeyboardKey.tab);
+    await t.pump();
+    expect(painter().selectionClearances.single.length(project), 96);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.altRight);
+    await t.pump();
+    expect(painter().selectionClearances.single.length(project), 80);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.shiftRight);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.tab);
     expect(e.project, same(project));
+    expect(e.canUndo, isFalse);
   });
 
   testWidgets('Automatic dimensions and gaps treat each shelf as an assembly', (
     t,
   ) async {
-    await t.binding.setSurfaceSize(const Size(1360, 840));
+    await t.binding.setSurfaceSize(const Size(960, 720));
     addTearDown(() => t.binding.setSurfaceSize(null));
     final lower = board.copy(group: 1, origin: Vector3(0, 0, 20));
     final upper = board.copy(id: 3, group: 2, origin: Vector3(0, 0, 124));
@@ -145,7 +187,11 @@ void main() {
       lower,
       lower.copy(id: 2, origin: Vector3(90, 0, 20)),
       upper,
-      upper.copy(id: 4, origin: Vector3(90, 0, 120)),
+      upper.copy(
+        id: 4,
+        origin: Vector3(105, 0, 120),
+        size: Vector3(80, 40, 24),
+      ),
       lower.copy(id: 5, hidden: true, origin: Vector3(180, 0, 20)),
       board.copy(id: 6, origin: Vector3(0, 0, 182)),
     ]);
@@ -176,6 +222,22 @@ void main() {
     expect(gaps(), [84]);
     final gap = painter().selectionClearances.single;
     expect({gap.a.beam, gap.b.beam}, {2, 4});
+
+    await t.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await t.pump();
+    expect(gaps(), [124]);
+    final outer = painter().selectionClearances.single;
+    expect({outer.a.beam, outer.b.beam}, {2, 4});
+    await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await t.pump();
+    expect(gaps(), [104]);
+    final centers = painter().selectionClearances.single;
+    expect({centers.a.beam, centers.b.beam}, {2, 4});
+    expect(centers.a.point.x, closeTo(centers.b.point.x, 1e-7));
+    await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await t.pump();
+    expect(gaps(), [84]);
 
     editor.select(6, multi: true);
     await t.pump();

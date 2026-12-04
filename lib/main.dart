@@ -579,13 +579,15 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         return KeyEventResult.handled;
       }
     }
-    if (event is! KeyDownEvent ||
+    final initialPress = event is KeyDownEvent;
+    if ((!initialPress && event is! KeyRepeatEvent) ||
         event.synthesized ||
         ModalRoute.of(context)?.isCurrent != true) {
       return KeyEventResult.ignored;
     }
     final hasProject = active != null;
-    if (hasProject &&
+    if (initialPress &&
+        hasProject &&
         (!editingText || e.tool == Tool.align) &&
         event.logicalKey == LogicalKeyboardKey.escape) {
       e.setTool(
@@ -593,7 +595,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       );
       return KeyEventResult.handled;
     }
-    if (hasProject &&
+    if (initialPress &&
+        hasProject &&
         e.canApplyRotation &&
         !editingText &&
         const [
@@ -605,8 +608,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     }
     final chord = chordFor(event);
     if (chord == null) return KeyEventResult.ignored;
-    final command = e.hotkeys.commandFor(chord);
+    final dimensionsShortcut = e.hotkeys[Command.dimensions];
+    final command =
+        e.hotkeys.commandFor(chord) ??
+        (chord.alt &&
+                chord.key == dimensionsShortcut.key &&
+                chord.primary == dimensionsShortcut.primary &&
+                (chord.shift || !dimensionsShortcut.shift)
+            ? Command.dimensions
+            : null);
     if (command == null ||
+        (!initialPress && !command.movesByStep) ||
         (editingText &&
             !(chord.primary &&
                 (command == Command.save ||
@@ -788,13 +800,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           Command.stopRight,
           Command.stopUp,
         }.contains(command);
-        final untilStop = {
-          Command.stopLeft,
-          Command.stopRight,
-          Command.stopUp,
-          Command.stopDown,
-        }.contains(command);
-        e.shift(horizontal ? 0 : 1, positive ? 1 : -1, untilStop: untilStop);
+        e.shift(
+          horizontal ? 0 : 1,
+          positive ? 1 : -1,
+          untilStop: !command.movesByStep,
+        );
     }
     return true;
   }
@@ -1754,6 +1764,23 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   Widget viewportToolbar() {
     final s = context.strings;
     final showDimensions = e.dimensionsByDefault;
+    final dimensionsShortcut = e.hotkeys[Command.dimensions];
+    String gapShortcut({bool alt = false, bool shift = false}) => (
+      key: dimensionsShortcut.key,
+      primary: dimensionsShortcut.primary,
+      shift: shift,
+      alt: alt,
+    ).label;
+    final dimensionsTip = [
+      showDimensions ? s.hideDimensions : s.showDimensions,
+      if (dimensionsShortcut.alt || dimensionsShortcut.shift)
+        s.hold(dimensionsShortcut.label),
+      s.dimensionGapShortcuts(
+        gapShortcut(),
+        gapShortcut(alt: true),
+        gapShortcut(alt: true, shift: true),
+      ),
+    ].join('\n');
 
     Widget group(List<Widget> controls, {double spacing = 2}) => Wrap(
       spacing: spacing,
@@ -1820,10 +1847,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           ),
         ),
         Semantics(
+          key: const ValueKey('show-dimensions'),
           toggled: showDimensions,
           child: iconAction(
             cu.CupertinoIcons.resize,
-            showDimensions ? s.hideDimensions : s.showDimensions,
+            dimensionsTip,
             () => saveDimensionsDefault(!e.dimensionsByDefault),
             active: showDimensions,
           ),

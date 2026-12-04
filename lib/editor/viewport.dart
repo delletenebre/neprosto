@@ -1822,7 +1822,12 @@ class DrawingViewportState extends State<DrawingViewport> {
                                 contact == null &&
                                 e.dimensionsVisible &&
                                 drawingSelection.length > 1
-                            ? scene.clearancesFor(drawingSelection)
+                            ? scene.clearancesFor(
+                                drawingSelection,
+                                datum: e.dimensionTabHeld
+                                    ? _moveDatum
+                                    : MoveDatum.inner,
+                              )
                             : const [],
                         moveInputLabel: _gapInput?.label(context),
                         angle: previewAngle,

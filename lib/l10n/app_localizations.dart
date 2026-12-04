@@ -2764,6 +2764,12 @@ abstract class AppLocalizations {
   /// **'Показать размеры'**
   String get showDimensions;
 
+  /// No description provided for @dimensionGapShortcuts.
+  ///
+  /// In ru, this message translates to:
+  /// **'{inner} — внутренний зазор\n{outer} — внешний зазор\n{centers} — расстояние между центрами'**
+  String dimensionGapShortcuts(String inner, String outer, String centers);
+
   /// No description provided for @floor.
   ///
   /// In ru, this message translates to:

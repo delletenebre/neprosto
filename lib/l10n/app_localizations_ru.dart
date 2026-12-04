@@ -1499,6 +1499,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get showDimensions => 'Показать размеры';
 
   @override
+  String dimensionGapShortcuts(String inner, String outer, String centers) {
+    return '$inner — внутренний зазор\n$outer — внешний зазор\n$centers — расстояние между центрами';
+  }
+
+  @override
   String get floor => 'Пол';
 
   @override

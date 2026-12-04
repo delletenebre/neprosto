@@ -104,6 +104,16 @@ void main() {
     await t.tap(find.text('Готово'));
     await t.pumpAndSettle();
     expect(find.byTooltip('Новая деталь · K'), findsOneWidget);
+    final dimensionsTip = t
+        .widget<DeskIcon>(
+          find.descendant(
+            of: find.byKey(const ValueKey('show-dimensions')),
+            matching: find.byType(DeskIcon),
+          ),
+        )
+        .tip;
+    expect(dimensionsTip, contains('L — внутренний зазор'));
+    expect(dimensionsTip, isNot(contains('Tab')));
     expect(EditorHotkeys.decode(e.hotkeys.encode())[Command.add].label, 'K');
     await t.sendKeyEvent(LogicalKeyboardKey.keyW);
     await t.sendKeyEvent(LogicalKeyboardKey.keyB);

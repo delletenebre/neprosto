@@ -292,6 +292,8 @@ class DrawingPainter extends CustomPainter {
     occupied.addAll(_dimensionLines.values.map((line) => line.label));
     for (final gap in selectionClearances) {
       final from = gap.a.point, to = gap.b.point;
+      final value = scene.input.format(from.distanceTo(to));
+      final unit = scene.input.unit.symbol;
       _ruler(
         c,
         from,
@@ -300,10 +302,7 @@ class DrawingPainter extends CustomPainter {
         colors.accent,
         showDepth: true,
         place: (p, text) => _placeDimensionLabel(occupied, p, text),
-        label: editorStrings.gap(
-          scene.input.format(from.distanceTo(to)),
-          scene.input.unit.symbol,
-        ),
+        label: gap.clearance ? editorStrings.gap(value, unit) : '$value $unit',
       );
     }
     for (final g in moveGuides) {
