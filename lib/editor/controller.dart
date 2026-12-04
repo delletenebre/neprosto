@@ -40,7 +40,15 @@ class Editor extends ChangeNotifier {
   LengthInput get lengthInput => step.input(displayUnit);
   EditorHotkeys hotkeys = EditorHotkeys();
   void Function(Project)? onDocumentChange;
-  Set<int> selection = {};
+  Set<int> _selection = {};
+  bool _individualSelection = false;
+  Set<int> get selection => _selection;
+  set selection(Set<int> ids) {
+    _selection = ids;
+    _individualSelection = false;
+  }
+
+  bool get individualSelection => _individualSelection && selection.length == 1;
   final List<Project> _past = [], _future = [];
   static const _defaultView = ViewAngle.perspective;
   Camera camera = Camera()..view(_defaultView);
@@ -724,27 +732,16 @@ class Editor extends ChangeNotifier {
         axis(dim) *
         (screenDirection[dim] >= 0 ? sign.toDouble() : -sign.toDouble());
     var travel = step.millimeters(displayUnit);
-    final limits = movementSnapping ? project.moveLimits(selection) : null;
-    final wall = limits == null
-        ? double.infinity
-        : direction[dim] > 0
-        ? limits.high[dim]
-        : -limits.low[dim];
     if (untilStop) {
       final stop = travelToStop(project.visibleGeometry, selection, direction);
-      if (wall.isFinite && (stop == null || wall < stop.travel)) {
-        travel = wall;
-        message = editorStrings.projectBounds;
-      } else if (stop != null) {
-        travel = stop.travel;
-        message = editorStrings.stop(project.byId[stop.obstacle]!.name);
-      } else {
+      if (stop == null) {
         message = editorStrings.noStopInThisDirection;
         refresh();
         return;
       }
+      travel = stop.travel;
+      message = editorStrings.stop(project.byId[stop.obstacle]!.name);
     } else {
-      if (travel > wall) travel = wall;
       message = editorStrings.nudgeDistance(
         displayUnit.format(travel),
         displayUnit.symbol,
@@ -914,7 +911,7 @@ class Editor extends ChangeNotifier {
   }
 
   int? get selectedGroup {
-    if (selection.isEmpty) return null;
+    if (selection.isEmpty || individualSelection) return null;
     final id = selection.first, group = project.byId[id]?.group;
     if (group == null ||
         !setEquals(selection, project.visibleGeometry.assembly(id))) {
@@ -953,7 +950,7 @@ class Editor extends ChangeNotifier {
         !project.dimensions.contains(selectedDimension)) {
       selectedDimension = null;
     }
-    selection = selection
+    _selection = selection
         .where(project.visibleGeometry.byId.containsKey)
         .toSet();
     if (placingConnections && selectedContact == null) _leaveConnection();
@@ -1045,6 +1042,7 @@ class Editor extends ChangeNotifier {
       } else {
         selection = target;
       }
+      _individualSelection = individual && selection.length == 1;
     }
     notifyListeners();
   }
@@ -1157,12 +1155,7 @@ class Editor extends ChangeNotifier {
 
   void distributeSelection() {
     if (!canDistribute) return;
-    final result = distributeParts(
-      project,
-      selected,
-      lengthInput,
-      withinWorkspace: project.workspaceSize != null && movementSnapping,
-    );
+    final result = distributeParts(project, selected, lengthInput);
     message = result.message;
     if (identical(result.project, project)) {
       refresh();

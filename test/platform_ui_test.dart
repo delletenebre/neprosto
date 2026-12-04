@@ -20,7 +20,7 @@ import 'package:neprosto/editor/project_tabs.dart';
 import 'package:neprosto/main.dart';
 
 void main() {
-  testWidgets('Cmd hover temporarily highlights one member of a group', (
+  testWidgets('Cmd hover previews a group member and Cmd-click selects it', (
     t,
   ) async {
     await t.binding.setSurfaceSize(const Size(980, 680));
@@ -83,8 +83,32 @@ void main() {
     expect(painter().selection, {1, 2});
     expect(painter().stockLabels, isEmpty);
     expect(editor.selection, {1, 2});
+
+    await t.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await mouse.down(center(other));
+    await mouse.up();
+    expect(editor.selection, {2});
+    await t.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await t.pump(kDoubleTapTimeout);
+    expect(painter().selection, {2});
+    expect(painter().stockLabels, isNotEmpty);
     expect(editor.project, same(project));
     expect(editor.canUndo, isFalse);
+
+    editor.setPartsHidden({1}, true);
+    editor.select(2);
+    await t.pump();
+    expect(editor.selectedGroup, 1);
+    expect(painter().stockLabels, isEmpty);
+
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await mouse.down(center(other));
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await mouse.up();
+    await t.pump(kDoubleTapTimeout);
+    expect(editor.selection, {2});
+    expect(editor.selectedGroup, isNull);
+    expect(painter().stockLabels, isNotEmpty);
   });
 
   testWidgets(
@@ -867,9 +891,9 @@ void main() {
       final mac = defaultTargetPlatform == TargetPlatform.macOS;
       final dimensionsTip = [
         'Скрыть размеры',
-        'Tab — внутренний зазор',
-        '${mac ? '⌥Tab' : 'Alt+Tab'} — внешний зазор',
-        '${mac ? '⇧⌥Tab' : 'Shift+Alt+Tab'} — расстояние между центрами',
+        'Без модификаторов — внутренний зазор',
+        '${mac ? '⌥' : 'Alt'} — внешний зазор',
+        '${mac ? '⇧⌥' : 'Shift+Alt'} — расстояние между центрами',
       ].join('\n');
 
       for (final width in [1380.0, 880.0, 790.0]) {
@@ -952,6 +976,19 @@ void main() {
         expect(surface.contains(tipBounds.topLeft), isTrue);
         expect(surface.contains(tipBounds.bottomRight), isTrue);
       }
+      await t.tap(dimensions);
+      await t.pumpAndSettle();
+      expect(
+        find.byTooltip(
+          [
+            'Показать размеры',
+            'Tab — внутренний зазор',
+            '${mac ? '⌥Tab' : 'Alt+Tab'} — внешний зазор',
+            '${mac ? '⇧⌥Tab' : 'Shift+Alt+Tab'} — расстояние между центрами',
+          ].join('\n'),
+        ),
+        findsOneWidget,
+      );
       await mouse.removePointer();
     },
     variant: TargetPlatformVariant({

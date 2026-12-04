@@ -180,16 +180,18 @@ Chord? chordFor(KeyEvent event) {
 }
 
 extension ChordLabel on Chord {
-  String get label {
+  String get label => formatLabel();
+
+  String formatLabel({bool includeKey = true}) {
     final mac = appleControls;
     return [
       if (shift) mac ? '⇧' : 'Shift',
       if (alt) mac ? '⌥' : 'Alt',
       if (primary) primaryModifierLabel,
-      if (!mac && key == LogicalKeyboardKey.backspace)
-        'Backspace'
-      else
-        _special[key] ?? key.keyLabel.toUpperCase(),
+      if (includeKey)
+        !mac && key == LogicalKeyboardKey.backspace
+            ? 'Backspace'
+            : _special[key] ?? key.keyLabel.toUpperCase(),
     ].join(mac ? '' : '+');
   }
 

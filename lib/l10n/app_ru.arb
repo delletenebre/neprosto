@@ -826,6 +826,7 @@
   "redoAction": "Повторить действие",
   "showHideDimensions": "Показать / скрыть размеры",
   "showDimensions": "Показать размеры",
+  "withoutModifiers": "Без модификаторов",
   "dimensionGapShortcuts": "{inner} — внутренний зазор\n{outer} — внешний зазор\n{centers} — расстояние между центрами",
   "@dimensionGapShortcuts": {
     "placeholders": {

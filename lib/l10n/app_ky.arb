@@ -463,6 +463,7 @@
   "redoAction": "Аракетти кайталоо",
   "showHideDimensions": "Өлчөмдөрдү көрсөтүү / жашыруу",
   "showDimensions": "Өлчөмдөрдү көрсөтүү",
+  "withoutModifiers": "Модификаторлорсуз",
   "dimensionGapShortcuts": "{inner} — ички аралык\n{outer} — тышкы аралык\n{centers} — борборлордун ортосундагы аралык",
   "floor": "Пол",
   "partOffsets": "Чегинүүлөр",

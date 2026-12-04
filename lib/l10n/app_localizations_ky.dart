@@ -1504,6 +1504,9 @@ class AppLocalizationsKy extends AppLocalizations {
   String get showDimensions => 'Өлчөмдөрдү көрсөтүү';
 
   @override
+  String get withoutModifiers => 'Модификаторлорсуз';
+
+  @override
   String dimensionGapShortcuts(String inner, String outer, String centers) {
     return '$inner — ички аралык\n$outer — тышкы аралык\n$centers — борборлордун ортосундагы аралык';
   }

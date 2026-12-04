@@ -415,6 +415,7 @@ class ValueBox extends StatefulWidget {
     super.key,
     this.angle = false,
     this.exactAngle = false,
+    this.exactLength = false,
     this.formatValue,
     this.signed = false,
     this.live = false,
@@ -430,7 +431,8 @@ class ValueBox extends StatefulWidget {
   final double? value;
   final String? placeholder;
   final String Function(double)? formatValue;
-  final bool angle, exactAngle, signed, live, autofocus, enabled, editOnFocus;
+  final bool angle, exactAngle, exactLength, signed, live, autofocus, enabled;
+  final bool editOnFocus;
   final VoidCallback? onSubmitted, onCleared;
   final ValueChanged<bool>? onValidityChanged;
   final ValueChanged<bool>? onFocusChanged;
@@ -442,13 +444,15 @@ class ValueBox extends StatefulWidget {
 class _ValueBoxState extends State<ValueBox> {
   final text = TextEditingController();
   LengthInput input = (unit: LengthUnit.millimeter, increment: null);
+  LengthInput get lengthInput =>
+      widget.exactLength ? (unit: input.unit, increment: null) : input;
   AnglePrecision anglePrecision = AnglePrecision.initial;
   bool edited = false;
   String format(double? n) {
     if (n == null) return '';
     if (widget.formatValue case final formatter?) return formatter(n);
     if (widget.angle && widget.exactAngle) return formatPreciseAngle(n);
-    return widget.angle ? anglePrecision.format(n) : input.format(n);
+    return widget.angle ? anglePrecision.format(n) : lengthInput.format(n);
   }
 
   bool get cleared => widget.onCleared != null && text.text.trim().isEmpty;
@@ -476,7 +480,7 @@ class _ValueBoxState extends State<ValueBox> {
               : anglePrecision.round(
                   base + direction * anglePrecision.increment,
                 )
-        : input.round(base + direction * input.arrowStepMm);
+        : lengthInput.round(base + direction * input.arrowStepMm);
     if (n.abs() <= 1e8 && (widget.signed || n > 0)) {
       text.text = format(n);
       text.selection = TextSelection(
@@ -508,7 +512,7 @@ class _ValueBoxState extends State<ValueBox> {
   }
 
   double? parse(String s) {
-    final inputValue = widget.angle ? calculate(s) : input.parse(s);
+    final inputValue = widget.angle ? calculate(s) : lengthInput.parse(s);
     final n = widget.angle && !widget.exactAngle && inputValue != null
         ? anglePrecision.round(inputValue)
         : inputValue;

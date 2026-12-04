@@ -8,9 +8,8 @@ import 'step.dart';
 ({Project project, String message}) distributeParts(
   Project project,
   List<Beam> parts,
-  LengthInput input, {
-  required bool withinWorkspace,
-}) {
+  LengthInput input,
+) {
   final s = editorStrings;
   if (parts.length < 3) return (project: project, message: '');
 
@@ -65,11 +64,6 @@ import 'step.dart';
     final delta = direction * (next - span.low);
     edge = next + widths[i];
     if (delta.length2 < 1e-14) continue;
-    final limits = withinWorkspace ? project.moveLimits({span.part.id}) : null;
-    if (limits != null &&
-        limits.clampTranslation(delta).distanceToSquared(delta) > 1e-14) {
-      return (project: project, message: s.projectBounds);
-    }
     moved[span.part.id] = span.part.copy(origin: span.part.origin + delta);
   }
 

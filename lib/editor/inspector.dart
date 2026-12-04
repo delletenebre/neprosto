@@ -523,11 +523,11 @@ class Inspector extends StatelessWidget {
                           e.project.move(
                             memberIds,
                             offsetDirection(i) * (v - offsets[i]),
-                            withinWorkspace: e.movementSnapping,
                           ),
                         );
                       },
                       signed: true,
+                      exactLength: true,
                       editOnFocus: true,
                       onFocusChanged: (focused) =>
                           e.focusPositionAxis(i, focused),

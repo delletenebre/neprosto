@@ -229,15 +229,14 @@ Project mate(
   Project project,
   Set<int> selection,
   Anchor from,
-  Anchor to, {
-  bool withinWorkspace = false,
-}) {
+  Anchor to,
+) {
   final a = from.resolve(project), b = to.resolve(project);
   if (from.label != 'Плоскость' ||
       to.label != 'Плоскость' ||
       from.face == null ||
       to.face == null) {
-    return project.move(selection, b - a, withinWorkspace: withinWorkspace);
+    return project.move(selection, b - a);
   }
   Vector3 normal(Anchor ref) {
     final part = project.byId[ref.beam]!;
@@ -247,14 +246,14 @@ Project mate(
   final source = normal(from), target = -normal(to);
   final angle = math.acos(source.dot(target).clamp(-1, 1));
   if (angle < 1e-7) {
-    return project.move(selection, b - a, withinWorkspace: withinWorkspace);
+    return project.move(selection, b - a);
   }
   var pivotAxis = source.cross(target);
   if (pivotAxis.length < 1e-7) {
     pivotAxis = source.cross(source.z.abs() < .9 ? axis(2) : axis(1));
   }
   pivotAxis.normalize();
-  final placed = project.edit(
+  return project.edit(
     selection,
     (part) => part.copy(
       origin: b + turn(part.origin - a, pivotAxis, angle),
@@ -262,18 +261,6 @@ Project mate(
       across: turn(part.across, pivotAxis, angle).normalized(),
     ),
   );
-  final limits = withinWorkspace
-      ? project.moveLimits(selection, placed: placed)
-      : null;
-  if (limits == null) return placed;
-  // Reject an orientation that cannot fit even after shifting the whole group.
-  for (var i = 0; i < 3; i++) {
-    if (limits.low[i] > limits.high[i] + 1e-7) return project;
-  }
-  final correction = Vector3.zero()..clamp(limits.low, limits.high);
-  return correction.length2 < 1e-14
-      ? placed
-      : placed.move(selection, correction);
 }
 
 class _Solid {
@@ -370,7 +357,6 @@ class _MoveContact extends Contact {
     double length, {
     required bool Function(Vector3, Vector3) canTravel,
     Vector3? track,
-    Bounds3? workspace,
   }) {
     if (!length.isFinite || length < 0) return null;
     final span = measurements(offset, planeNormal, gap, datum).span;
@@ -387,10 +373,6 @@ class _MoveContact extends Contact {
           offset + track * t,
     ];
     for (final target in candidates) {
-      final limited = workspace?.clampTranslation(target);
-      if (limited != null && limited.distanceToSquared(target) > 1e-14) {
-        continue;
-      }
       if (target.distanceToSquared(offset) < 1e-18 ||
           !canTravel(offset, target)) {
         continue;
@@ -551,7 +533,6 @@ class MoveContacts {
     MoveDatum datum,
     double length, {
     Vector3? track,
-    Bounds3? workspace,
   }) => _measured!.exactOffset(
     offset,
     normal,
@@ -560,7 +541,6 @@ class MoveContacts {
     length,
     canTravel: canTravel,
     track: track,
-    workspace: workspace,
   );
 
   MoveContacts(Project project, Set<int> ids) {
@@ -631,9 +611,8 @@ class MoveContacts {
         final interval = _travelInterval(a, b, start, direction, distance);
         final (:enter, :exit, :normal) = interval;
         if (enter >= distance || exit <= math.max(0, enter) + 1e-7) continue;
-        if (enter < -.00001 && exit <= -enter + 1e-7) {
-          continue; // Already overlapping and moving out.
-        }
+        // An existing intersection must not trap the moving part.
+        if (enter < -.00001) continue;
         final travel = math.max(0.0, enter);
         if (nearest == null ||
             travel < nearest.travel - 1e-8 ||
@@ -671,7 +650,6 @@ class MoveContacts {
     Vector3 start,
     Vector3 target, {
     Vector3? planeNormal,
-    Bounds3? workspace,
   }) {
     final delta = target - start, distance = delta.length;
     if (distance < 1e-10) return target;
@@ -692,13 +670,6 @@ class MoveContacts {
     if (slide < 0) {
       tangent.negate();
       slide = -slide;
-    }
-    if (workspace != null) {
-      for (var i = 0; i < 3; i++) {
-        if (tangent[i].abs() < 1e-12) continue;
-        final wall = tangent[i] > 0 ? workspace.high[i] : workspace.low[i];
-        slide = math.min(slide, (wall - contact[i]) / tangent[i]);
-      }
     }
     if (slide < 1e-8) return contact;
     final next = _sweep(contact, tangent, slide + tolerance);

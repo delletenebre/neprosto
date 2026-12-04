@@ -89,7 +89,6 @@ Project _withPartEdits(Editor editor, List<Beam> parts, List<Beam> result) {
     project = project.move(
       {parts.single.id},
       result.single.origin - parts.single.origin,
-      withinWorkspace: editor.movementSnapping,
     );
   }
   return project;
@@ -377,6 +376,7 @@ List<Widget> _dialogOffsetRows(
           },
           key: ValueKey('dialog-position-$i'),
           signed: true,
+          exactLength: true,
           live: true,
           onFocusChanged: (focused) {
             if (focused) {

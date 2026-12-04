@@ -48,16 +48,6 @@ class WorkspaceSnap {
     return (wall.isOdd ? room[i] : 0.0) - _ends[wall][i];
   }
 
-  double travelLimit(Vector3 direction) {
-    var limit = double.infinity;
-    for (var i = 0; i < 3; i++) {
-      if (direction[i].abs() < 1e-8) continue;
-      final wall = 2 * i + (direction[i] > 0 ? 1 : 0);
-      limit = math.min(limit, _offset(wall) / direction[i]);
-    }
-    return math.max(0.0, limit);
-  }
-
   DragSnap apply(
     Vector3 raw,
     Vector3 stepped,
@@ -176,7 +166,6 @@ class _ContactHold {
 /// footprints once per drag keeps pointer updates independent of mesh size.
 class MoveSnap {
   final double? stepMm;
-  final Bounds3? workspaceLimits;
   final WorkspaceSnap? _workspace;
   final MoveContacts _contacts;
   final Stopwatch _dwell;
@@ -200,19 +189,10 @@ class MoveSnap {
   bool get onContact =>
       contactGap != null &&
       contactGap!.$1.distanceToSquared(contactGap!.$2) < 1e-10;
-  bool _fitsWorkspace(Vector3 delta) =>
-      workspaceLimits == null ||
-      workspaceLimits!.clampTranslation(delta).distanceToSquared(delta) < 1e-14;
-
-  Vector3 get _resumePosition {
-    final free = _freePosition;
-    return free != null && _fitsWorkspace(free) && !_contacts.overlapsAt(free)
-        ? free
-        : _lastSnapped;
-  }
+  Vector3 get _resumePosition => _freePosition ?? _lastSnapped;
 
   bool canSnapTo(Vector3 target) =>
-      _fitsWorkspace(target) && _contacts.canTravel(_resumePosition, target);
+      _contacts.canTravel(_resumePosition, target);
 
   MoveMeasurements? measure(MoveDatum datum) {
     final gap = rulerGap;
@@ -231,7 +211,6 @@ class MoveSnap {
       datum,
       length,
       track: _alongGuide ? _axes[0] : _hold?.direction,
-      workspace: workspaceLimits,
     );
   }
 
@@ -250,7 +229,6 @@ class MoveSnap {
     Vector3? guide,
     MoveRulerReference? reference,
   }) : _dwell = clock ?? Stopwatch(),
-       workspaceLimits = project.moveLimits(ids),
        _workspace = project.workspaceSize == null
            ? null
            : WorkspaceSnap(
@@ -359,25 +337,7 @@ class MoveSnap {
 
   Vector3 _trackContact(Vector3 pointer, Camera camera) {
     final target = _hold!.track(pointer, camera, stepMm);
-    final motion = target - _lastSnapped;
-    // Intersect the straight path with the workspace, even on an oblique axis.
-    final room = workspaceLimits;
-    var fraction = 1.0;
-    if (room != null) {
-      final clipped = room.clampTranslation(target);
-      for (var i = 0; i < 3; i++) {
-        if (clipped[i] != target[i] && motion[i].abs() > 1e-10) {
-          fraction = math.min(
-            fraction,
-            (clipped[i] - _lastSnapped[i]) / motion[i],
-          );
-        }
-      }
-    }
-    _lastSnapped = _contacts.limitDrag(
-      _lastSnapped,
-      _lastSnapped + motion * fraction,
-    );
+    _lastSnapped = _contacts.limitDrag(_lastSnapped, target);
     contactGap = _contacts.gapAt(_lastSnapped, _axes[2]);
     return _lastSnapped;
   }
@@ -401,9 +361,8 @@ class MoveSnap {
     _previousPointer = pointer;
     _alongGuide = alongGuide;
     if (!alongGuide && directionLocked) return _trackContact(pointer, camera);
-    final room = workspaceLimits;
     if (_freePosition != null) {
-      // Re-enter sticky mode where the free drag left the part if it fits.
+      // Resume snapping from the position reached during the free drag.
       _lastSnapped = _resumePosition;
       _freePosition = null;
     }
@@ -415,12 +374,9 @@ class MoveSnap {
       contactGap = _contacts.gapAt(_lastSnapped, normal);
     }
     if (alongGuide) {
-      // A sloping obstacle or workspace wall stops a guided slide on its line.
+      // An obstacle stops a guided slide on its line.
       final dir = _axes[0];
-      final travel = delta.dot(dir);
-      final forward = travel >= 0 ? dir : -dir;
-      final limit = _workspace?.travelLimit(forward) ?? double.infinity;
-      final target = forward * math.min(travel.abs(), limit);
+      final target = dir * delta.dot(dir);
       _lastSnapped = _contacts.limitDrag(_lastSnapped, target);
       contactGap = _contacts.gapAt(_lastSnapped, normal);
       return _lastSnapped;
@@ -446,14 +402,12 @@ class MoveSnap {
         }
       }
     }
-    final target =
-        room?.clampTranslation(delta, planeNormal: planeNormal) ?? delta;
     // At the mouth of a close-fitting opening a diagonal sweep can catch the
     // near corner. Seat the part laterally first if that short path is clear.
     final opening = _openingAxis;
     if (opening != null && planeNormal != null) {
       final axis = _axes[opening];
-      final across = (target - _lastSnapped).dot(axis);
+      final across = (delta - _lastSnapped).dot(axis);
       final aligned = _lastSnapped + axis * across;
       final p = _world(_moving.box.center) + _lastSnapped;
       final pixels =
@@ -462,19 +416,17 @@ class MoveSnap {
               .distance;
       if (across.abs() > 1e-7 &&
           pixels <= _capturePixels &&
-          (target.dot(axis) + _moving.box.low[opening] - _held[opening]!)
+          (delta.dot(axis) + _moving.box.low[opening] - _held[opening]!)
                   .abs() <
               1e-6 &&
-          _fitsWorkspace(aligned) &&
           _contacts.canTravel(_lastSnapped, aligned)) {
         _lastSnapped = aligned;
       }
     }
     _lastSnapped = _contacts.limitDrag(
       _lastSnapped,
-      target,
+      delta,
       planeNormal: planeNormal,
-      workspace: room,
     );
     contactGap = _contacts.gapAt(_lastSnapped, normal);
     _updateHold(pointer, camera);

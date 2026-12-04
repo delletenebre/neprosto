@@ -2764,6 +2764,12 @@ abstract class AppLocalizations {
   /// **'Показать размеры'**
   String get showDimensions;
 
+  /// No description provided for @withoutModifiers.
+  ///
+  /// In ru, this message translates to:
+  /// **'Без модификаторов'**
+  String get withoutModifiers;
+
   /// No description provided for @dimensionGapShortcuts.
   ///
   /// In ru, this message translates to:

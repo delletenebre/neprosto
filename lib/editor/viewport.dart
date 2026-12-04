@@ -163,7 +163,7 @@ class DrawingViewportState extends State<DrawingViewport> {
   _PartPlacementDrag? _partPlacement;
   _GapInput? _gapInput;
   List<MoveGuide> moveGuides = [];
-  int? modifierClick;
+  ({int id, bool individual})? modifierClick;
   bool get raising =>
       e.tool == Tool.beam &&
       e.first != null &&
@@ -259,15 +259,16 @@ class DrawingViewportState extends State<DrawingViewport> {
       !HardwareKeyboard.instance.isSpacePressed &&
       !HardwareKeyboard.instance.isAltPressed;
 
-  bool get _inspectGroupMember {
+  bool get _groupMemberModifier {
     final keys = HardwareKeyboard.instance;
-    return e.tool == Tool.select &&
-        down == null &&
-        !shiftResize &&
+    return !keys.isShiftPressed &&
         !keys.isSpacePressed &&
         !keys.isAltPressed &&
         (keys.isMetaPressed || keys.isControlPressed);
   }
+
+  bool get _inspectGroupMember =>
+      e.tool == Tool.select && down == null && _groupMemberModifier;
 
   bool canResizePart(Beam part) =>
       e.selection.isEmpty ? part.group == null : e.single?.id == part.id;
@@ -473,20 +474,15 @@ class DrawingViewportState extends State<DrawingViewport> {
     }
 
     final stepped = e.step.round(extent + travel, e.displayUnit) - extent;
-    var change = stepped;
     ({Project project, double change, String? error})? atWall;
     moveGuides = [];
     final workspace = resizeWorkspace;
     if (workspace != null && e.movementSnapping) {
       final direction = edge.direction;
-      final limit = math.min(
-        workspace.travelLimit(direction),
-        stop?.travel ?? double.infinity,
-      );
-      change = math.min(stepped, limit);
+      final limit = stop?.travel ?? double.infinity;
       final snap = workspace.apply(
         direction * math.min(travel, limit),
-        direction * change,
+        direction * math.min(stepped, limit),
         [direction],
         e.camera,
       );
@@ -502,7 +498,7 @@ class DrawingViewportState extends State<DrawingViewport> {
     } else {
       workspace?.release();
     }
-    final result = atWall ?? resize(change);
+    final result = atWall ?? resize(stepped);
     e.project = result.project;
     e.message =
         result.error ??
@@ -638,13 +634,8 @@ class DrawingViewportState extends State<DrawingViewport> {
   (Anchor, Anchor) moveEndpoints(Anchor first, Anchor second) =>
       e.selection.contains(first.beam) ? (first, second) : (second, first);
 
-  Project moveToAnchors(Anchor from, Anchor to) => mate(
-    e.project,
-    e.selection,
-    from,
-    to,
-    withinWorkspace: e.tool == Tool.move && e.movementSnapping,
-  );
+  Project moveToAnchors(Anchor from, Anchor to) =>
+      mate(e.project, e.selection, from, to);
 
   void hover(Offset pos) {
     hoverPosition = pos;
@@ -1131,7 +1122,7 @@ class DrawingViewportState extends State<DrawingViewport> {
     resizeEdge = edge;
     resizeGroup = group;
     before = e.project;
-    modifierClick = group == null ? part.id : null;
+    modifierClick = group == null ? (id: part.id, individual: false) : null;
     dragPlane = WorkPlane(
       '',
       anchor,
@@ -1228,7 +1219,10 @@ class DrawingViewportState extends State<DrawingViewport> {
         (multi ||
             HardwareKeyboard.instance.isControlPressed ||
             HardwareKeyboard.instance.isMetaPressed)) {
-      modifierClick = id;
+      modifierClick = (
+        id: id,
+        individual: _groupMemberModifier && e.project.byId[id]?.group != null,
+      );
     } else if (id == null || !e.selection.contains(id) || alt) {
       e.select(id, individual: alt);
     }
@@ -1414,8 +1408,9 @@ class DrawingViewportState extends State<DrawingViewport> {
       modifierClick = null;
       stretch(edge, pos);
     } else if (source != null) {
-      if (modifierClick != null && !e.selection.contains(modifierClick)) {
-        e.select(modifierClick);
+      if (modifierClick case final click?
+          when !e.selection.contains(click.id)) {
+        e.select(click.id);
       }
       modifierClick = null;
       if (moveSnap == null) {
@@ -1510,8 +1505,12 @@ class DrawingViewportState extends State<DrawingViewport> {
           addHere: () => addPartAt(at),
         ),
       );
-    } else if (!dragged && modifierClick != null) {
-      e.select(modifierClick, multi: true);
+    } else if (modifierClick case final click? when !dragged) {
+      e.select(
+        click.id,
+        multi: !click.individual,
+        individual: click.individual,
+      );
     } else if (!dragged &&
         buttons == kPrimaryMouseButton &&
         e.tool == Tool.rotate &&
@@ -1865,7 +1864,8 @@ class DrawingViewportState extends State<DrawingViewport> {
                         dimensionsVisible:
                             contact == null && e.dimensionsVisible,
                         showAllStockSizes: e.rulerActive,
-                        individualDimensions: inspectingPart,
+                        individualDimensions:
+                            inspectingPart || e.individualSelection,
                         showPartAngle:
                             e.tool == Tool.select || e.tool == Tool.rotate,
                         dimensions:
@@ -1904,9 +1904,7 @@ class DrawingViewportState extends State<DrawingViewport> {
                                 drawingSelection.length > 1
                             ? scene.clearancesFor(
                                 drawingSelection,
-                                datum: e.dimensionTabHeld
-                                    ? _moveDatum
-                                    : MoveDatum.inner,
+                                datum: _moveDatum,
                               )
                             : const [],
                         moveInputLabel: _gapInput?.label(context),

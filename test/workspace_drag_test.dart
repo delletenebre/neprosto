@@ -172,6 +172,25 @@ void main() {
     expect(painter().selectionClearances.single.length(project), 80);
     await t.sendKeyUpEvent(LogicalKeyboardKey.shiftRight);
     await t.sendKeyUpEvent(LogicalKeyboardKey.tab);
+    await t.pump();
+    expect(painter().selectionClearances, isEmpty);
+
+    await t.tap(find.byKey(const ValueKey('show-dimensions')));
+    await t.pump();
+    expect(e.dimensionTabHeld, isFalse);
+    expect(painter().selectionClearances.single.length(project), 80);
+    await t.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await t.pump();
+    expect(painter().selectionClearances.single.length(project), 112);
+    await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await t.pump();
+    expect(painter().selectionClearances.single.length(project), 96);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await t.pump();
+    expect(painter().selectionClearances.single.length(project), 112);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await t.pump();
+    expect(painter().selectionClearances.single.length(project), 80);
     expect(e.project, same(project));
     expect(e.canUndo, isFalse);
   });

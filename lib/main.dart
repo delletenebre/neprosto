@@ -1767,16 +1767,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final dimensionsShortcut = e.hotkeys[Command.dimensions];
     String gapShortcut({bool alt = false, bool shift = false}) => (
       key: dimensionsShortcut.key,
-      primary: dimensionsShortcut.primary,
+      primary: !showDimensions && dimensionsShortcut.primary,
       shift: shift,
       alt: alt,
-    ).label;
+    ).formatLabel(includeKey: !showDimensions);
     final dimensionsTip = [
       showDimensions ? s.hideDimensions : s.showDimensions,
-      if (dimensionsShortcut.alt || dimensionsShortcut.shift)
+      if (!showDimensions &&
+          (dimensionsShortcut.alt || dimensionsShortcut.shift))
         s.hold(dimensionsShortcut.label),
       s.dimensionGapShortcuts(
-        gapShortcut(),
+        showDimensions ? s.withoutModifiers : gapShortcut(),
         gapShortcut(alt: true),
         gapShortcut(alt: true, shift: true),
       ),

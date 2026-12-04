@@ -51,9 +51,7 @@ Future<Project?> _editGroupSize(
 
   Project positioned() {
     final delta = _offsetTranslation(offsets, editedOffsets);
-    return delta.length2 == 0
-        ? resized
-        : resized.move(ids, delta, withinWorkspace: editor.movementSnapping);
+    return delta.length2 == 0 ? resized : resized.move(ids, delta);
   }
 
   return _showSizeDialog<Project>(context, editor, position, source, (

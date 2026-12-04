@@ -1499,6 +1499,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get showDimensions => 'Show dimensions';
 
   @override
+  String get withoutModifiers => 'No modifiers';
+
+  @override
   String dimensionGapShortcuts(String inner, String outer, String centers) {
     return '$inner — inner gap\n$outer — outer gap\n$centers — center-to-center distance';
   }
