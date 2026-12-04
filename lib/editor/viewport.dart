@@ -128,11 +128,17 @@ class DrawingViewportState extends State<DrawingViewport> {
   DrawingPainter? painted;
   RulerTarget? rulerTarget;
   int? firstBoundaryDepthAxis;
-  MapEntry<StockAxis, Rect>? sizeLabel(Offset pos) => painted
-      ?.stockLabels
-      .entries
-      .where((item) => item.value.inflate(2).contains(pos))
-      .firstOrNull;
+  int? measurementAxis;
+  MapEntry<StockAxis, Rect>? sizeLabel(Offset pos) {
+    final drawing = painted;
+    if (drawing == null || drawing.selection.singleOrNull != e.single?.id) {
+      return null;
+    }
+    return drawing.stockLabels.entries
+        .where((item) => item.value.inflate(2).contains(pos))
+        .firstOrNull;
+  }
+
   DialogSource? partDialogSource(Beam? part) {
     if (part == null) return null;
     final bounds = scene.faces
@@ -201,14 +207,15 @@ class DrawingViewportState extends State<DrawingViewport> {
       return false;
     }
     if ((command || shift) &&
-        e.tool == Tool.beam &&
-        (e.first != null || e.partToPlace != null) &&
+        (e.tool == Tool.beam && (e.first != null || e.partToPlace != null) ||
+            shift && e.tool == Tool.measure && e.first != null) &&
         hoverPosition != null &&
         ModalRoute.of(context)?.isCurrent == true) {
       hover(hoverPosition!);
       return false;
     }
-    if ((shift ||
+    if ((command ||
+            shift ||
             key == LogicalKeyboardKey.altLeft ||
             key == LogicalKeyboardKey.altRight ||
             key == LogicalKeyboardKey.space) &&
@@ -249,6 +256,16 @@ class DrawingViewportState extends State<DrawingViewport> {
       HardwareKeyboard.instance.isShiftPressed &&
       !HardwareKeyboard.instance.isSpacePressed &&
       !HardwareKeyboard.instance.isAltPressed;
+
+  bool get _inspectGroupMember {
+    final keys = HardwareKeyboard.instance;
+    return e.tool == Tool.select &&
+        down == null &&
+        !shiftResize &&
+        !keys.isSpacePressed &&
+        !keys.isAltPressed &&
+        (keys.isMetaPressed || keys.isControlPressed);
+  }
 
   bool canResizePart(Beam part) =>
       e.selection.isEmpty ? part.group == null : e.single?.id == part.id;
@@ -350,7 +367,9 @@ class DrawingViewportState extends State<DrawingViewport> {
     final part = surface?.beam ?? edge?.face.beam;
     if (!shiftResize) {
       if (part == null) return idle;
-      final ids = e.selection.contains(part.id)
+      final ids = _inspectGroupMember && part.group != null
+          ? {part.id}
+          : e.selection.contains(part.id)
           ? e.selection
           : scene.project.assembly(part.id);
       return (
@@ -693,16 +712,44 @@ class DrawingViewportState extends State<DrawingViewport> {
 
   Anchor? measurePoint(Offset pos) {
     final first = e.first;
-    final plane = first == null
+    final start = first?.resolve(e.project);
+    final plane = start == null || e.camera.orthographicDepthAxis == null
         ? e.plane
-        : e.plane.through(first.resolve(e.project));
+        : e.plane.through(start);
     rulerTarget = scene.rulerTarget(
       pos,
       sticky: e.rulerSnapping,
       mode: e.snapMode,
       planeOrigin: plane.origin,
     );
-    if (rulerTarget case final target?) return target.anchor;
+    final anchor = rulerTarget?.anchor;
+    measurementAxis = null;
+    if (start != null && HardwareKeyboard.instance.isShiftPressed) {
+      final projected = e.camera.pointOnNearestAxis(pos, size, start, [
+        axis(0),
+        axis(1),
+        axis(2),
+      ]);
+      if (projected != null) {
+        final index = projected.index;
+        measurementAxis = index;
+        if (anchor != null) return anchor;
+        final direction = axis(index);
+        final workPlane = e.plane;
+        final normal = workPlane.normal, approach = direction.dot(normal);
+        if (e.rulerSnapping && approach.abs() > 1e-6) {
+          final onGrid =
+              start +
+              direction * ((workPlane.origin - start).dot(normal) / approach);
+          if ((e.camera.project(onGrid, size) - pos).distance < 8) {
+            return Anchor(onGrid);
+          }
+        }
+        final travel = scene.input.round(projected.point[index] - start[index]);
+        return Anchor(start + direction * travel);
+      }
+    }
+    if (anchor != null) return anchor;
     final point = e.camera.onPlane(pos, size, plane);
     return point == null
         ? null
@@ -866,7 +913,8 @@ class DrawingViewportState extends State<DrawingViewport> {
         if (beam == null) return;
         insertPart(beam);
       case Tool.measure:
-        e.addDimension(Dimension(start, a));
+        final dimension = Dimension(start, a, projectionAxis: measurementAxis);
+        if (dimension.length(e.project) >= .001) e.addDimension(dimension);
       default:
         break;
     }
@@ -1563,6 +1611,10 @@ class DrawingViewportState extends State<DrawingViewport> {
           _gapInput?.datum ?? _moveDatum,
         );
         final feedback = selectionFeedback();
+        final inspectingPart =
+            _inspectGroupMember &&
+            scene.project.byId[feedback.move.singleOrNull]?.group != null;
+        final drawingSelection = inspectingPart ? feedback.move : e.selection;
         final drag = _fittingDragAt(hoverPosition);
         final connection =
             drag ??
@@ -1699,13 +1751,18 @@ class DrawingViewportState extends State<DrawingViewport> {
                         hiddenOutlines: contact == null && e.showHiddenOutlines
                             ? e.project.beams.where((b) => b.hidden)
                             : const [],
-                        selection: contact == null ? e.selection : const {},
+                        selection: contact == null
+                            ? drawingSelection
+                            : const {},
                         selectedDimension: e.selectedDimension,
                         referenceId: e.firstShelf,
                         alignmentSupport: e.alignmentSupport,
                         gapPreview: e.gapPreview,
                         first: measurementStart,
                         hover: placed?.anchor ?? e.hover,
+                        measurementAxis: e.tool == Tool.measure
+                            ? measurementAxis
+                            : null,
                         preview:
                             placed?.preview ??
                             (placement != null && option != null
@@ -1729,6 +1786,7 @@ class DrawingViewportState extends State<DrawingViewport> {
                         dimensionsVisible:
                             contact == null && e.dimensionsVisible,
                         showAllStockSizes: e.rulerActive,
+                        individualDimensions: inspectingPart,
                         showPartAngle:
                             e.tool == Tool.select || e.tool == Tool.rotate,
                         dimensions:
@@ -1763,8 +1821,8 @@ class DrawingViewportState extends State<DrawingViewport> {
                                 e.tool == Tool.select &&
                                 contact == null &&
                                 e.dimensionsVisible &&
-                                e.selection.length > 1
-                            ? scene.clearancesFor(e.selection)
+                                drawingSelection.length > 1
+                            ? scene.clearancesFor(drawingSelection)
                             : const [],
                         moveInputLabel: _gapInput?.label(context),
                         angle: previewAngle,

@@ -338,7 +338,11 @@ class _PartsPanelState extends State<PartsPanel> {
                     ? null
                     : () {
                         e.selectDimension(d);
-                        widget.centerOn([geometry.from, geometry.to]);
+                        widget.centerOn([
+                          geometry.from,
+                          geometry.to,
+                          ?geometry.target,
+                        ]);
                       },
                 trailing: DeskInlineIcon(
                   icon: PhosphorIconsRegular.x,

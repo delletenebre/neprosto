@@ -36,30 +36,8 @@ class StockSketch {
 
     // A screen drag can follow the depth axis even when the starting face
     // cannot supply a point on that axis.
-    final origin = camera.project(start, size), motion = cursor - origin;
-    final eye = camera.towardEye(start).normalized();
-    var bestDistance = double.infinity;
-    Vector3? end;
-    for (final direction in axes) {
-      final side = eye.cross(direction);
-      if (side.length2 < .0001) continue;
-      final line = camera.project(start + direction, size) - origin;
-      final along =
-          line *
-          (motion.dx * line.dx + motion.dy * line.dy) /
-          line.distanceSquared;
-      final distance = (motion - along).distanceSquared;
-      if (distance >= bestDistance) continue;
-      final point = camera.onPlane(
-        origin + along,
-        size,
-        WorkPlane('', start, direction, side.normalized()),
-      );
-      if (point == null) continue;
-      bestDistance = distance;
-      end = start + direction * (point - start).dot(direction);
-    }
-    return end == null ? null : Anchor(end);
+    final end = camera.pointOnNearestAxis(cursor, size, start, axes);
+    return end == null ? null : Anchor(end.point);
   }
 
   // With Shift the cursor can indicate a post away from the construction

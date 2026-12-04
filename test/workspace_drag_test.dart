@@ -134,6 +134,60 @@ void main() {
     expect(e.project, same(project));
   });
 
+  testWidgets('Automatic dimensions and gaps treat each shelf as an assembly', (
+    t,
+  ) async {
+    await t.binding.setSurfaceSize(const Size(1360, 840));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final lower = board.copy(group: 1, origin: Vector3(0, 0, 20));
+    final upper = board.copy(id: 3, group: 2, origin: Vector3(0, 0, 124));
+    final project = Project('', [
+      lower,
+      lower.copy(id: 2, origin: Vector3(90, 0, 20)),
+      upper,
+      upper.copy(id: 4, origin: Vector3(90, 0, 120)),
+      lower.copy(id: 5, hidden: true, origin: Vector3(180, 0, 20)),
+      board.copy(id: 6, origin: Vector3(0, 0, 182)),
+    ]);
+    final editor = Editor(project)
+      ..dimensionsByDefault = false
+      ..select(1);
+    await t.pumpWidget(NeprostoApp(editor: editor));
+    await t.pumpAndSettle();
+    final canvas = find.byKey(const Key('drawing'));
+    DrawingPainter painter() =>
+        t.widget<CustomPaint>(canvas).painter! as DrawingPainter;
+    Iterable<double> gaps() => painter().selectionClearances.map(
+      (g) => g.a.point.distanceTo(g.b.point),
+    );
+
+    await t.sendKeyDownEvent(LogicalKeyboardKey.tab);
+    await t.pump();
+    expect(gaps(), isEmpty);
+    expect(painter().stockLabels, isEmpty);
+    expect(painter().scene.dimensionParts(editor.selection).map((b) => b.id), [
+      1,
+      2,
+      5,
+    ]);
+
+    editor.select(3, multi: true);
+    await t.pump();
+    expect(gaps(), [84]);
+    final gap = painter().selectionClearances.single;
+    expect({gap.a.beam, gap.b.beam}, {2, 4});
+
+    editor.select(6, multi: true);
+    await t.pump();
+    expect(gaps(), unorderedEquals([84, 42]));
+
+    editor.select(1, individual: true);
+    await t.pump();
+    expect(painter().stockLabels, isNotEmpty);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.tab);
+    expect(editor.project, same(project));
+  });
+
   testWidgets(
     'Bumping either rail sets the gap ruler while the uprights guide the slide',
     (t) async {

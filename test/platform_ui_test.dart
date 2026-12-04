@@ -20,6 +20,73 @@ import 'package:neprosto/editor/project_tabs.dart';
 import 'package:neprosto/main.dart';
 
 void main() {
+  testWidgets('Cmd hover temporarily highlights one member of a group', (
+    t,
+  ) async {
+    await t.binding.setSurfaceSize(const Size(980, 680));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final part = Beam(
+      1,
+      'Первая планка',
+      Vector3.zero(),
+      Vector3(100, 34, 10),
+      axis(0),
+      axis(1),
+      group: 1,
+    );
+    final other = part.copy(id: 2, origin: Vector3(0, 60, 0));
+    final project = Project('Полка', [part, other]);
+    final editor = Editor(project)
+      ..dimensionsByDefault = true
+      ..setView(ViewAngle.top)
+      ..select(1)
+      ..fitRequested = false;
+    editor.camera.scale = 2;
+    await t.pumpWidget(NeprostoApp(editor: editor));
+    await t.pumpAndSettle();
+    final drawing = find.byKey(const Key('drawing'));
+    DrawingPainter painter() =>
+        t.widget<CustomPaint>(drawing).painter! as DrawingPainter;
+    Offset center(Beam b) =>
+        t.getTopLeft(drawing) +
+        editor.camera.project(
+          b.pointAt(Vector3(.5, .5, 1)),
+          t.getSize(drawing),
+        );
+    final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: center(part));
+    addTearDown(mouse.removePointer);
+    await t.pump();
+    expect(painter().moveHighlight, {1, 2});
+    expect(painter().stockLabels, isEmpty);
+
+    await t.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await t.pump();
+    expect(painter().moveHighlight, {1});
+    expect(painter().selection, {1});
+    expect(painter().stockLabels, isNotEmpty);
+    await mouse.moveTo(center(other));
+    await t.pump();
+    expect(painter().moveHighlight, {2});
+    expect(painter().selection, {2});
+    await mouse.moveTo(Offset.zero);
+    await t.pump();
+    expect(painter().moveHighlight, isEmpty);
+    expect(painter().selection, {1, 2});
+    await mouse.moveTo(center(other));
+    await t.pump();
+    expect(painter().moveHighlight, {2});
+
+    await t.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await t.pump();
+    expect(painter().moveHighlight, {1, 2});
+    expect(painter().selection, {1, 2});
+    expect(painter().stockLabels, isEmpty);
+    expect(editor.selection, {1, 2});
+    expect(editor.project, same(project));
+    expect(editor.canUndo, isFalse);
+  });
+
   testWidgets(
     'Property highlights follow the group outline across rows and appearances',
     (t) async {

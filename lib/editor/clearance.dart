@@ -99,18 +99,30 @@ Dimension? shelfClearance(Beam first, Beam second) {
   return null;
 }
 
-/// The first facing part on each side defines the opening around this part.
-List<Dimension> adjacentClearances(Beam part, Iterable<Beam> neighbours) {
-  final nearest = <int, Dimension>{};
+/// The nearest facing surface in each direction defines the opening around an assembly.
+List<Dimension> adjacentClearances(
+  Iterable<Beam> members,
+  Iterable<Beam> neighbours,
+) {
+  final nearest = <(Vector3, Dimension)>[];
   double length2(Dimension d) => d.a.point.distanceToSquared(d.b.point);
-  for (final other in neighbours) {
-    if (other.hidden || other.id == part.id) continue;
-    final gap = shelfClearance(part, other);
-    if (gap == null) continue;
-    final face = gap.a.face!, previous = nearest[face];
-    if (previous == null || length2(gap) < length2(previous)) {
-      nearest[face] = gap;
+  for (final part in members) {
+    for (final other in neighbours) {
+      final gap = shelfClearance(part, other);
+      if (gap == null) continue;
+      final normal = part.faceNormal(gap.a.face!);
+      final side = nearest.indexWhere(
+        (entry) => entry.$1.dot(normal) > 1 - 1e-7,
+      );
+      if (side < 0) {
+        nearest.add((normal, gap));
+      } else if (length2(gap) < length2(nearest[side].$2)) {
+        nearest[side] = (normal, gap);
+      }
     }
   }
-  return nearest.values.where((gap) => length2(gap) > 1e-10).toList();
+  return [
+    for (final (_, gap) in nearest)
+      if (length2(gap) > 1e-10) gap,
+  ];
 }

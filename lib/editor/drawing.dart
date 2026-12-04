@@ -96,6 +96,7 @@ class DrawingPainter extends CustomPainter {
   final Beam? alignmentSupport;
   final Dimension? gapPreview;
   final Anchor? hover, first;
+  final int? measurementAxis;
   final Beam? preview;
   final EditorPalette colors;
   final Color previewColor;
@@ -104,6 +105,7 @@ class DrawingPainter extends CustomPainter {
   final bool showRise, dimensions, dimensionsVisible;
   final double? sketchLength;
   final bool showAllStockSizes;
+  final bool individualDimensions;
   final bool showPartAngle;
   final Set<int> overlaps;
   final Set<int> moveHighlight;
@@ -133,6 +135,7 @@ class DrawingPainter extends CustomPainter {
     this.gapPreview,
     this.hover,
     this.first,
+    this.measurementAxis,
     this.preview,
     this.colors = EditorPalette.light,
     Color? previewColor,
@@ -143,6 +146,7 @@ class DrawingPainter extends CustomPainter {
     required this.dimensions,
     this.dimensionsVisible = true,
     this.showAllStockSizes = false,
+    this.individualDimensions = false,
     this.showPartAngle = false,
     this.overlaps = const {},
     this.moveHighlight = const {},
@@ -239,8 +243,8 @@ class DrawingPainter extends CustomPainter {
     }
     final occupied = <Rect>[];
     if (dimensionsVisible && dimensions && scene.project.beams.isNotEmpty) {
-      final selected = scene.project.beams
-          .where((b) => selection.contains(b.id))
+      final selected = scene
+          .dimensionParts(selection, individual: individualDimensions)
           .toList();
       List<Vector3> points;
       if (selected.length == 1) {
@@ -277,11 +281,12 @@ class DrawingPainter extends CustomPainter {
         colors.accent,
         selected: selected,
         showDepth: true,
+        target: g.target,
       );
       if (line != null && d != gapPreview) _dimensionLines[d] = line;
       if (selected) {
         if (d.a.beam != null) _marker(c, project(g.from));
-        if (d.b.beam != null) _marker(c, project(g.to));
+        if (d.b.beam != null) _marker(c, project(g.target ?? g.to));
       }
     }
     occupied.addAll(_dimensionLines.values.map((line) => line.label));
@@ -394,7 +399,15 @@ class DrawingPainter extends CustomPainter {
       }
       _marker(c, project(a.resolve(scene.project)));
       if (hover case final b? when dimensionsVisible || length != null) {
-        final start = a.resolve(scene.project), end = b.resolve(scene.project);
+        final projection = measurementAxis == null
+            ? null
+            : Dimension(
+                a,
+                b,
+                projectionAxis: measurementAxis,
+              ).geometry(scene.project);
+        final start = projection?.from ?? a.resolve(scene.project);
+        final end = projection?.to ?? b.resolve(scene.project);
         final gap = length == null
             ? -12.0
             : project(end).dx >= project(start).dx
@@ -412,6 +425,7 @@ class DrawingPainter extends CustomPainter {
           selected: length != null,
           showDepth: length != null,
           keepInView: length != null,
+          target: projection?.target,
         );
       }
     }
@@ -1009,11 +1023,16 @@ class DrawingPainter extends CustomPainter {
     bool showDepth = false,
     bool keepInView = false,
     Offset Function(Offset, String)? place,
+    Vector3? target,
   }) {
     final a = project(from), b = project(to), dir = b - a;
     final text = label ?? scene.input.format(from.distanceTo(to));
+    final pen = Paint()
+      ..color = color.withValues(alpha: .78)
+      ..strokeWidth = selected ? 2.2 : .9;
     if (dir.distance < 1) {
       if (!showDepth) return null;
+      if (target != null) c.drawLine(project(target), b, pen);
       final mid = a + Offset(0, keepInView ? 21 : -17);
       final badge = place?.call(mid, text) ?? mid;
       c.drawLine(a, badge, Paint()..color = color);
@@ -1032,9 +1051,7 @@ class DrawingPainter extends CustomPainter {
     }
     final unit = dir / dir.distance, n = Offset(-unit.dy, unit.dx);
     final a1 = a + n * gap, b1 = b + n * gap;
-    final pen = Paint()
-      ..color = color.withValues(alpha: .78)
-      ..strokeWidth = selected ? 2.2 : .9;
+    if (target != null) c.drawLine(project(target), b, pen);
     c.drawLine(a + n * (gap.sign * 3), a1 + n * (gap.sign * 4), pen);
     c.drawLine(b + n * (gap.sign * 3), b1 + n * (gap.sign * 4), pen);
     c.drawLine(a1, b1, pen);

@@ -151,6 +151,42 @@ class Camera {
     return perspective && t >= eyeDistance ? null : ray + direction * t;
   }
 
+  ({int index, Vector3 point})? pointOnNearestAxis(
+    Offset cursor,
+    Size size,
+    Vector3 start,
+    List<Vector3> axes,
+  ) {
+    final origin = project(start, size), motion = cursor - origin;
+    final view = towardEye(start).normalized();
+    var bestDistance = double.infinity;
+    ({int index, Vector3 point})? best;
+    for (final (index, direction) in axes.indexed) {
+      final side = view.cross(direction);
+      if (side.length2 < .0001) continue;
+      final line = project(start + direction, size) - origin;
+      if (line.distanceSquared == 0) continue;
+      final along =
+          line *
+          (motion.dx * line.dx + motion.dy * line.dy) /
+          line.distanceSquared;
+      final distance = (motion - along).distanceSquared;
+      if (distance >= bestDistance) continue;
+      final point = onPlane(
+        origin + along,
+        size,
+        WorkPlane('', start, direction, side.normalized()),
+      );
+      if (point == null) continue;
+      bestDistance = distance;
+      best = (
+        index: index,
+        point: start + direction * (point - start).dot(direction),
+      );
+    }
+    return best;
+  }
+
   void view(ViewAngle v) {
     perspective = v == ViewAngle.perspective;
     roll = 0;
@@ -517,6 +553,7 @@ enum SnapMode {
 }
 
 class Scene {
+  final Project _document;
   final Project project;
   final LengthInput input;
   final Camera camera;
@@ -524,6 +561,25 @@ class Scene {
   final List<SceneFace> faces = [];
   Set<int> _clearanceSelection = {};
   List<Dimension> _clearances = const [];
+
+  Set<int> _completeGroups(Set<int> selection) {
+    final groups = <int>{for (final id in selection) ?project.byId[id]?.group};
+    for (final part in project.beams) {
+      if (!selection.contains(part.id)) groups.remove(part.group);
+    }
+    return groups;
+  }
+
+  Iterable<Beam> dimensionParts(Set<int> selection, {bool individual = false}) {
+    if (selection.isEmpty) return const [];
+    if (individual) return selection.map((id) => project.byId[id]).nonNulls;
+    final groups = _completeGroups(selection);
+    return _document.beams.where(
+      (part) =>
+          groups.contains(part.group) ||
+          (!part.hidden && selection.contains(part.id)),
+    );
+  }
 
   List<Dimension> clearancesFor(Set<int> selection) {
     if (selection.length < 2) return const [];
@@ -533,18 +589,40 @@ class Scene {
     }
     _clearanceSelection = Set.of(selection);
     final parts = selection.map((id) => project.byId[id]).nonNulls.toList();
-    (int?, int?) face(Anchor a) => (a.beam, a.face);
-    final seen = {
-      for (final d in project.dimensions.where((d) => d.clearance))
-        (face(d.a), face(d.b)),
-    };
-    final result = <Dimension>[];
+    final groups = _completeGroups(selection);
+    final groupOwners = <int, int>{}, owners = <int, int>{};
+    final assemblies = <int, List<Beam>>{};
     for (final part in parts) {
-      for (final gap in adjacentClearances(part, parts)) {
-        final a = face(gap.a), b = face(gap.b);
-        if (!seen.contains((b, a)) &&
-            seen.add((a, b)) &&
-            input.format(gap.a.point.distanceTo(gap.b.point)) != '0') {
+      final group = part.group;
+      final owner = group != null && groups.contains(group)
+          ? groupOwners.putIfAbsent(group, () => part.id)
+          : part.id;
+      owners[part.id] = owner;
+      (assemblies[owner] ??= []).add(part);
+    }
+    if (assemblies.length < 2) return _clearances = const [];
+
+    final seen = <(int, int), List<Vector3>>{};
+    bool addSide(Dimension gap) {
+      final a = owners[gap.a.beam], b = owners[gap.b.beam];
+      if (a == null || b == null || a == b) return false;
+      final normal = project.byId[gap.a.beam]!.faceNormal(gap.a.face!);
+      final side = a < b ? normal : -normal;
+      final directions = seen.putIfAbsent(a < b ? (a, b) : (b, a), () => []);
+      if (directions.any((other) => other.dot(side) > 1 - 1e-7)) return false;
+      directions.add(side);
+      return true;
+    }
+
+    for (final gap in project.dimensions) {
+      if (gap.clearance && gap.geometry(project) != null) addSide(gap);
+    }
+    final result = <Dimension>[];
+    for (final entry in assemblies.entries) {
+      final neighbours = parts.where((part) => owners[part.id] != entry.key);
+      for (final gap in adjacentClearances(entry.value, neighbours)) {
+        if (input.format(gap.a.point.distanceTo(gap.b.point)) != '0' &&
+            addSide(gap)) {
           result.add(gap);
         }
       }
@@ -554,6 +632,7 @@ class Scene {
 
   Scene(Project document, this.camera, this.size, {LengthInput? input})
     : input = input ?? (unit: document.unit, increment: null),
+      _document = document,
       project = document.visibleGeometry {
     camera.includeDepth(project.beams.expand((b) => b.corners));
     for (final b in project.beams) {
@@ -747,12 +826,15 @@ class Scene {
     bool sticky,
     SnapMode mode,
   ) {
-    final face = surface ?? (sticky ? edgeAt(pos, surface: null)?.face : null);
+    final line = sticky && mode == SnapMode.auto
+        ? _rulerLine(pos, surface)
+        : null;
+    final face =
+        surface ??
+        line?.face ??
+        (sticky ? edgeAt(pos, surface: null)?.face : null);
     final feature = sticky
         ? snap(pos, mode: mode, only: face == null ? null : {face.beam.id})
-        : null;
-    final line = sticky && mode == SnapMode.auto && face != null
-        ? _rulerLine(pos, face)
         : null;
     if (feature != null) {
       final distance = (camera.project(feature.point, size) - pos).distance;
@@ -891,12 +973,11 @@ class Scene {
     return best;
   }
 
-  RulerTarget? _rulerLine(Offset pos, SceneFace face) {
+  RulerTarget? _rulerLine(Offset pos, SceneFace? surface) {
+    const radius = 8.0;
     RulerTarget? best;
-    var bestDistance = 8.0;
-    final centerHeight =
-        face.world.fold(0.0, (sum, p) => sum + p.z) / face.world.length;
-    void consider(Vector3 a, Vector3 b, String label) {
+    var bestDistance = radius;
+    void consider(SceneFace face, Vector3 a, Vector3 b, String label) {
       final screen = _closestOnSegment(
         pos,
         camera.project(a, size),
@@ -908,7 +989,7 @@ class Scene {
       final p = camera.onPlane(screen, size, face.plane);
       if (p == null) return;
       final front = hit(screen);
-      if (front != null && front.beam.id != face.beam.id) {
+      if (front != null && front != face) {
         final frontPoint = camera.onPlane(screen, size, front.plane);
         if (frontPoint != null && (frontPoint - p).dot(camera.eye) > .02) {
           return;
@@ -935,21 +1016,32 @@ class Scene {
       bestDistance = distance;
     }
 
-    final corners = face.world;
-    for (var i = 0; i < corners.length; i++) {
-      final a = corners[i], b = corners[(i + 1) % corners.length];
-      var label = 'Ребро';
-      if ((a.z - b.z).abs() < 1e-6 && (a.z - centerHeight).abs() > 1e-6) {
-        label = a.z > centerHeight ? 'Верхнее ребро' : 'Нижнее ребро';
+    for (final face in [
+      ?surface,
+      ...faces.reversed.where((face) => face != surface),
+    ]) {
+      if (!face.bounds.inflate(radius).contains(pos)) continue;
+      final corners = face.world;
+      final centerHeight =
+          corners.fold(0.0, (sum, p) => sum + p.z) / corners.length;
+      for (var i = 0; i < corners.length; i++) {
+        final a = corners[i], b = corners[(i + 1) % corners.length];
+        var label = 'Ребро';
+        if ((a.z - b.z).abs() < 1e-6 && (a.z - centerHeight).abs() > 1e-6) {
+          label = a.z > centerHeight ? 'Верхнее ребро' : 'Нижнее ребро';
+        }
+        consider(face, a, b, label);
       }
-      consider(a, b, label);
-    }
-    for (var i = 0; corners.length == 4 && i < 2; i++) {
-      consider(
-        (corners[i] + corners[i + 1]) * .5,
-        (corners[i + 2] + corners[(i + 3) % 4]) * .5,
-        'Средняя линия',
-      );
+      if (face == surface && corners.length == 4) {
+        for (var i = 0; i < 2; i++) {
+          consider(
+            face,
+            (corners[i] + corners[i + 1]) * .5,
+            (corners[i + 2] + corners[(i + 3) % 4]) * .5,
+            'Средняя линия',
+          );
+        }
+      }
     }
     return best;
   }

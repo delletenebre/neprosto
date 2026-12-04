@@ -122,6 +122,7 @@ extension PartTransfer on Editor {
                 remap(d.b),
                 clearance: d.clearance,
                 name: d.name,
+                projectionAxis: d.projectionAxis,
                 locked: d.locked,
               ),
         ],

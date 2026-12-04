@@ -75,6 +75,44 @@ void main() {
     expect(unbounded.dimensions.single.b.resolve(unbounded), corner * 2);
   });
 
+  test(
+    'Ruler catches a visible board edge over empty space or another face',
+    () {
+      final board = Beam(
+        1,
+        'Полка',
+        Vector3(80, 70, 120),
+        Vector3(400, 50, 18),
+        axis(0),
+        axis(1),
+      );
+      final back = board.copy(
+        id: 2,
+        origin: Vector3(80, 180, 70),
+        size: Vector3(400, 50, 120),
+      );
+      final camera = Camera()
+        ..view(ViewAngle.front)
+        ..target = room * .5
+        ..scale = 1;
+      final edge = Vector3(160, 70, 120);
+      final screen = camera.project(edge, viewport);
+      for (final (beams, offset) in [
+        ([board], 7.5),
+        ([board, back], 4.0),
+      ]) {
+        final scene = Scene(Project('', beams), camera, viewport);
+        final target = scene.rulerTarget(
+          screen + Offset(0, offset),
+          sticky: true,
+        )!;
+        expect(target.anchor.beam, board.id);
+        expect(target.anchor.point, edge);
+        expect(target.guide, isNotNull);
+      }
+    },
+  );
+
   testWidgets(
     'Measure from a board to the bottom workspace boundary in front view',
     (t) async {
@@ -140,6 +178,121 @@ void main() {
       expect(reverse.a.onWorkspace, isTrue);
       expect(reverse.b.beam, board.id);
       expect(reverse.length(editor.project), 120);
+      await mouse.removePointer();
+    },
+  );
+
+  testWidgets('Perspective ruler measures to the floor grid with Shift', (
+    t,
+  ) async {
+    await t.binding.setSurfaceSize(const Size(960, 720));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final board = Beam(
+      1,
+      'Полка',
+      Vector3(80, 70, 180),
+      Vector3(400, 50, 18),
+      axis(0),
+      axis(1),
+    );
+    final editor = Editor(Project('', [board]).withWorkspace(room))
+      ..setView(ViewAngle.perspective)
+      ..setTool(Tool.measure)
+      ..fitRequested = false;
+    editor.camera
+      ..target = room * .5
+      ..scale = 1;
+    await t.pumpWidget(NeprostoApp(editor: editor));
+    await t.pumpAndSettle();
+    final canvas = find.byKey(const Key('drawing'));
+    Offset at(Vector3 p) =>
+        t.getTopLeft(canvas) + editor.camera.project(p, t.getSize(canvas));
+    DrawingPainter painter() =>
+        t.widget<CustomPaint>(canvas).painter! as DrawingPainter;
+    final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+    final edge = at(Vector3(160, 70, 180));
+    await mouse.addPointer(location: edge);
+    await mouse.down(edge);
+    await mouse.up();
+    await t.pump();
+    expect(editor.first!.point, Vector3(160, 70, 180));
+
+    final floor = at(Vector3(160, 70, 0)) + const Offset(4, -2);
+    await mouse.moveTo(floor);
+    await t.pump();
+    expect(editor.hover!.point.z, 0);
+    expect(editor.hover!.point.x, isNot(160));
+    await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await t.pump();
+    expect(painter().measurementAxis, 2);
+    expect(editor.hover!.point, Vector3(160, 70, 0));
+    await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await t.pump();
+    expect(painter().measurementAxis, isNull);
+    expect(editor.hover!.point.x, isNot(160));
+
+    await t.sendKeyDownEvent(LogicalKeyboardKey.shiftRight);
+    await mouse.down(floor);
+    await mouse.up();
+    await t.pump();
+    final dimension = editor.project.dimensions.single;
+    expect(dimension.projectionAxis, 2);
+    expect(dimension.length(editor.project), 180);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.shiftRight);
+    await mouse.removePointer();
+  });
+
+  testWidgets(
+    'A straight dimension retains both part anchors on save and move',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(1360, 840));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final lower = Beam(
+        1,
+        'Нижняя',
+        Vector3(80, 70, 40),
+        Vector3(200, 50, 18),
+        axis(0),
+        axis(1),
+      );
+      final upper = lower.copy(id: 2, origin: Vector3(100, 170, 180));
+      final editor = Editor(Project('', [lower, upper]))
+        ..setView(ViewAngle.front)
+        ..setTool(Tool.measure)
+        ..fitRequested = false;
+      editor.camera
+        ..target = room * .5
+        ..scale = 1;
+      await t.pumpWidget(NeprostoApp(editor: editor));
+      await t.pumpAndSettle();
+      final canvas = find.byKey(const Key('drawing'));
+      Offset at(Vector3 p) =>
+          t.getTopLeft(canvas) + editor.camera.project(p, t.getSize(canvas));
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      final first = at(Vector3(150, 70, 58));
+      final second = at(Vector3(179, 170, 180));
+      await mouse.addPointer(location: first);
+      await mouse.down(first);
+      await mouse.up();
+      await t.pump();
+      await mouse.moveTo(second);
+      await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await t.pump();
+      expect(editor.hover!.beam, upper.id);
+      await mouse.down(second);
+      await mouse.up();
+      await t.pump();
+      await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+
+      final saved = Project.decode(editor.project.encode());
+      final dimension = saved.dimensions.single;
+      expect(dimension.a.beam, lower.id);
+      expect(dimension.b.beam, upper.id);
+      expect(dimension.projectionAxis, 2);
+      expect(dimension.length(saved), 122);
+      final moved = saved.move({upper.id}, Vector3(30, 20, 10));
+      expect(dimension.copy(name: 'Высота').length(moved), 132);
+      expect(dimension.geometry(moved)!.to, Vector3(150, 70, 190));
       await mouse.removePointer();
     },
   );

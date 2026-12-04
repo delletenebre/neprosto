@@ -583,15 +583,24 @@ class Dimension {
   final Anchor a, b;
   final bool clearance;
   final String? name;
+  final int? projectionAxis;
   final bool? _locked;
   bool get locked => _locked ?? (a.attached || b.attached);
-  Dimension(this.a, this.b, {this.clearance = false, this.name, this._locked});
+  Dimension(
+    this.a,
+    this.b, {
+    this.clearance = false,
+    this.name,
+    this.projectionAxis,
+    this._locked,
+  });
 
   Dimension copy({String? name, bool? locked}) => Dimension(
     a,
     b,
     clearance: clearance,
     name: name ?? this.name,
+    projectionAxis: projectionAxis,
     locked: locked ?? this.locked,
   );
   Dimension _detachWorkspace(Project project) {
@@ -601,11 +610,14 @@ class Dimension {
       b.onWorkspace ? Anchor(b.resolve(project)) : b,
       clearance: clearance,
       name: name,
+      projectionAxis: projectionAxis,
       locked: _locked,
     );
   }
 
-  ({Vector3 from, Vector3 to, Vector3 direction})? geometry(Project p) {
+  ({Vector3 from, Vector3 to, Vector3 direction, Vector3? target})? geometry(
+    Project p,
+  ) {
     if (clearance) {
       final first = p.byId[a.beam], second = p.byId[b.beam];
       if (first == null || second == null || a.face == null || b.face == null) {
@@ -614,10 +626,24 @@ class Dimension {
       final gap = _faceGap(first, a.face!, second, b.face!);
       return gap == null
           ? null
-          : (from: gap.from, to: gap.to, direction: gap.direction);
+          : (
+              from: gap.from,
+              to: gap.to,
+              direction: gap.direction,
+              target: null,
+            );
     }
-    final start = a.resolve(p), end = b.resolve(p);
-    return (from: start, to: end, direction: (end - start).normalized());
+    final start = a.resolve(p), target = b.resolve(p);
+    final index = projectionAxis;
+    final end = index == null
+        ? target
+        : (start.clone()..[index] = target[index]);
+    return (
+      from: start,
+      to: end,
+      direction: (end - start).normalized(),
+      target: index == null ? null : target,
+    );
   }
 
   double length(Project p) {
@@ -648,6 +674,7 @@ class Dimension {
       first,
       Anchor(g.from + g.direction * distance),
       name: name,
+      projectionAxis: projectionAxis,
       locked: false,
     );
   }
@@ -959,7 +986,16 @@ class Project {
       },
     'beams': beams.map((b) => b.toJson()).toList(),
     'dimensions': dimensions
-        .map((d) => [d.a.toJson(), d.b.toJson(), d.clearance, d.name, d.locked])
+        .map(
+          (d) => [
+            d.a.toJson(),
+            d.b.toJson(),
+            d.clearance,
+            d.name,
+            d.locked,
+            if (d.projectionAxis != null) d.projectionAxis,
+          ],
+        )
         .toList(),
   };
   factory Project.decode(String source) => Project.fromJson(jsonDecode(source));
@@ -987,6 +1023,11 @@ class Project {
           clearance: d.length > 2 && d[2] == true,
           name: d.length > 3 ? d[3] as String? : null,
           locked: d.length > 4 ? d[4] as bool? : null,
+          projectionAxis: switch (d.length > 5 ? d[5] : null) {
+            null => null,
+            int index when index >= 0 && index < 3 => index,
+            _ => throw FormatException(editorStrings.unknownProjectFormat),
+          },
         ),
       ),
       LengthUnit.values.byName(data['unit'] as String? ?? 'millimeter'),
