@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
     show EditableText, Size, TargetPlatform;
+import 'package:neprosto/editor/controller.dart';
 import 'package:neprosto/editor/desktop.dart';
 import 'package:neprosto/editor/model.dart';
 import 'package:neprosto/editor/part_finish.dart';
@@ -167,6 +168,33 @@ void main() {
         ),
         throwsFormatException,
       );
+    },
+  );
+
+  test(
+    'Ungroup restores the nested assembly inside a PRO100 library group',
+    () {
+      final bytes = File('test/fixtures/pro100/group.meb').readAsBytesSync();
+      final text = String.fromCharCodes(bytes);
+      final group = text.indexOf('TGroup') - 4;
+      final firstChild = text.indexOf('TFlatShape') - 4;
+      final nested = Uint8List.fromList([
+        ...bytes.sublist(0, firstChild - 4),
+        1, 0, 0, 0, // The new outer group has one child group.
+        ...bytes.sublist(group),
+        0, 0, 0, 0, // The extra entity has a library index entry.
+      ]);
+      final imported = decodePro100(nested, filename: 'Nested').project;
+      final ids = imported.byId.keys.toSet();
+      final editor = Editor(imported)..select(ids.first);
+      expect(imported.beams.map((part) => part.groupPath.length), [2, 2]);
+
+      editor.ungroup();
+      expect(editor.project.assembly(ids.first), ids);
+      expect(editor.project.beams.map((part) => part.groupPath.length), [1, 1]);
+
+      editor.ungroup();
+      expect(editor.project.beams.every((part) => part.group == null), isTrue);
     },
   );
 

@@ -102,7 +102,7 @@ bool _near(double a, double b) => (a - b).abs() < _epsilon;
     ));
   }
 
-  void visit(BField obj, Vector3 parent, Matrix3 axes, int? group) {
+  void visit(BField obj, Vector3 parent, Matrix3 axes, List<int> groupPath) {
     final t = obj.field('Trans');
     final q = Quaternion(
       t?.number('Rx') ?? 0,
@@ -127,11 +127,19 @@ bool _near(double a, double b) => (a - b).abs() < _epsilon;
         return;
       case 1002 || 1005:
         if (type == 1005) {
-          group = groups.length + 1;
+          final group = groups.length + 1;
           groups[group] = obj.string('Name');
+          groupPath = [...groupPath, group];
         }
       case 4002:
-        final panel = _readPanel(obj, parts.length + 1, group, rot, pos, shift);
+        final panel = _readPanel(
+          obj,
+          parts.length + 1,
+          groupPath,
+          rot,
+          pos,
+          shift,
+        );
         if (panel == null) {
           omitted++;
         } else {
@@ -157,12 +165,12 @@ bool _near(double a, double b) => (a - b).abs() < _epsilon;
         omitted++;
     }
     for (final child in obj.field('Objs')?.named('Obj') ?? _empty) {
-      visit(child, pos, rot, group);
+      visit(child, pos, rot, groupPath);
     }
   }
 
   for (final obj in model.named('Obj')) {
-    visit(obj, Vector3.zero(), Matrix3.identity(), null);
+    visit(obj, Vector3.zero(), Matrix3.identity(), const []);
   }
   for (final hole in bores) {
     var matched = false;
@@ -197,7 +205,7 @@ bool _near(double a, double b) => (a - b).abs() < _epsilon;
 ({Beam part, int omitted})? _readPanel(
   BField obj,
   int id,
-  int? group,
+  List<int> groupPath,
   Matrix3 rot,
   Vector3 pos,
   Vector3 shift,
@@ -334,7 +342,7 @@ bool _near(double a, double b) => (a - b).abs() < _epsilon;
     size,
     _fromBazis(rot.getColumn(0)),
     _fromBazis(rot.getColumn(1)),
-    group: group,
+    groupPath: groupPath,
     finish: finish,
     materialName: mat.isEmpty ? null : mat,
     startCut: (y: x2 - x0, z: 0),

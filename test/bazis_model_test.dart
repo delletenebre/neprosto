@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neprosto/editor/bazis/binary.dart';
 import 'package:neprosto/editor/bazis/model.dart';
+import 'package:neprosto/editor/controller.dart';
 import 'package:neprosto/editor/model.dart';
 import 'package:neprosto/editor/part_finish.dart';
 
@@ -77,6 +78,44 @@ void main() {
     expect(b.edgeHoles.single.offset, closeTo(30, 1e-6));
     expect(b.edgeHoles.single.depth, 13);
     expect(maskBazisTags(output.bytes).count, 0);
+  });
+
+  test('Ungroup restores both assemblies after a BAZIS round trip', () {
+    final panel = Beam(
+      1,
+      'Панель',
+      Vector3.zero(),
+      Vector3(400, 300, 18),
+      axis(0),
+      axis(1),
+    );
+    final project = Project('Шкаф', [
+      for (final (index, path) in [
+        [1, 2],
+        [1, 2],
+        [1, 3],
+        [1, 3],
+        [1],
+      ].indexed)
+        panel.copy(
+          id: index + 1,
+          origin: Vector3(0, 0, index * 100.0),
+          groupPath: path,
+        ),
+    ]).copy(groupNames: {1: 'Шкаф', 2: 'Корпус', 3: 'Полки'});
+    final imported = decodeBazis(encodeBazis(project).bytes, filename: 'Шкаф');
+    expect(imported.omitted, 0);
+    final editor = Editor(imported.project)..select(1);
+    expect(editor.selection, {1, 2, 3, 4, 5});
+
+    editor.ungroup();
+    expect(editor.project.assembly(1), {1, 2});
+    expect(editor.project.assembly(3), {3, 4});
+    expect(editor.project.assembly(5), {5});
+    expect(
+      editor.project.groupNames.values,
+      unorderedEquals(['Корпус', 'Полки']),
+    );
   });
 
   test(

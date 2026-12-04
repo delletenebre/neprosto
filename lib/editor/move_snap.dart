@@ -15,7 +15,9 @@ class MoveGuide {
   final GuideSegment line;
   // A second segment marks the reference gap whose size was matched.
   final GuideSegment? reference;
-  MoveGuide(this.line, [this.reference]);
+  final bool onWorkspace;
+  MoveGuide(this.line, [this.reference]) : onWorkspace = false;
+  MoveGuide.workspace(this.line) : reference = null, onWorkspace = true;
   double? get gap => reference == null ? null : line.$1.distanceTo(line.$2);
 }
 
@@ -124,7 +126,7 @@ class WorkspaceSnap {
         longest = length;
       }
     }
-    return MoveGuide(line);
+    return MoveGuide.workspace(line);
   }
 }
 
@@ -166,7 +168,8 @@ class _ContactHold {
 /// footprints once per drag keeps pointer updates independent of mesh size.
 class MoveSnap {
   final double? stepMm;
-  final WorkspaceSnap? _workspace;
+  final bool _resizing;
+  late final WorkspaceSnap? _workspace;
   final MoveContacts _contacts;
   final Stopwatch _dwell;
   _ContactHold? _hold;
@@ -228,23 +231,49 @@ class MoveSnap {
     Stopwatch? clock,
     Vector3? guide,
     MoveRulerReference? reference,
-  }) : _dwell = clock ?? Stopwatch(),
-       _workspace = project.workspaceSize == null
-           ? null
-           : WorkspaceSnap(
-               project.workspaceSize!,
-               ids.expand((id) => project.byId[id]!.corners),
-             ),
+    ResizeEdge? resizeEdge,
+  }) : _resizing = resizeEdge != null,
+       _dwell = clock ?? Stopwatch(),
        _contacts = MoveContacts(project, ids),
-       _axes = guide == null
+       _axes = resizeEdge != null
+           ? _resizeBasis(resizeEdge)
+           : guide == null
            ? _basis(project.byId[ids.first]!, plane)
            : [guide, plane.normal.cross(guide), plane.normal] {
-    _moving = _footprint(project.beams.where((b) => ids.contains(b.id)));
+    final room = project.workspaceSize;
+    if (resizeEdge == null) {
+      final parts = project.beams.where((b) => ids.contains(b.id));
+      _moving = _footprint(parts);
+      _workspace = room == null
+          ? null
+          : WorkspaceSnap(room, ids.expand((id) => project.byId[id]!.corners));
+    } else {
+      final face =
+          faceCorners[resizeEdge.axis * 2 + (resizeEdge.positive ? 1 : 0)];
+      final corners = face.map(resizeEdge.face.beam.corner);
+      // Axis 0 points out of the grabbed end. The opposite end stays fixed.
+      _moving = _Footprint(Bounds3.points(corners.map(_local)), const [
+        false,
+        true,
+        false,
+        false,
+      ]);
+      _workspace = room == null ? null : WorkspaceSnap(room, corners);
+    }
     for (final b in project.beams) {
       if (!ids.contains(b.id)) _fixed[b.id] = _footprint([b]);
     }
     if (reference != null) _contacts.restoreRuler(reference);
     if (guide != null) _contacts.findGuideReference(_lastSnapped, guide);
+  }
+
+  static List<Vector3> _resizeBasis(ResizeEdge edge) {
+    final part = edge.face.beam, face = edge.face.face;
+    final normal =
+        [part.along, part.across, part.up][face ~/ 2] *
+        (face.isOdd ? 1.0 : -1.0);
+    final direction = edge.direction;
+    return [direction, normal.cross(direction), normal];
   }
 
   static List<Vector3> _basis(Beam part, WorkPlane plane) {
@@ -416,8 +445,7 @@ class MoveSnap {
               .distance;
       if (across.abs() > 1e-7 &&
           pixels <= _capturePixels &&
-          (delta.dot(axis) + _moving.box.low[opening] - _held[opening]!)
-                  .abs() <
+          (delta.dot(axis) + _moving.box.low[opening] - _held[opening]!).abs() <
               1e-6 &&
           _contacts.canTravel(_lastSnapped, aligned)) {
         _lastSnapped = aligned;
@@ -438,13 +466,14 @@ class MoveSnap {
     Vector3 steppedDelta,
     Camera camera, {
     bool alongGuide = false,
+    double maxTravel = double.infinity,
   }) {
     _openingAxis = null;
     if (directionLocked) return (delta: steppedDelta, guides: const []);
     final raw = _local(rawDelta), result = _local(steppedDelta);
     final guides = <MoveGuide>[];
-    final axisCount = alongGuide ? 1 : 2;
-    if (alongGuide) result.y = 0;
+    final axisCount = alongGuide || _resizing ? 1 : 2;
+    if (axisCount == 1) result.y = 0;
     final center = _world(_moving.box.center) + rawDelta;
     final screen = camera.project(center, Size.zero);
     final step = stepMm;
@@ -478,6 +507,7 @@ class MoveSnap {
         bool opening = false,
         bool contact = false,
       }) {
+        if (low - stock.low[i] > maxTravel + 1e-7) return;
         final pixels = (low - lo[i]).abs() * scale;
         final held = _held[i] != null && (_held[i]! - low).abs() < 1e-6;
         if (pixels > (held ? _releasePixels : _capturePixels)) return;
@@ -536,7 +566,7 @@ class MoveSnap {
           }
         }
         // A bearer touching the underside of several slats is outside their row.
-        if (far - near < 1e-5 || thickness < 1e-5) continue;
+        if (_resizing || far - near < 1e-5 || thickness < 1e-5) continue;
         if (b.center[i] < (lo[i] + hi[i]) / 2) {
           left.add(ref);
         } else {

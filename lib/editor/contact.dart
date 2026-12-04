@@ -225,12 +225,7 @@ extension ProjectContact on Project {
   }
 }
 
-Project mate(
-  Project project,
-  Set<int> selection,
-  Anchor from,
-  Anchor to,
-) {
+Project mate(Project project, Set<int> selection, Anchor from, Anchor to) {
   final a = from.resolve(project), b = to.resolve(project);
   if (from.label != 'Плоскость' ||
       to.label != 'Плоскость' ||
@@ -646,11 +641,7 @@ class MoveContacts {
     return (hit == null || hit.travel >= distance - 1e-7) && !overlapsAt(end);
   }
 
-  Vector3 limitDrag(
-    Vector3 start,
-    Vector3 target, {
-    Vector3? planeNormal,
-  }) {
+  Vector3 limitDrag(Vector3 start, Vector3 target, {Vector3? planeNormal}) {
     final delta = target - start, distance = delta.length;
     if (distance < 1e-10) return target;
     final direction = delta / distance;

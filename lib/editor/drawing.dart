@@ -70,7 +70,22 @@ class DrawingPainter extends CustomPainter {
   final stockLabels = <StockAxis, Rect>{};
   final _dimensionLines =
       <Dimension, ({Offset start, Offset end, Rect label})>{};
+  final _dimensionEndpoints = <DimensionEndpoint, Offset>{};
   final Dimension? selectedDimension;
+  final Dimension? dimensionPreview;
+
+  DimensionEndpoint? dimensionEndpointAt(Offset position) {
+    DimensionEndpoint? closest;
+    var best = 8.0 * 8.0;
+    for (final entry in _dimensionEndpoints.entries) {
+      final distance = (entry.value - position).distanceSquared;
+      if (distance <= best) {
+        best = distance;
+        closest = entry.key;
+      }
+    }
+    return closest;
+  }
 
   Dimension? dimensionAt(Offset position) {
     Dimension? closest;
@@ -130,6 +145,7 @@ class DrawingPainter extends CustomPainter {
     this.hiddenOutlines = const [],
     required this.selection,
     this.selectedDimension,
+    this.dimensionPreview,
     this.referenceId,
     this.bandingPreview = const {},
     this.alignmentSupport,
@@ -173,6 +189,7 @@ class DrawingPainter extends CustomPainter {
   void paint(Canvas c, Size s) {
     stockLabels.clear();
     _dimensionLines.clear();
+    _dimensionEndpoints.clear();
     c.save();
     c.clipRect(Offset.zero & s);
     _workspace(c);
@@ -271,13 +288,23 @@ class DrawingPainter extends CustomPainter {
       }
       _dimensions(c, points, occupied, part: selected.singleOrNull);
     }
+    (Vector3, Vector3)? endpoints;
     for (final d in [
       if (dimensionsVisible && original == null) ...scene.project.dimensions,
       if (dimensionsVisible) ?gapPreview,
     ]) {
-      final g = d.geometry(scene.project);
-      if (g == null) continue;
       final selected = d == selectedDimension;
+      final displayed = selected ? dimensionPreview ?? d : d;
+      final g = displayed.geometry(scene.project);
+      if (selected) {
+        endpoints = g == null
+            ? (
+                displayed.a.resolve(scene.project),
+                displayed.b.resolve(scene.project),
+              )
+            : (g.from, g.target ?? g.to);
+      }
+      if (g == null) continue;
       final line = _ruler(
         c,
         g.from,
@@ -289,10 +316,9 @@ class DrawingPainter extends CustomPainter {
         target: g.target,
       );
       if (line != null && d != gapPreview) _dimensionLines[d] = line;
-      if (selected) {
-        if (d.a.beam != null) _marker(c, project(g.from));
-        if (d.b.beam != null) _marker(c, project(g.target ?? g.to));
-      }
+    }
+    if (endpoints case (final first, final second)) {
+      _drawDimensionEndpoints(c, project(first), project(second));
     }
     occupied.addAll(_dimensionLines.values.map((line) => line.label));
     for (final gap in selectionClearances) {
@@ -1144,6 +1170,26 @@ class DrawingPainter extends CustomPainter {
         ..color = colors.accent,
     );
     c.drawCircle(p, 1.7, Paint()..color = colors.accent);
+  }
+
+  void _drawDimensionEndpoints(Canvas c, Offset first, Offset second) {
+    final delta = second - first, distance = delta.distance;
+    const spacing = 16.0;
+    var a = first, b = second;
+    if (distance < spacing) {
+      // Keep the handles individually clickable when both points project close together.
+      final direction = distance < .01 ? const Offset(1, 0) : delta / distance;
+      final offset = direction * ((spacing - distance) / 2);
+      a -= offset;
+      b += offset;
+      final pen = Paint()..color = colors.accent;
+      c.drawLine(first, a, pen);
+      c.drawLine(second, b, pen);
+    }
+    _dimensionEndpoints[DimensionEndpoint.first] = a;
+    _dimensionEndpoints[DimensionEndpoint.second] = b;
+    _marker(c, a);
+    _marker(c, b);
   }
 
   @override

@@ -579,6 +579,8 @@ class Anchor {
   }
 }
 
+enum DimensionEndpoint { first, second }
+
 class Dimension {
   final Anchor a, b;
   final bool clearance;
@@ -595,14 +597,15 @@ class Dimension {
     this._locked,
   });
 
-  Dimension copy({String? name, bool? locked}) => Dimension(
-    a,
-    b,
-    clearance: clearance,
-    name: name ?? this.name,
-    projectionAxis: projectionAxis,
-    locked: locked ?? this.locked,
-  );
+  Dimension copy({Anchor? a, Anchor? b, String? name, bool? locked}) =>
+      Dimension(
+        a ?? this.a,
+        b ?? this.b,
+        clearance: clearance,
+        name: name ?? this.name,
+        projectionAxis: projectionAxis,
+        locked: locked ?? this.locked,
+      );
   Dimension _detachWorkspace(Project project) {
     if (!a.onWorkspace && !b.onWorkspace) return this;
     return Dimension(

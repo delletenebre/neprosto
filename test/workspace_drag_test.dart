@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -681,7 +682,9 @@ void main() {
         expect(origin().x, 55);
         await t.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
         await t.pump();
-        expect(origin().x, 45);
+        expect(origin().x, placing ? 55 : 57);
+        await aim(20, 72);
+        await aim(45, 73);
         await aim(20, 75);
         expect(gap(), closeTo(25, 1e-6));
         await aim(45, 75);
@@ -817,7 +820,7 @@ void main() {
         await key(LogicalKeyboardKey.escape);
         expect(painter().moveInputLabel, isNull);
         expect(painter().moveMeasurements, isNotNull);
-        await key(LogicalKeyboardKey.digit9);
+        await key(LogicalKeyboardKey.minus);
         await key(LogicalKeyboardKey.digit9);
         await key(LogicalKeyboardKey.enter);
         expect(painter().moveInputLabel, contains('Невозможно'));
@@ -879,6 +882,17 @@ void main() {
       expect(motion.offsetForLength(MoveDatum.outer, 5), isNull);
       expect(motion.offsetForLength(MoveDatum.inner, 80), isNull);
       expect(motion.offsetForLength(MoveDatum.inner, 0)!.x, closeTo(50, 1e-7));
+
+      final withoutBarrier = MoveSnap(
+        Project('', [part, reference]).withWorkspace(room),
+        {1},
+        WorkPlane.xy(),
+      );
+      withoutBarrier.constrain(Vector3(60, 0, 0), camera, planeNormal: axis(2));
+      expect(
+        withoutBarrier.offsetForLength(MoveDatum.inner, 150)!.x,
+        closeTo(-100, 1e-7),
+      );
     },
   );
 
@@ -940,7 +954,9 @@ void main() {
     },
   );
 
-  testWidgets('Place a part by its corner on a workspace boundary', (t) async {
+  testWidgets('Place a part by its corner on or past a workspace guide', (
+    t,
+  ) async {
     await t.binding.setSurfaceSize(const Size(1360, 840));
     addTearDown(() => t.binding.setSurfaceSize(null));
     final project = Project('', [board]).withWorkspace(room);
@@ -966,6 +982,14 @@ void main() {
     e.undo();
     expect(e.project, same(project));
     await t.pump(kDoubleTapTimeout);
+    e.setTool(Tool.move);
+    await t.pump();
+    await t.tapAt(at(board.corner(7)));
+    await t.pump();
+    final outside = Vector3(room.x + 30, 120, board.corner(7).z);
+    await t.tapAt(at(outside));
+    await t.pump();
+    expect(e.single!.corner(7), outside);
   });
 
   for (final positive in [false, true]) {
@@ -1006,13 +1030,13 @@ void main() {
         await drag(wall - sign * 12);
         expect(end(), wall - sign * 12);
         await drag(wall + sign * 20);
-        expect(end(), wall);
+        expect(end(), wall + sign * 20);
         await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
         await t.pump();
         expect(end(), wall + sign * 20);
         await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
         await t.pump();
-        expect(end(), wall);
+        expect(end(), wall + sign * 20);
         expect(
           positive ? e.single!.origin : e.single!.corner(1),
           positive ? board.origin : board.corner(1),
@@ -1024,6 +1048,106 @@ void main() {
         expect(e.project, same(project));
         await t.pump(kDoubleTapTimeout);
       },
+    );
+  }
+
+  for (final sticky in [false, true]) {
+    testWidgets(
+      'Shift resize aligns a side-by-side end and respects the stop (magnet: $sticky)',
+      (t) async {
+        await t.binding.setSurfaceSize(const Size(1360, 840));
+        addTearDown(() => t.binding.setSurfaceSize(null));
+        final neighbour = board.copy(
+          id: 2,
+          origin: Vector3(86.5, 80, 20),
+          size: Vector3(40, 20, 16),
+        );
+        final barrier = board.copy(id: 3, origin: Vector3(180, 40, 20));
+        final beyond = neighbour.copy(id: 4, origin: Vector3(182, 80, 20));
+        final project = Project('', [board, neighbour, barrier, beyond]);
+        final e = Editor(project)
+          ..setView(ViewAngle.top)
+          ..select(board.id)
+          ..snapByDefault = sticky
+          ..fitRequested = false;
+        e.camera
+          ..target = room * .5
+          ..scale = 1;
+        await t.pumpWidget(NeprostoApp(editor: e));
+        await t.pumpAndSettle();
+        final canvas = find.byKey(const Key('drawing'));
+        final edge = board.pointAt(Vector3(1, .5, 1));
+        final start =
+            t.getTopLeft(canvas) + e.camera.project(edge, t.getSize(canvas));
+        final modifier = defaultTargetPlatform == TargetPlatform.macOS
+            ? LogicalKeyboardKey.metaLeft
+            : LogicalKeyboardKey.controlLeft;
+        final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+        await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        if (!sticky) await t.sendKeyDownEvent(modifier);
+        await mouse.addPointer(location: start);
+        await mouse.down(start);
+
+        Future<void> drag(double x) async {
+          await mouse.moveTo(start + Offset(x - edge.x, 0));
+          await t.pump();
+        }
+
+        Future<void> setAlignment(bool enabled) async {
+          if (enabled == sticky) {
+            await t.sendKeyUpEvent(modifier);
+          } else {
+            await t.sendKeyDownEvent(modifier);
+          }
+          await t.pump();
+        }
+
+        double end() => e.single!.corner(1).x;
+        List<MoveGuide> guides() =>
+            (t.widget<CustomPaint>(canvas).painter! as DrawingPainter)
+                .moveGuides;
+        await drag(89);
+        expect(end(), 86.5);
+        await drag(123);
+        expect(end(), 126.5);
+        expect(guides().single.line.$1.x, 126.5);
+        await drag(119);
+        expect(end(), 126.5);
+        await setAlignment(false);
+        expect(end(), 119);
+        expect(guides(), isEmpty);
+        await drag(123);
+        expect(end(), 123);
+        await setAlignment(true);
+        expect(end(), 126.5);
+        await drag(115);
+        expect(end(), 115);
+        await drag(183);
+        expect(end(), 180);
+        expect(guides().single.line.$1.x, 180);
+        await drag(200);
+        expect(end(), 180);
+        expect(guides(), isEmpty);
+        expect(e.project.overlaps, isEmpty);
+        await setAlignment(false);
+        expect(end(), 180);
+        expect(guides(), isEmpty);
+        expect(e.single!.origin, board.origin);
+        for (final part in [neighbour, barrier, beyond]) {
+          expect(e.project.byId[part.id], same(part));
+        }
+        await mouse.up();
+        await mouse.removePointer();
+        if (sticky) await t.sendKeyUpEvent(modifier);
+        await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        e.undo();
+        expect(e.project, same(project));
+        await t.pump(kDoubleTapTimeout);
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.macOS,
+        TargetPlatform.windows,
+      }),
     );
   }
 }

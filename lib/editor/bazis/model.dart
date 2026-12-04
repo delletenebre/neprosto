@@ -60,10 +60,27 @@ const _empty = <BField>[];
   var omitted = project.dimensions.length + project.groupDoors.length;
   final room = project.workspaceSize;
   final shift = Vector3(0, 0, room?.y ?? 0);
-  final groups = <int?, List<BField>>{};
+  final rootObjects = <BField>[];
+  final groups = <int, List<BField>>{};
   final drillDefinitions = <BField>[];
   for (final b in project.beams) {
-    final objects = groups.putIfAbsent(b.group, () => []);
+    var objects = rootObjects;
+    for (final group in b.groupPath) {
+      final parent = objects;
+      objects = groups.putIfAbsent(group, () {
+        final children = <BField>[];
+        parent.add(
+          BField('Obj', [
+            const BField('Type', 1005),
+            BField('ID', nextId++),
+            BField('Name', project.groupName(group)),
+            _transform(Vector3.zero(), Matrix3.identity()),
+            BField('Objs', children),
+          ]),
+        );
+        return children;
+      });
+    }
     final position = _toBazis(b.origin) + shift;
     final rotation = Matrix3.columns(
       _toBazis(b.along),
@@ -190,17 +207,7 @@ const _empty = <BField>[];
         const BField('GridSize', 0.0),
         const BField('LDistance', 200.0),
       ]),
-    for (final g in groups.entries)
-      if (g.key == null)
-        ...g.value
-      else
-        BField('Obj', [
-          const BField('Type', 1005),
-          BField('ID', nextId++),
-          BField('Name', project.groupName(g.key!)),
-          _transform(Vector3.zero(), Matrix3.identity()),
-          BField('Objs', g.value),
-        ]),
+    ...rootObjects,
   ]);
   final header = BField('Header', [
     const BField('Version', 14, _byte),

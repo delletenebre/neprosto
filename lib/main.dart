@@ -590,9 +590,15 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         hasProject &&
         (!editingText || e.tool == Tool.align) &&
         event.logicalKey == LogicalKeyboardKey.escape) {
-      e.setTool(
-        e.tool == Tool.measure || e.tool == Tool.gap ? Tool.ruler : Tool.select,
-      );
+      if (e.editedDimensionEndpoint != null) {
+        e.finishDimensionAnchorEdit();
+      } else {
+        e.setTool(
+          e.tool == Tool.measure || e.tool == Tool.gap
+              ? Tool.ruler
+              : Tool.select,
+        );
+      }
       return KeyEventResult.handled;
     }
     if (initialPress &&
@@ -1437,6 +1443,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       return context.strings.liftHint(prefix, primaryModifierLabel);
     }
     if (e.message.isNotEmpty) return e.message;
+    if (e.editedDimensionEndpoint case final endpoint?) {
+      final first = endpoint == DimensionEndpoint.first;
+      if (e.selectedDimension?.clearance == true) {
+        return first
+            ? context.strings.selectTheFirstShelf
+            : context.strings.selectTheSecondShelf;
+      }
+      return first
+          ? context.strings.setTheFirstDimensionPoint
+          : context.strings.setTheSecondDimensionPoint;
+    }
     return switch (e.tool) {
       Tool.select => switch (e.selection.length) {
         0 => context.strings.addPartHint(e.hotkeys[Command.add].label),

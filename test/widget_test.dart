@@ -1014,7 +1014,7 @@ void main() {
         );
         expect(
           t.widget<EditableText>(input).controller.text,
-          e.lengthInput.format(offsets[dim]),
+          e.displayUnit.format(offsets[dim]),
         );
         final start = painter().project(guide.from),
             end = painter().project(guide.to);
@@ -1054,8 +1054,7 @@ void main() {
       await t.pumpAndSettle();
       final moved = painter().positionGuide!;
       expect(moved.axis, 1);
-      final expected = guide.to.clone()
-        ..y = 360 - ((360 - guide.to.y).round() + 1);
+      final expected = guide.to - axis(1) * e.step.millimeters(e.displayUnit);
       expect(moved.to.distanceTo(expected), lessThan(.001));
     },
   );
@@ -1571,7 +1570,8 @@ void main() {
     (t) async {
       await t.binding.setSurfaceSize(const Size(1350, 840));
       addTearDown(() => t.binding.setSurfaceSize(null));
-      final e = Editor(Project.bench())..setView(ViewAngle.top);
+      final e = Editor(Project.bench().withWorkspace(Vector3(1200, 360, 450)))
+        ..setView(ViewAngle.top);
       await t.pumpWidget(NeprostoApp(editor: e));
       await t.pumpAndSettle();
       final d = find.byKey(const Key('drawing')), before = e.project;
@@ -1687,12 +1687,12 @@ void main() {
         'Сиденье',
       );
       await t.enterText(position(0), '-15');
-      await t.enterText(position(2), '420');
+      await t.enterText(position(2), '480.25');
       await t.pumpAndSettle();
       final height = painter().positionGuide!;
       expect(height.axis, 2);
       expect(height.from, Vector3(height.to.x, height.to.y, 0));
-      expect(height.to.z, 420);
+      expect(height.to.z, 480.25);
       expect(e.project, same(before));
       await t.enterText(input(2), '12');
       await t.pumpAndSettle();
@@ -1702,7 +1702,7 @@ void main() {
       expect(find.byType(DeskDialog), findsNothing);
       expect(e.single!.size, Vector3(1200, 52, 12));
       expect(e.single!.name, 'Сиденье');
-      expect(e.single!.origin, Vector3(-15, 5, 420));
+      expect(e.single!.origin, Vector3(-15, 5, 480.25));
       expect(e.single!.locks, 1 << StockAxis.width.index);
       final edited = e.project;
       await open();
@@ -1933,7 +1933,7 @@ void main() {
     },
   );
 
-  testWidgets('Snapped drags and arrow moves stop at the workspace walls', (
+  testWidgets('Drags snap near workspace guides and arrows can pass them', (
     t,
   ) async {
     await t.binding.setSurfaceSize(const Size(1360, 840));
@@ -1970,13 +1970,13 @@ void main() {
     expect(e.single!.origin, Vector3(107, 45, 0));
     await drag.moveTo(start + const Offset(150, -15));
     await t.pump();
-    expect(e.single!.origin, Vector3(120, 45, 0));
+    expect(e.single!.origin, Vector3(170, 45, 0));
     await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await t.pump();
     expect(e.single!.origin, Vector3(170, 45, 0));
     await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await t.pump();
-    expect(e.single!.origin, Vector3(120, 45, 0));
+    expect(e.single!.origin, Vector3(170, 45, 0));
     await drag.up();
     await drag.removePointer();
     e.undo();
@@ -1985,16 +1985,18 @@ void main() {
     await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
     await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-    expect(e.single!.origin.x, 120);
-    await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-    expect(e.single!.origin.x, 120);
-    e.snapByDefault = false;
-    await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-    expect(e.single!.origin.x, 121);
+    expect(e.project, same(project));
+    e.commit(project.move({1}, Vector3(100, 0, 0)));
+    await t.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+    await t.sendKeyRepeatEvent(LogicalKeyboardKey.arrowRight);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+    expect(e.single!.origin.x, 122);
     await t.pumpAndSettle(const Duration(milliseconds: 100));
   });
 
-  testWidgets('Sticky drags hit thin parts and can go around them', (t) async {
+  testWidgets('Sticky drags resume from an overlap without moving back', (
+    t,
+  ) async {
     await t.binding.setSurfaceSize(const Size(1360, 840));
     addTearDown(() => t.binding.setSurfaceSize(null));
     final board = Beam(
@@ -2037,9 +2039,12 @@ void main() {
     expect(e.overlaps, {1, 2});
     await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await t.pump();
-    expect(e.single!.origin, Vector3(40, 20, 0));
+    expect(e.single!.origin, Vector3(60, 20, 0));
+    await aim(66, 20);
+    expect(e.single!.origin, Vector3(66, 20, 0));
+    expect(e.overlaps, {1, 2});
     await aim(60, 100);
-    expect(e.single!.origin, Vector3(40, 100, 0));
+    expect(e.single!.origin, Vector3(60, 100, 0));
     await aim(140, 100);
     await aim(140, 20);
     expect(e.single!.origin, Vector3(140, 20, 0));
@@ -3021,7 +3026,7 @@ void main() {
       expect(measured().a.beam, 1);
       expect(measured().b.beam, isNull);
       expect(drawing, markerAt(a.resolve(e.project)));
-      expect(drawing, isNot(markerAt(measured().b.point)));
+      expect(drawing, markerAt(measured().b.point));
       expect(drawing, isNot(markerAt(b.resolve(e.project))));
       await t.tap(lock);
       await t.pumpAndSettle();
@@ -3087,7 +3092,7 @@ void main() {
     expect(e.tool, Tool.ruler);
   });
 
-  testWidgets('The ruler keeps all part dimensions visible in both modes', (
+  testWidgets('The ruler shows all part dimensions unless Tab is held', (
     t,
   ) async {
     await t.binding.setSurfaceSize(const Size(1300, 820));
@@ -3115,14 +3120,16 @@ void main() {
       expect(labels(), unorderedEquals(StockAxis.values));
       await t.sendKeyDownEvent(LogicalKeyboardKey.tab);
       await t.pump();
-      expect(labels(), unorderedEquals(StockAxis.values));
+      expect(labels(), isEmpty);
       await t.tap(find.text('Новый размер'));
       await t.pumpAndSettle();
       await t.tap(find.text('Просвет'));
       await t.pumpAndSettle();
       expect(e.tool, Tool.gap);
-      expect(labels(), unorderedEquals(StockAxis.values));
+      expect(labels(), isEmpty);
       await t.sendKeyUpEvent(LogicalKeyboardKey.tab);
+      await t.pump();
+      expect(labels(), unorderedEquals(StockAxis.values));
       final width = find.byKey(const ValueKey('size-1-1'));
       await mouse.moveTo(t.getCenter(width));
       await t.pumpAndSettle();
@@ -3199,7 +3206,7 @@ void main() {
     (t) async {
       await t.binding.setSurfaceSize(const Size(1300, 820));
       addTearDown(() => t.binding.setSurfaceSize(null));
-      final e = Editor(Project.bench())
+      final e = Editor(Project.bench().withWorkspace(Vector3(1200, 360, 450)))
         ..setView(ViewAngle.front)
         ..dimensionsByDefault = false
         ..select(1);
@@ -3249,6 +3256,11 @@ void main() {
       await t.pumpAndSettle();
       expect(t.widget<EditableText>(position).focusNode.hasFocus, isTrue);
       expect(t.getSemantics(position).flagsCollection.isTextField, isTrue);
+      await t.enterText(position, '-2.75');
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pumpAndSettle();
+      expect(e.single!.origin.z, -2.75);
+      expect(t.widget<EditableText>(position).controller.text, '-2.75');
     },
     variant: TargetPlatformVariant({
       TargetPlatform.macOS,

@@ -675,8 +675,10 @@ void main() {
       expect(saved.remove({1}).groupNames, {2: 'Полки', middle: 'Секция'});
 
       final reopened = Editor(saved)
-        ..select(5)
+        ..select(5, individual: true)
         ..ungroup();
+      expect(reopened.selection, {1, 3, 4, 5});
+      expect(reopened.individualSelection, isFalse);
       expect(reopened.project.assembly(5), {5});
       expect(reopened.project.assembly(1), {1, 2, 3, 4});
       expect(reopened.project.groupNames[middle], 'Секция');

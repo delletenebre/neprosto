@@ -414,17 +414,17 @@ Beam? _readPart(_In r, int id, {required bool extended}) {
   final parts = <Beam>[];
   final groups = <int, String>{};
   var nextId = 0, nextGroup = 0, omitted = 0;
-  void readEntity(int? group, int depth) {
+  void readEntity(List<int> groupPath, int depth) {
     if (depth > 64 || ++nextId > maxEntities) r.invalid();
     final type = r.string();
     if (type == 'TGroup') {
       final attrs = _readProperties(r);
-      // Assign imported parts to the outer PRO100 assembly.
-      final groupId = group ?? ++nextGroup;
-      if (group == null && attrs.name.isNotEmpty) groups[groupId] = attrs.name;
+      final groupId = ++nextGroup;
+      if (attrs.name.isNotEmpty) groups[groupId] = attrs.name;
+      final path = [...groupPath, groupId];
       final children = r.count(maxEntities - nextId);
       for (var i = 0; i < children; i++) {
-        readEntity(groupId, depth + 1);
+        readEntity(path, depth + 1);
       }
       return;
     }
@@ -447,12 +447,12 @@ Beam? _readPart(_In r, int id, {required bool extended}) {
     if (part == null) {
       omitted++;
     } else {
-      parts.add(group == null ? part : part.copy(group: group));
+      parts.add(groupPath.isEmpty ? part : part.copy(groupPath: groupPath));
     }
   }
 
   for (var i = 0; i < n; i++) {
-    readEntity(null, 0);
+    readEntity(const [], 0);
   }
   Vector3? room;
   if (library) {

@@ -1,3 +1,5 @@
+import 'dart:ui' show PictureRecorder;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -163,6 +165,10 @@ void main() {
       final dimension = editor.project.dimensions.single;
       expect(dimension.b.onWorkspace, isTrue);
       expect(dimension.length(editor.project), 120);
+      expect(
+        painter().dimensionEndpointAt(at(0) - t.getTopLeft(canvas)),
+        DimensionEndpoint.second,
+      );
       editor.setTool(Tool.measure);
       await t.pump(kDoubleTapTimeout);
       await mouse.down(at(4));
@@ -243,7 +249,7 @@ void main() {
   });
 
   testWidgets(
-    'A straight dimension retains both part anchors on save and move',
+    'A straight dimension can replace either anchor and preserves its axis',
     (t) async {
       await t.binding.setSurfaceSize(const Size(1360, 840));
       addTearDown(() => t.binding.setSurfaceSize(null));
@@ -256,7 +262,8 @@ void main() {
         axis(1),
       );
       final upper = lower.copy(id: 2, origin: Vector3(100, 170, 180));
-      final editor = Editor(Project('', [lower, upper]))
+      final higher = upper.copy(id: 3, origin: Vector3(100, 170, 222));
+      final editor = Editor(Project('', [lower, upper, higher]))
         ..setView(ViewAngle.front)
         ..setTool(Tool.measure)
         ..fitRequested = false;
@@ -266,6 +273,8 @@ void main() {
       await t.pumpWidget(NeprostoApp(editor: editor));
       await t.pumpAndSettle();
       final canvas = find.byKey(const Key('drawing'));
+      DrawingPainter painter() =>
+          t.widget<CustomPaint>(canvas).painter! as DrawingPainter;
       Offset at(Vector3 p) =>
           t.getTopLeft(canvas) + editor.camera.project(p, t.getSize(canvas));
       final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
@@ -293,7 +302,227 @@ void main() {
       final moved = saved.move({upper.id}, Vector3(30, 20, 10));
       expect(dimension.copy(name: 'Высота').length(moved), 132);
       expect(dimension.geometry(moved)!.to, Vector3(150, 70, 190));
+
+      final original = editor.project.dimensions.single;
+      final named = original.copy(name: 'Высота', locked: false);
+      editor.updateDimension(original, named);
+      await t.pump();
+      await t.tapAt(second);
+      await t.pump();
+      expect(editor.editedDimensionEndpoint, DimensionEndpoint.second);
+      final newEnd = at(Vector3(223, 170, 222));
+      await mouse.moveTo(newEnd);
+      await t.pump();
+      expect(painter().dimensionPreview!.b.beam, higher.id);
+      expect(editor.project.dimensions.single, same(named));
+      await t.tapAt(newEnd);
+      await t.pump();
+      final rebound = editor.project.dimensions.single;
+      expect(editor.selectedDimension, same(rebound));
+      expect(
+        editor.dimensionRowId(rebound),
+        same(editor.dimensionRowId(named)),
+      );
+      expect(rebound.a, same(named.a));
+      expect(rebound.b.beam, higher.id);
+      expect(rebound.name, 'Высота');
+      expect(rebound.locked, isFalse);
+      expect(rebound.projectionAxis, 2);
+      expect(rebound.length(editor.project), 164);
+
+      final free = at(Vector3(115, 170, 90));
+      await t.tapAt(first);
+      await mouse.moveTo(free);
+      await t.pump();
+      expect(editor.editedDimensionEndpoint, DimensionEndpoint.first);
+      expect(painter().dimensionPreview!.a.attached, isFalse);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pump();
+      expect(editor.editedDimensionEndpoint, isNull);
+      expect(editor.selectedDimension, same(rebound));
+      expect(editor.project.dimensions.single, same(rebound));
+
+      await t.tapAt(first);
+      await t.pump();
+      await t.tapAt(free);
+      await t.pump();
+      final updated = editor.project.dimensions.single;
+      expect(updated.a.attached, isFalse);
+      expect(updated.b, same(rebound.b));
+      expect(updated.length(editor.project), 132);
+      expect(
+        Project.decode(editor.project.encode()).dimensions.single.b.beam,
+        higher.id,
+      );
+      editor.undo();
+      expect(editor.project.dimensions.single, same(rebound));
       await mouse.removePointer();
     },
   );
+
+  testWidgets(
+    'Canvas selection follows the clicked object and Tab visibility',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(1180, 740));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final board = Beam(
+        1,
+        'Панель',
+        Vector3(80, 70, 40),
+        Vector3(240, 50, 72),
+        axis(0),
+        axis(1),
+      );
+      final dimension = Dimension(
+        Anchor(Vector3(120, 70, 60)),
+        Anchor(Vector3(220, 70, 60)),
+      );
+      final editor = Editor(Project('', [board], [dimension]))
+        ..setView(ViewAngle.front)
+        ..dimensionsByDefault = false
+        ..fitRequested = false;
+      editor.camera
+        ..target = room * .5
+        ..scale = 1;
+      await t.pumpWidget(NeprostoApp(editor: editor));
+      await t.pumpAndSettle();
+      final canvas = find.byKey(const Key('drawing'));
+      DrawingPainter painter() =>
+          t.widget<CustomPaint>(canvas).painter! as DrawingPainter;
+      final label =
+          painter().project(Vector3(170, 70, 60)) - const Offset(0, 17);
+      final origin = t.getTopLeft(canvas);
+
+      expect(painter().dimensionAt(label), isNull);
+      await t.tapAt(origin + label);
+      await t.pump();
+      expect(editor.tool, Tool.select);
+      expect(editor.selection, {board.id});
+      await t.sendKeyDownEvent(LogicalKeyboardKey.tab);
+      await t.pump();
+      expect(painter().dimensionAt(label), same(dimension));
+      await t.tapAt(origin + label);
+      await t.pump();
+      expect(editor.tool, Tool.ruler);
+      expect(editor.selectedDimension, same(dimension));
+      expect(find.text('Новый размер'), findsOneWidget);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.tab);
+      await t.pump();
+      expect(painter().dimensionAt(label), same(dimension));
+      final marker = painter().project(dimension.a.point);
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: origin + marker);
+      await t.pump();
+      expect(
+        find.ancestor(
+          of: canvas,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is MouseRegion &&
+                widget.cursor == SystemMouseCursors.click,
+          ),
+        ),
+        findsOneWidget,
+      );
+      await mouse.removePointer();
+      await t.sendKeyDownEvent(LogicalKeyboardKey.tab);
+      await t.pump();
+      expect(painter().dimensionAt(label), isNull);
+      expect(painter().dimensionEndpointAt(marker), isNull);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.tab);
+      await t.pump();
+      expect(painter().dimensionAt(label), same(dimension));
+
+      await t.tapAt(origin + painter().project(Vector3(260, 70, 90)));
+      await t.pump();
+      expect(editor.tool, Tool.select);
+      expect(editor.selection, {board.id});
+      expect(editor.selectedDimension, isNull);
+      expect(find.text('Новая деталь'), findsOneWidget);
+      expect(painter().dimensionAt(label), isNull);
+
+      editor.dimensionsByDefault = true;
+      editor.refresh();
+      await t.pump();
+      await t.tapAt(origin + label);
+      await t.pump(kDoubleTapTimeout);
+      expect(editor.tool, Tool.ruler);
+      expect(editor.selectedDimension, same(dimension));
+      expect(editor.canUndo, isFalse);
+    },
+  );
+
+  test('Both dimension endpoints can be picked in an end-on view', () {
+    final camera = Camera()..view(ViewAngle.front);
+    final dimension = Dimension(
+      Anchor(Vector3(0, 0, 0)),
+      Anchor(Vector3(0, 70, 0)),
+    );
+    final project = Project('', [], [dimension]);
+    final drawing = DrawingPainter(
+      scene: Scene(project, camera, viewport),
+      selection: {},
+      selectedDimension: dimension,
+      dimensions: true,
+    );
+    final recorder = PictureRecorder();
+    drawing.paint(Canvas(recorder), viewport);
+    final point = drawing.project(dimension.a.point);
+    expect(drawing.project(dimension.b.point), point);
+    expect(
+      drawing.dimensionEndpointAt(point - const Offset(8, 0)),
+      DimensionEndpoint.first,
+    );
+    expect(
+      drawing.dimensionEndpointAt(point + const Offset(8, 0)),
+      DimensionEndpoint.second,
+    );
+    recorder.endRecording().dispose();
+  });
+
+  testWidgets('A clearance anchor can move to another parallel shelf', (
+    t,
+  ) async {
+    await t.binding.setSurfaceSize(const Size(1180, 740));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final lower = Beam(
+      1,
+      'Нижняя',
+      Vector3(80, 70, 40),
+      Vector3(200, 50, 18),
+      axis(0),
+      axis(1),
+    );
+    final upper = lower.copy(id: 2, origin: Vector3(80, 70, 180));
+    final higher = lower.copy(id: 3, origin: Vector3(80, 70, 222));
+    final gap = shelfClearance(lower, upper)!;
+    final editor = Editor(Project('', [lower, upper, higher], [gap]))
+      ..setView(ViewAngle.front)
+      ..selectDimension(gap)
+      ..fitRequested = false;
+    editor.camera
+      ..target = room * .5
+      ..scale = 1;
+    await t.pumpWidget(NeprostoApp(editor: editor));
+    await t.pumpAndSettle();
+    final canvas = find.byKey(const Key('drawing'));
+    Offset at(Vector3 p) =>
+        t.getTopLeft(canvas) + editor.camera.project(p, t.getSize(canvas));
+    await t.tapAt(at(gap.geometry(editor.project)!.to));
+    await t.pump();
+    expect(editor.editedDimensionEndpoint, DimensionEndpoint.second);
+    await t.tapAt(at(Vector3(180, 70, 49)));
+    await t.pump();
+    expect(editor.project.dimensions.single, same(gap));
+    expect(editor.editedDimensionEndpoint, DimensionEndpoint.second);
+    await t.tapAt(at(Vector3(180, 70, 230)));
+    await t.pump();
+    final updated = editor.project.dimensions.single;
+    expect(editor.selectedDimension, same(updated));
+    expect(editor.editedDimensionEndpoint, isNull);
+    expect(updated.clearance, isTrue);
+    expect(updated.a, same(gap.a));
+    expect(updated.b.beam, higher.id);
+    expect(updated.length(editor.project), 164);
+  });
 }

@@ -167,7 +167,7 @@ void main() {
         post.copy(id: 2, hidden: true, origin: Vector3(970, 0, 0)),
         rail,
         other,
-      ]);
+      ]).withWorkspace(Vector3(1100, 100, 500));
       final editor = Editor(project)..select(post.id);
       await t.pumpWidget(NeprostoApp(editor: editor));
       await t.pumpAndSettle();
@@ -200,13 +200,13 @@ void main() {
       expect(editor.project, same(project));
       await open();
       await t.enterText(field('group-extent-0'), '1200');
-      await t.enterText(field('dialog-position-0'), '50');
+      await t.enterText(field('dialog-position-0'), '50.5');
       await t.pumpAndSettle();
       final guide = editor.positionGuide!;
       expect(guide.axis, 0);
       expect(guide.from.x, 0);
-      expect(guide.to.x, 50);
-      expect(editor.positionPreview!.byId[2]!.origin.x, 1220);
+      expect(guide.to.x, 50.5);
+      expect(editor.positionPreview!.byId[2]!.origin.x, 1220.5);
       expect(editor.project, same(project));
       await t.enterText(field('group-dialog-name'), 'Каркас');
       await t.pumpAndSettle();
@@ -215,12 +215,12 @@ void main() {
       await t.pumpAndSettle();
       final result = editor.project;
       expect(result.groupNames[2], 'Каркас');
-      expect(result.byId[1]!.origin.x, 50);
-      expect(result.byId[2]!.origin.x, 1220);
+      expect(result.byId[1]!.origin.x, 50.5);
+      expect(result.byId[2]!.origin.x, 1220.5);
       expect(result.byId[2]!.size, post.size);
       expect(result.byId[2]!.hidden, isTrue);
       expect(result.byId[3]!.size.x, 1140);
-      expect(result.byId[3]!.origin.x, 80);
+      expect(result.byId[3]!.origin.x, 80.5);
       expect(result.byId[3]!.corner(1).x, result.byId[2]!.origin.x);
       expect(result.byId[4], same(other));
       editor.undo();

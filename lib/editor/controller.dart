@@ -381,7 +381,9 @@ class Editor extends ChangeNotifier {
   bool get movementSnapping =>
       !HardwareKeyboard.instance.isMetaPressed &&
       (snapByDefault != HardwareKeyboard.instance.isControlPressed);
-  bool get rulerSnapping =>
+  bool get resizeSnapping => _snapWithModifier;
+  bool get rulerSnapping => _snapWithModifier;
+  bool get _snapWithModifier =>
       snapByDefault !=
       (HardwareKeyboard.instance.isControlPressed ||
           HardwareKeyboard.instance.isMetaPressed);
@@ -406,7 +408,7 @@ class Editor extends ChangeNotifier {
   bool get rulerActive =>
       tool == Tool.ruler || tool == Tool.measure || tool == Tool.gap;
   bool get dimensionsVisible =>
-      rulerActive || dimensionsByDefault != dimensionTabHeld;
+      (rulerActive || dimensionsByDefault) != dimensionTabHeld;
 
   void holdDimensionTab(bool held) {
     if (dimensionTabHeld == held) return;
@@ -769,6 +771,11 @@ class Editor extends ChangeNotifier {
 
   int? firstShelf;
   Dimension? selectedDimension;
+  DimensionEndpoint? _editedDimensionEndpoint;
+  DimensionEndpoint? get editedDimensionEndpoint => _editedDimensionEndpoint;
+  bool get pickingRulerPoint =>
+      tool == Tool.measure ||
+      editedDimensionEndpoint != null && selectedDimension?.clearance == false;
   final _dimensionRowIds = Expando<Object>();
   Object dimensionRowId(Dimension dimension) =>
       _dimensionRowIds[dimension] ?? dimension;
@@ -785,6 +792,30 @@ class Editor extends ChangeNotifier {
     tool = Tool.ruler;
     selectedDimension = dimension;
     commit(project.copy(dimensions: [...project.dimensions, dimension]));
+  }
+
+  void beginDimensionAnchorEdit(DimensionEndpoint endpoint) {
+    _editedDimensionEndpoint = endpoint;
+    message = '';
+    refresh();
+  }
+
+  void finishDimensionAnchorEdit([Dimension? updated]) {
+    final dimension = selectedDimension;
+    if (editedDimensionEndpoint == null) return;
+    _clearDimensionAnchorEdit();
+    if (dimension != null && updated != null && updated != dimension) {
+      updateDimension(dimension, updated);
+    } else {
+      refresh();
+    }
+  }
+
+  void _clearDimensionAnchorEdit() {
+    _editedDimensionEndpoint = null;
+    hover = null;
+    faceHover = null;
+    message = '';
   }
 
   void updateDimension(Dimension dimension, Dimension updated) {
@@ -949,6 +980,7 @@ class Editor extends ChangeNotifier {
     if (selectedDimension != null &&
         !project.dimensions.contains(selectedDimension)) {
       selectedDimension = null;
+      if (editedDimensionEndpoint != null) _clearDimensionAnchorEdit();
     }
     _selection = selection
         .where(project.visibleGeometry.byId.containsKey)
@@ -971,6 +1003,7 @@ class Editor extends ChangeNotifier {
     _orientationDraft = null;
     if (!keepConnection) _leaveConnection();
     selectedDimension = null;
+    _editedDimensionEndpoint = null;
     _referencePickHeld = false;
     hoverAlignment = null;
     hasPlacementChoice = false;
@@ -1177,6 +1210,7 @@ class Editor extends ChangeNotifier {
   void ungroup() {
     if (!canUngroup) return;
     final all = {for (final id in selection) ...project.assembly(id)};
+    selection = all;
     commit(
       project.edit(
         all,

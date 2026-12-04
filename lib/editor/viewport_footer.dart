@@ -27,7 +27,7 @@ class ViewportFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.strings, colors = context.colors;
-    final ruler = editor.tool == Tool.measure;
+    final ruler = editor.pickingRulerPoint;
     final snap = ruler ? editor.snapByDefault : editor.snap;
     final mode = snap ? editor.snapMode.label : s.off;
     final unit = editor.displayUnit;

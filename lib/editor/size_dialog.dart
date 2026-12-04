@@ -86,10 +86,9 @@ Project _withPartEdits(Editor editor, List<Beam> parts, List<Beam> result) {
     project = project.edit(changes.keys.toSet(), (b) => changes[b.id]!);
   }
   if (parts.length == 1 && result.single.origin != parts.single.origin) {
-    project = project.move(
-      {parts.single.id},
-      result.single.origin - parts.single.origin,
-    );
+    project = project.move({
+      parts.single.id,
+    }, result.single.origin - parts.single.origin);
   }
   return project;
 }

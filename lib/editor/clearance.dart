@@ -76,14 +76,21 @@ FaceGap? projectedFaceGap(List<Vector3> face, List<Vector3> other, Vector3 n) {
   );
 }
 
-Dimension? shelfClearance(Beam first, Beam second) {
+Dimension? shelfClearance(
+  Beam first,
+  Beam second, {
+  int? firstFace,
+  int? secondFace,
+}) {
   if (first.id == second.id) return null;
   // Prefer wide shelf faces when two touching edges are also coplanar.
   final order = [0, 1, 2]
     ..sort((a, b) => first.size[a].compareTo(first.size[b]));
   for (final dim in order) {
     for (final f in [2 * dim, 2 * dim + 1]) {
+      if (firstFace != null && f != firstFace) continue;
       for (var g = 0; g < 6; g++) {
+        if (secondFace != null && g != secondFace) continue;
         final segment = _faceGap(first, f, second, g);
         if (segment == null) continue;
         Anchor anchor(Beam beam, Vector3 p, int face) =>

@@ -437,11 +437,11 @@ void main() {
       );
       expect(
         t.widget<EditableText>(x).controller.text,
-        e.lengthInput.format(door.origin.x),
+        e.displayUnit.format(door.origin.x),
       );
-      await t.enterText(x, '1,2');
+      await t.enterText(x, '1,25');
       await tap('Применить');
-      expect(e.single!.origin, Vector3(12, door.origin.y, door.origin.z));
+      expect(e.single!.origin, Vector3(12.5, door.origin.y, door.origin.z));
       expect(e.single!.hinge, door.hinge);
       e.undo();
       await t.pumpAndSettle();

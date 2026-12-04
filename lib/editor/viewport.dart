@@ -130,6 +130,32 @@ class DrawingViewportState extends State<DrawingViewport> {
   RulerTarget? rulerTarget;
   int? firstBoundaryDepthAxis;
   int? measurementAxis;
+  ({Dimension dimension, DimensionEndpoint? endpoint})? pressedDimension;
+  bool get _canvasSelection => e.tool == Tool.select || e.tool == Tool.ruler;
+
+  ({Dimension dimension, DimensionEndpoint? endpoint})? _dimensionHit(
+    Offset pos,
+  ) {
+    final keys = HardwareKeyboard.instance;
+    if (!e.dimensionsVisible ||
+        keys.isSpacePressed ||
+        !e.dimensionTabHeld &&
+            (keys.isAltPressed ||
+                keys.isShiftPressed ||
+                keys.isControlPressed ||
+                keys.isMetaPressed)) {
+      return null;
+    }
+    final drawing = painted;
+    final endpoint = drawing?.dimensionEndpointAt(pos);
+    final dimension = endpoint == null
+        ? drawing?.dimensionAt(pos)
+        : drawing?.selectedDimension;
+    return dimension == null
+        ? null
+        : (dimension: dimension, endpoint: endpoint);
+  }
+
   MapEntry<StockAxis, Rect>? sizeLabel(Offset pos) {
     final drawing = painted;
     if (drawing == null || drawing.selection.singleOrNull != e.single?.id) {
@@ -209,7 +235,8 @@ class DrawingViewportState extends State<DrawingViewport> {
     }
     if ((command || shift) &&
         (e.tool == Tool.beam && (e.first != null || e.partToPlace != null) ||
-            shift && e.tool == Tool.measure && e.first != null) &&
+            e.pickingRulerPoint &&
+                (e.first != null || e.editedDimensionEndpoint != null)) &&
         hoverPosition != null &&
         ModalRoute.of(context)?.isCurrent == true) {
       hover(hoverPosition!);
@@ -220,7 +247,7 @@ class DrawingViewportState extends State<DrawingViewport> {
             key == LogicalKeyboardKey.altLeft ||
             key == LogicalKeyboardKey.altRight ||
             key == LogicalKeyboardKey.space) &&
-        e.tool == Tool.select &&
+        _canvasSelection &&
         down == null &&
         ModalRoute.of(context)?.isCurrent == true) {
       e.refresh();
@@ -241,7 +268,7 @@ class DrawingViewportState extends State<DrawingViewport> {
     } else if (resizeEdge != null && dragged && last != null) {
       stretch(resizeEdge!, last!);
       e.refresh();
-    } else if ((e.tool == Tool.measure || e.tool == Tool.move) &&
+    } else if ((e.pickingRulerPoint || e.tool == Tool.move) &&
         hoverPosition != null) {
       hover(hoverPosition!);
     }
@@ -252,7 +279,7 @@ class DrawingViewportState extends State<DrawingViewport> {
   int? resizeGroup;
   WorkPlane? dragPlane;
   Contact? stop;
-  WorkspaceSnap? resizeWorkspace;
+  MoveSnap? resizeSnap;
 
   bool get shiftResize =>
       HardwareKeyboard.instance.isShiftPressed &&
@@ -275,6 +302,14 @@ class DrawingViewportState extends State<DrawingViewport> {
 
   bool canResizeEdge(ResizeEdge edge) =>
       canResizePart(edge.face.beam) && edge.canResize(e.camera);
+
+  int? _groupToResize(Offset? pos) {
+    if (e.selection.isNotEmpty || pos == null) return e.selectedGroup;
+    final part =
+        (scene.hit(pos) ?? scene.edgeAt(pos, surface: null)?.face)?.beam;
+    if (part == null || e.project.assembly(part.id).length < 2) return null;
+    return part.group;
+  }
 
   List<SceneFace> _groupResizeFaces(int? group) {
     if (group == null) return const [];
@@ -353,17 +388,7 @@ class DrawingViewportState extends State<DrawingViewport> {
             : SystemMouseCursors.click,
       );
     }
-    if (e.tool != Tool.select) {
-      if (e.tool == Tool.ruler) {
-        final pos = hoverPosition;
-        if (pos == null || painted?.dimensionAt(pos) == null) return idle;
-        return (
-          move: const {},
-          resize: null,
-          edge: null,
-          cursor: SystemMouseCursors.click,
-        );
-      }
+    if (!_canvasSelection || e.editedDimensionEndpoint != null) {
       return (
         move: const {},
         resize: null,
@@ -401,6 +426,14 @@ class DrawingViewportState extends State<DrawingViewport> {
       );
     }
     final pos = hoverPosition;
+    if (pos != null && _dimensionHit(pos) != null) {
+      return (
+        move: const {},
+        resize: null,
+        edge: null,
+        cursor: SystemMouseCursors.click,
+      );
+    }
     if (groupFaces.isNotEmpty) {
       final edge = pos == null ? null : _groupResizeEdge(pos, groupFaces);
       return (
@@ -474,39 +507,40 @@ class DrawingViewportState extends State<DrawingViewport> {
     }
 
     final stepped = e.step.round(extent + travel, e.displayUnit) - extent;
-    ({Project project, double change, String? error})? atWall;
+    ({Project project, double change, String? error})? aligned;
     moveGuides = [];
-    final workspace = resizeWorkspace;
-    if (workspace != null && e.movementSnapping) {
+    final snapping = resizeSnap!;
+    if (e.resizeSnapping) {
       final direction = edge.direction;
       final limit = stop?.travel ?? double.infinity;
-      final snap = workspace.apply(
-        direction * math.min(travel, limit),
-        direction * math.min(stepped, limit),
-        [direction],
+      final snap = snapping.apply(
+        direction * travel,
+        direction * stepped,
         e.camera,
+        maxTravel: limit,
       );
       final snapped = snap.delta.dot(direction);
       if (snap.guides.isNotEmpty && snapped <= limit + 1e-7) {
         final target = resize(math.min(snapped, limit));
         if (target.error == null && (target.change - snapped).abs() < 1e-7) {
-          atWall = target;
+          aligned = target;
           moveGuides = snap.guides;
         }
       }
-      if (atWall == null) workspace.release();
-    } else {
-      workspace?.release();
     }
-    final result = atWall ?? resize(stepped);
+    if (aligned == null) snapping.release();
+    final result = aligned ?? resize(stepped);
+    final guide = moveGuides.firstOrNull;
     e.project = result.project;
     e.message =
         result.error ??
-        (moveGuides.isNotEmpty
+        (guide?.onWorkspace == true
             ? context.strings.projectBounds
             : stop != null && result.change >= stop!.travel - 1e-7
             ? context.strings.stop(initial.byId[stop!.obstacle]!.name)
-            : '');
+            : guide == null
+            ? ''
+            : context.strings.edgeAligned);
   }
 
   bool dragged = false;
@@ -653,6 +687,11 @@ class DrawingViewportState extends State<DrawingViewport> {
       e.refresh();
       return;
     }
+    if (e.editedDimensionEndpoint != null) {
+      _updateDimensionAnchorHover(pos);
+      e.refresh();
+      return;
+    }
     if (e.tool == Tool.gap) {
       final hit = scene.hit(pos);
       e.faceHover = hit;
@@ -670,7 +709,7 @@ class DrawingViewportState extends State<DrawingViewport> {
     e.hover = switch (e.tool) {
       Tool.connection || Tool.face || Tool.rotate || Tool.gap => null,
       Tool.select || Tool.ruler => null,
-      Tool.measure => measurePoint(pos),
+      Tool.measure => measurePoint(pos, e.first),
       Tool.beam => beamPoint(pos),
       Tool.move || Tool.align => movePoint(pos),
     };
@@ -768,8 +807,7 @@ class DrawingViewportState extends State<DrawingViewport> {
     return StockSketch(plane, ref);
   }
 
-  Anchor? measurePoint(Offset pos) {
-    final first = e.first;
+  Anchor? measurePoint(Offset pos, Anchor? first, {int? projectionAxis}) {
     final start = first?.resolve(e.project);
     final plane = start == null || e.camera.orthographicDepthAxis == null
         ? e.plane
@@ -783,13 +821,16 @@ class DrawingViewportState extends State<DrawingViewport> {
     final anchor = rulerTarget?.anchor;
     measurementAxis = null;
     if (start != null && HardwareKeyboard.instance.isShiftPressed) {
-      final projected = e.camera.pointOnNearestAxis(pos, size, start, [
-        axis(0),
-        axis(1),
-        axis(2),
-      ]);
+      final projected = e.camera.pointOnNearestAxis(
+        pos,
+        size,
+        start,
+        projectionAxis == null
+            ? [axis(0), axis(1), axis(2)]
+            : [axis(projectionAxis)],
+      );
       if (projected != null) {
-        final index = projected.index;
+        final index = projectionAxis ?? projected.index;
         measurementAxis = index;
         if (anchor != null) return anchor;
         final direction = axis(index);
@@ -812,6 +853,60 @@ class DrawingViewportState extends State<DrawingViewport> {
     return point == null
         ? null
         : Anchor(plane.quantize(point, scene.input.stepMm));
+  }
+
+  void _updateDimensionAnchorHover(Offset pos) {
+    final dimension = e.selectedDimension!;
+    e.message = '';
+    if (dimension.clearance) {
+      e.faceHover = scene.hit(pos);
+      return;
+    }
+    final fixed = e.editedDimensionEndpoint == DimensionEndpoint.first
+        ? dimension.b
+        : dimension.a;
+    e.hover = measurePoint(
+      pos,
+      fixed,
+      projectionAxis: dimension.projectionAxis,
+    );
+  }
+
+  Dimension? get _dimensionAnchorPreview {
+    final dimension = e.selectedDimension;
+    final endpoint = e.editedDimensionEndpoint;
+    if (dimension == null || endpoint == null) return null;
+    final first = endpoint == DimensionEndpoint.first;
+    final original = first ? dimension.a : dimension.b;
+    Anchor? target;
+    if (dimension.clearance) {
+      final picked = e.faceHover?.beam;
+      final fixed = e.project.byId[(first ? dimension.b : dimension.a).beam];
+      if (picked == null || fixed == null) return null;
+      final gap = first
+          ? shelfClearance(picked, fixed, secondFace: dimension.b.face)
+          : shelfClearance(fixed, picked, firstFace: dimension.a.face);
+      if (gap == null) return null;
+      target = first ? gap.a : gap.b;
+      if (target.beam == original.beam && target.face == original.face) {
+        return dimension;
+      }
+    } else {
+      target = e.hover;
+      if (target == null) return null;
+      if (target.beam == original.beam &&
+          target.corner == original.corner &&
+          target.face == original.face &&
+          target.local == original.local &&
+          target.point == original.resolve(e.project)) {
+        return dimension;
+      }
+    }
+    final updated = first
+        ? dimension.copy(a: target)
+        : dimension.copy(b: target);
+    final minimum = dimension.clearance ? 0 : .001;
+    return updated.length(e.project) >= minimum ? updated : null;
   }
 
   Anchor? get measurementStart {
@@ -858,7 +953,17 @@ class DrawingViewportState extends State<DrawingViewport> {
       return;
     }
     if (e.tool == Tool.ruler) {
-      e.selectDimension(painted?.dimensionAt(pos));
+      if (e.editedDimensionEndpoint != null) {
+        _updateDimensionAnchorHover(pos);
+        final updated = _dimensionAnchorPreview;
+        if (updated != null) {
+          e.finishDimensionAnchorEdit(updated);
+        } else if (e.selectedDimension?.clearance == true) {
+          e.message = context.strings.chooseParallelShelf;
+        }
+      } else {
+        e.selectDimension(null);
+      }
       return;
     }
     if (e.partToPlace case final part?) {
@@ -981,7 +1086,10 @@ class DrawingViewportState extends State<DrawingViewport> {
   Future<void> handleTap(SerialTapUpDetails tap) async {
     final at = tap.localPosition;
     final kb = HardwareKeyboard.instance;
-    if (kb.isAltPressed || kb.isShiftPressed || kb.isSpacePressed) {
+    if (e.tool != Tool.select ||
+        kb.isAltPressed ||
+        kb.isShiftPressed ||
+        kb.isSpacePressed) {
       firstTapWithCommand = null;
       return;
     }
@@ -1118,6 +1226,7 @@ class DrawingViewportState extends State<DrawingViewport> {
   bool _startResize(ResizeEdge edge, {int? group}) {
     final anchor = e.camera.onPlane(down!, size, edge.face.plane);
     if (anchor == null) return false;
+    if (e.tool == Tool.ruler) e.setTool(Tool.select);
     final part = edge.face.beam, direction = edge.direction;
     resizeEdge = edge;
     resizeGroup = group;
@@ -1132,10 +1241,10 @@ class DrawingViewportState extends State<DrawingViewport> {
     stop = group == null
         ? firstContact(part, edge.axis, edge.positive, scene.project.beams)
         : null;
-    if (before!.workspaceSize case final room?) {
-      final face = faceCorners[edge.axis * 2 + (edge.positive ? 1 : 0)];
-      resizeWorkspace = WorkspaceSnap(room, face.map(part.corner));
-    }
+    final ids = group == null
+        ? {part.id}
+        : {for (final member in before!.groupMembers(group)) member.id};
+    resizeSnap = MoveSnap(scene.project, ids, dragPlane!, resizeEdge: edge);
     e.refresh();
     return true;
   }
@@ -1153,13 +1262,14 @@ class DrawingViewportState extends State<DrawingViewport> {
     moving = {};
     resizeEdge = null;
     resizeGroup = null;
-    resizeWorkspace = null;
+    resizeSnap = null;
     source = null;
     partDrag = null;
     grabbedFace = null;
     moveSnap = null;
     moveGuides = [];
     modifierClick = null;
+    pressedDimension = null;
     pressedFitting = null;
     fittingDragDocument = null;
     if (buttons == kPrimaryMouseButton &&
@@ -1176,10 +1286,21 @@ class DrawingViewportState extends State<DrawingViewport> {
         return;
       }
     }
-    if (buttons != kPrimaryMouseButton || e.tool != Tool.select) return;
+    if (buttons != kPrimaryMouseButton ||
+        !_canvasSelection ||
+        e.editedDimensionEndpoint != null) {
+      return;
+    }
     selectionAtPress = e.selection;
+    pressedDimension = _dimensionHit(down!);
+    if (pressedDimension != null) return;
+    if (e.tool == Tool.ruler && HardwareKeyboard.instance.isSpacePressed) {
+      return;
+    }
     final part = e.single;
-    if (part != null &&
+    if (e.tool == Tool.select &&
+        part != null &&
+        !shiftResize &&
         (HardwareKeyboard.instance.isControlPressed ||
             HardwareKeyboard.instance.isMetaPressed) &&
         sizeLabel(down!) != null) {
@@ -1190,10 +1311,13 @@ class DrawingViewportState extends State<DrawingViewport> {
         ? scene.edgeAt(down!, surface: face)
         : null;
     if (shiftResize) {
-      final group = e.selectedGroup;
+      final group = _groupToResize(down);
       if (group != null) {
         final groupEdge = _groupResizeEdge(down!, _groupResizeFaces(group));
-        if (groupEdge != null && _startResize(groupEdge, group: group)) return;
+        if (groupEdge != null && _startResize(groupEdge, group: group)) {
+          if (e.selection.isEmpty) e.select((face ?? edge?.face)?.beam.id);
+          return;
+        }
       } else if (edge != null && canResizeEdge(edge) && _startResize(edge)) {
         return;
       }
@@ -1210,6 +1334,10 @@ class DrawingViewportState extends State<DrawingViewport> {
       }.toList();
       id = hits[(hits.indexOf(e.single?.id ?? -1) + 1) % hits.length];
     }
+    if (e.tool == Tool.ruler) {
+      if (id == null) return;
+      e.setTool(Tool.select);
+    }
     final multi = HardwareKeyboard.instance.isShiftPressed;
     if (multi && alt) {
       e.select(id, multi: true, individual: true);
@@ -1223,7 +1351,10 @@ class DrawingViewportState extends State<DrawingViewport> {
         id: id,
         individual: _groupMemberModifier && e.project.byId[id]?.group != null,
       );
-    } else if (id == null || !e.selection.contains(id) || alt) {
+    } else if (id == null ||
+        !e.selection.contains(id) ||
+        e.individualSelection ||
+        alt) {
       e.select(id, individual: alt);
     }
     if (id == null || multi) return;
@@ -1505,6 +1636,16 @@ class DrawingViewportState extends State<DrawingViewport> {
           addHere: () => addPartAt(at),
         ),
       );
+    } else if (pressedDimension case final hit?
+        when !dragged && _canvasSelection) {
+      if (e.dimensionsVisible && e.project.dimensions.contains(hit.dimension)) {
+        if (hit.endpoint case final endpoint?
+            when e.selectedDimension == hit.dimension) {
+          e.beginDimensionAnchorEdit(endpoint);
+        } else {
+          e.selectDimension(hit.dimension);
+        }
+      }
     } else if (modifierClick case final click? when !dragged) {
       e.select(
         click.id,
@@ -1553,10 +1694,11 @@ class DrawingViewportState extends State<DrawingViewport> {
     before = null;
     resizeEdge = null;
     resizeGroup = null;
-    resizeWorkspace = null;
+    resizeSnap = null;
     moveSnap = null;
     moveGuides = [];
     modifierClick = null;
+    pressedDimension = null;
     moving = {};
   }
 
@@ -1664,8 +1806,12 @@ class DrawingViewportState extends State<DrawingViewport> {
           cached = Scene(document, c, size, input: e.lengthInput);
           signature = sig;
         }
-        if (sceneChanged && e.tool == Tool.measure && hoverPosition != null) {
-          e.hover = measurePoint(hoverPosition!);
+        if (sceneChanged && hoverPosition != null) {
+          if (e.editedDimensionEndpoint != null) {
+            _updateDimensionAnchorHover(hoverPosition!);
+          } else if (e.tool == Tool.measure) {
+            e.hover = measurePoint(hoverPosition!, e.first);
+          }
         }
         final placement = e.previewPlacement, option = e.visibleAlignment;
         final partToPlace = e.partToPlace;
@@ -1682,9 +1828,12 @@ class DrawingViewportState extends State<DrawingViewport> {
         final measurements = activeMove?.measure(
           _gapInput?.datum ?? _moveDatum,
         );
-        final resizeTarget = e.tool == Tool.select
+        final resizeTarget =
+            _canvasSelection && e.editedDimensionEndpoint == null
             ? resizeGroup ??
-                  (shiftResize && down == null ? e.selectedGroup : null)
+                  (shiftResize && down == null
+                      ? _groupToResize(hoverPosition)
+                      : null)
             : null;
         final groupFaces = _groupResizeFaces(resizeTarget);
         final feedback = selectionFeedback(groupFaces);
@@ -1712,9 +1861,11 @@ class DrawingViewportState extends State<DrawingViewport> {
           cursor: feedback.cursor,
           onEnter: (ev) {
             hoverPosition = ev.localPosition;
-            if (e.tool == Tool.measure || e.tool == Tool.connection) {
+            if (e.editedDimensionEndpoint != null ||
+                e.tool == Tool.measure ||
+                e.tool == Tool.connection) {
               hover(ev.localPosition);
-            } else if (e.tool == Tool.select || e.partToPlace != null) {
+            } else if (_canvasSelection || e.partToPlace != null) {
               e.refresh();
             }
           },
@@ -1738,11 +1889,12 @@ class DrawingViewportState extends State<DrawingViewport> {
               _gapInput = null;
               resizeEdge = null;
               resizeGroup = null;
-              resizeWorkspace = null;
+              resizeSnap = null;
               moveSnap = null;
               _partPlacement = null;
               moveGuides = [];
               modifierClick = null;
+              pressedDimension = null;
               pressedFitting = null;
               fittingDragDocument = null;
               e.hover = null;
@@ -1833,6 +1985,7 @@ class DrawingViewportState extends State<DrawingViewport> {
                             ? drawingSelection
                             : const {},
                         selectedDimension: e.selectedDimension,
+                        dimensionPreview: _dimensionAnchorPreview,
                         referenceId: e.firstShelf,
                         alignmentSupport: e.alignmentSupport,
                         gapPreview: e.gapPreview,
@@ -1853,7 +2006,7 @@ class DrawingViewportState extends State<DrawingViewport> {
                               ),
                         activeFace: e.faceHover,
                         rulerTarget:
-                            e.tool == Tool.measure &&
+                            e.pickingRulerPoint &&
                                 e.hover == rulerTarget?.anchor
                             ? rulerTarget
                             : null,

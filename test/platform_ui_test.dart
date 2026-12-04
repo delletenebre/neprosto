@@ -109,6 +109,12 @@ void main() {
     expect(editor.selection, {2});
     expect(editor.selectedGroup, isNull);
     expect(painter().stockLabels, isNotEmpty);
+
+    await mouse.down(center(other));
+    await mouse.up();
+    await t.pump(kDoubleTapTimeout);
+    expect(editor.selectedGroup, 1);
+    expect(painter().stockLabels, isEmpty);
   });
 
   testWidgets(
@@ -421,7 +427,7 @@ void main() {
     }),
   );
 
-  testWidgets('Shift stretches the outer edge of the selected group', (
+  testWidgets('Shift stretches a group with or without prior selection', (
     t,
   ) async {
     await t.binding.setSurfaceSize(const Size(1040, 720));
@@ -447,7 +453,7 @@ void main() {
       locks: 6,
       group: 1,
     );
-    final other = post.copy(id: 4, origin: Vector3(40, 80, 0), ungroup: true);
+    final other = post.copy(id: 4, origin: Vector3(250, 80, 0), ungroup: true);
     final project = Project('Рама', [
       post,
       rear,
@@ -456,7 +462,6 @@ void main() {
     ]).withWorkspace(Vector3(260, 180, 120));
     final editor = Editor(project)
       ..setView(ViewAngle.top)
-      ..select(1)
       ..fitRequested = false;
     editor.camera
       ..scale = 2
@@ -470,11 +475,27 @@ void main() {
         t.getTopLeft(drawing) +
         editor.camera.project(Vector3(x, y, 110), t.getSize(drawing));
     final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
-    await mouse.addPointer(location: at(230));
+    await mouse.addPointer(location: at(40, 10));
     addTearDown(mouse.removePointer);
     await t.pump();
     expect(painter().resizeGroupFaces, isEmpty);
 
+    await t.sendKeyDownEvent(LogicalKeyboardKey.shiftRight);
+    await t.pump();
+    expect(painter().activeEdge?.positive, isFalse);
+    expect(editor.selection, isEmpty);
+    await mouse.down(at(40, 10));
+    await mouse.moveTo(at(20, 10));
+    await mouse.up();
+    await t.sendKeyUpEvent(LogicalKeyboardKey.shiftRight);
+    await t.pump(kDoubleTapTimeout);
+    expect(editor.project.byId[1]!.origin.x, 20);
+    expect(editor.project.byId[3]!.size.x, 170);
+    expect(editor.selection, {1, 3});
+    editor.undo();
+    expect(editor.project, same(project));
+
+    await mouse.moveTo(at(230));
     await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
     await t.pump();
     expect(painter().resizeGroupFaces, isNotEmpty);
@@ -486,7 +507,11 @@ void main() {
 
     await mouse.moveTo(at(230));
     await mouse.down(at(230));
-    await mouse.moveTo(at(275));
+    await mouse.moveTo(at(248));
+    await t.pump();
+    expect(painter().activeEdge?.face.beam.size.x, 210);
+    expect(painter().moveGuides.single.line.$1.x, 250);
+    await mouse.moveTo(at(262));
     await t.pump();
     expect(painter().activeEdge?.face.beam.size.x, 220);
     expect(editor.project.byId[1]!.size, post.size);
@@ -496,6 +521,11 @@ void main() {
     expect(editor.project.byId[4], same(other));
     expect(editor.selection, {1, 3});
     expect(editor.canUndo, isFalse);
+    await mouse.moveTo(at(275));
+    await t.pump();
+    expect(painter().activeEdge?.face.beam.size.x, 235);
+    expect(editor.project.byId[2]!.origin.x, 255);
+    expect(editor.project.byId[3]!.size.x, 195);
     await mouse.up();
     await t.pump();
     editor.undo();
@@ -503,6 +533,9 @@ void main() {
     expect(editor.project, same(project));
     expect(editor.canUndo, isFalse);
 
+    await t.binding.setSurfaceSize(const Size(790, 720));
+    editor.camera.scale = .9;
+    await t.pumpAndSettle();
     await mouse.moveTo(at(40));
     await t.pump();
     expect(painter().activeEdge?.positive, isFalse);
