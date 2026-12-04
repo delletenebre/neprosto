@@ -419,7 +419,7 @@ Beam? _readPart(_In r, int id, {required bool extended}) {
     final type = r.string();
     if (type == 'TGroup') {
       final attrs = _readProperties(r);
-      // NeProSto keeps one group per part. Preserve the outer assembly on nesting.
+      // Assign imported parts to the outer PRO100 assembly.
       final groupId = group ?? ++nextGroup;
       if (group == null && attrs.name.isNotEmpty) groups[groupId] = attrs.name;
       final children = r.count(maxEntities - nextId);

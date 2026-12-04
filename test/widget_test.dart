@@ -1503,18 +1503,42 @@ void main() {
       await t.tap(find.text('Сгруппировать'));
       await t.pumpAndSettle();
       expect(e.project.assembly(3), {1, 2, 3, 4});
-      await rightClick(t.getCenter(find.text('Планка сиденья 2').first));
+
+      final seat = find.text('Планка сиденья 2').first;
+      final leg = find.text('Ножка 1').first;
+      final innerHeader = find.byKey(
+        ValueKey('group-header-${e.selectedGroup}'),
+      );
+      await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await t.tap(leg);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await t.pumpAndSettle();
+      await rightClick(t.getCenter(seat));
+      await t.tap(find.text('Сгруппировать'));
+      await t.pumpAndSettle();
+      expect(e.project.assembly(5), {1, 2, 3, 4, 5});
+      expect(innerHeader, findsNothing);
+      await rightClick(t.getCenter(seat));
+      await t.tap(find.text('Разгруппировать'));
+      await t.pumpAndSettle();
+      expect(e.project.assembly(3), {1, 2, 3, 4});
+      expect(e.project.assembly(5), {5});
+      expect(innerHeader, findsOneWidget);
+
+      await t.tap(seat);
+      await t.pumpAndSettle();
+      await rightClick(t.getCenter(seat));
       expect(buildInPlane, findsNothing);
       expect(find.text('Сгруппировать'), findsNothing);
       await t.tap(find.text('Разгруппировать'));
       await t.pumpAndSettle();
       expect(e.selected.every((b) => b.group == null), isTrue);
-      e.undo();
-      e.undo();
+      for (var i = 0; i < 4; i++) {
+        e.undo();
+      }
       expect(e.project, same(original));
       await t.pumpAndSettle();
-      final other = t.getCenter(find.text('Ножка 1').first);
-      await rightClick(other);
+      await rightClick(t.getCenter(leg));
       expect(e.selection, {5});
       expect(find.text('Название и размеры…'), findsOneWidget);
       await t.tap(find.text('Дублировать'));

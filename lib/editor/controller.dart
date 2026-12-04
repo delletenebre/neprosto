@@ -872,7 +872,7 @@ class Editor extends ChangeNotifier {
     final doors = {...closed.groupDoors};
     final previous = doors.remove(group);
     if (hinge != null) {
-      final parts = closed.beams.where((b) => b.group == group).toList();
+      final parts = closed.groupMembers(group).toList();
       if (parts.length < 2) return doc;
       doors[group] = previous == null
           ? GroupDoor.fit(
@@ -1176,13 +1176,20 @@ class Editor extends ChangeNotifier {
     final all = {for (final id in selection) ...project.assembly(id)};
     final group = project.nextGroup;
     selection = all;
-    commit(project.edit(all, (b) => b.copy(group: group)));
+    commit(
+      project.edit(all, (b) => b.copy(groupPath: [group, ...b.groupPath])),
+    );
   }
 
   void ungroup() {
     if (!canUngroup) return;
     final all = {for (final id in selection) ...project.assembly(id)};
-    commit(project.edit(all, (b) => b.copy(ungroup: true)));
+    commit(
+      project.edit(
+        all,
+        (b) => b.group == null ? b : b.copy(groupPath: b.groupPath.skip(1)),
+      ),
+    );
   }
 
   void delete() {

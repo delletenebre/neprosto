@@ -649,6 +649,56 @@ void main() {
       expect(editor.project.beams, hasLength(4));
     },
   );
+
+  test(
+    'Ungroup restores one level of assemblies at a time after reopening',
+    () {
+      final project = Project('Стеллаж', [
+        bar(1, 0, 0, 0, 500).copy(group: 1),
+        bar(2, 0, 40, 0, 500).copy(group: 1, hidden: true),
+        bar(3, 0, 80, 0, 500).copy(group: 2),
+        bar(4, 0, 120, 0, 500).copy(group: 2),
+        bar(5, 0, 160, 0, 500),
+      ]).copy(groupNames: {1: 'Каркас', 2: 'Полки'});
+      final editor = Editor(project)
+        ..select(1)
+        ..select(3, multi: true)
+        ..group();
+      final middle = editor.selectedGroup!;
+      editor
+        ..commit(editor.project.withGroupName(middle, 'Секция'))
+        ..select(5, multi: true)
+        ..group();
+      final saved = Project.decode(editor.project.encode());
+      expect(saved.assembly(1), {1, 2, 3, 4, 5});
+      expect(saved.byId[2]!.hidden, isTrue);
+      expect(saved.remove({1}).groupNames, {2: 'Полки', middle: 'Секция'});
+
+      final reopened = Editor(saved)
+        ..select(5)
+        ..ungroup();
+      expect(reopened.project.assembly(5), {5});
+      expect(reopened.project.assembly(1), {1, 2, 3, 4});
+      expect(reopened.project.groupNames[middle], 'Секция');
+      final firstSplit = reopened.project;
+      reopened.undo();
+      expect(reopened.project, same(saved));
+      reopened.redo();
+      expect(reopened.project, same(firstSplit));
+
+      reopened.ungroup();
+      expect(reopened.project.assembly(1), {1, 2});
+      expect(reopened.project.assembly(3), {3, 4});
+      expect(reopened.project.groupNames, project.groupNames);
+      reopened.ungroup();
+      expect(
+        reopened.project.encode(),
+        project.edit({1, 2, 3, 4}, (b) => b.copy(ungroup: true)).encode(),
+      );
+      expect(reopened.canUngroup, isFalse);
+    },
+  );
+
   test('Arithmetic, project units and saved length and angle increments', () {
     expect(calculate('4*10+12'), 52);
     expect(calculate(' (12,5 + 3.5) / 2 '), 8);

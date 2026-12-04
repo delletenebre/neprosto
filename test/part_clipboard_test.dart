@@ -199,6 +199,34 @@ void main() {
     },
   );
 
+  test('A copied outer assembly can be ungrouped in the target project', () {
+    final source =
+        Editor(
+            Project('Source', [
+              panel(1).copy(group: 1),
+              panel(2)
+                  .copy(group: 1, hidden: true, origin: Vector3(10, 20, 48)),
+              panel(3).copy(origin: Vector3(900, 0, 0)),
+            ]).copy(
+              groupNames: {1: 'Front'},
+              groupDoors: {1: GroupDoor(DoorHinge.left, axis(0), axis(2))},
+            ),
+          )
+          ..selectAll()
+          ..group();
+    final target = Editor(Project('Target', [panel(1).copy(group: 1)]));
+    target.pasteParts(Project.decode(source.selectedParts().encode()));
+    expect(target.project.assembly(2), {2, 3, 4});
+    target.ungroup();
+    expect(target.project.assembly(2), {2, 3});
+    expect(target.project.byId[3]!.hidden, isTrue);
+    expect(target.project.byId[4]!.group, isNull);
+    final front = target.project.byId[2]!.group!;
+    expect(front, isNot(1));
+    expect(target.project.groupNames[front], 'Front');
+    expect(target.project.groupDoors[front]!.hinge, DoorHinge.left);
+  });
+
   test('An individually selected group member pastes as a standalone part', () {
     final board = panel(1).copy(group: 1);
     final source = Editor(

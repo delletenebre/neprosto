@@ -198,7 +198,7 @@ class GroupDoor {
       );
 
   Project Function(double) swing(Project project, int group) {
-    final parts = project.beams.where((b) => b.group == group);
+    final parts = project.groupMembers(group);
     final ids = parts.map((b) => b.id).toSet();
     final front = right.cross(top);
     final bounds = _boundsInBasis(parts, right, top, front);

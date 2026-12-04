@@ -4,21 +4,26 @@ extension PartTransfer on Editor {
   Project selectedParts({bool includeDimensions = true}) {
     // A complete hinged assembly also needs its hidden members.
     final doors = {
-      for (final group
-          in selection.map((id) => project.byId[id]?.group).nonNulls)
-        if (project.groupDoors.containsKey(group)) group,
+      for (final id in selection)
+        for (final group in project.byId[id]?.groupPath ?? const <int>[])
+          if (project.groupDoors.containsKey(group)) group,
     };
     for (final part in project.beams) {
       if (!part.hidden && !selection.contains(part.id)) {
-        doors.remove(part.group);
+        doors.removeAll(part.groupPath);
       }
     }
     final members = project.beams
         .where(
-          (part) => selection.contains(part.id) || doors.contains(part.group),
+          (part) =>
+              selection.contains(part.id) || part.groupPath.any(doors.contains),
         )
         .toList();
     final ids = {for (final part in members) part.id};
+    final incompleteGroups = {
+      for (final part in project.beams)
+        if (!ids.contains(part.id)) ...part.groupPath,
+    };
     return Project(
       '',
       members,
@@ -31,7 +36,10 @@ extension PartTransfer on Editor {
       null,
       project.groupNames,
       0,
-      {for (final group in doors) group: project.groupDoors[group]!},
+      {
+        for (final entry in project.groupDoors.entries)
+          if (!incompleteGroups.contains(entry.key)) entry.key: entry.value,
+      },
     );
   }
 
@@ -46,7 +54,7 @@ extension PartTransfer on Editor {
     var nextId = project.nextId, nextGroup = project.nextGroup;
     final ids = {for (final part in parts.beams) part.id: nextId++};
     final groupSizes = <int, int>{};
-    for (final group in parts.beams.map((part) => part.group).nonNulls) {
+    for (final group in parts.beams.expand((part) => part.groupPath)) {
       groupSizes[group] = (groupSizes[group] ?? 0) + 1;
     }
     final groups = {
@@ -71,8 +79,7 @@ extension PartTransfer on Editor {
         part.copy(
           id: ids[part.id]!,
           origin: part.origin + translation,
-          group: groups[part.group],
-          ungroup: !groups.containsKey(part.group),
+          groupPath: part.groupPath.map((group) => groups[group]).nonNulls,
         ),
     ];
     final newIds = ids.values.toSet();

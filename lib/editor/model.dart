@@ -155,7 +155,9 @@ class Beam {
   final int id;
   final String name;
   final Vector3 origin, size, along, across;
-  final int? group;
+  // From the outermost assembly to the innermost group containing this part.
+  final List<int> groupPath;
+  int? get group => groupPath.firstOrNull;
   final int locks;
   final bool hidden;
   final PartFinish finish;
@@ -238,7 +240,8 @@ class Beam {
     this.size,
     this.along,
     this.across, {
-    this.group,
+    int? group,
+    Iterable<int>? groupPath,
     this.locks = 0,
     this.hidden = false,
     this.finish = woodFinish,
@@ -255,7 +258,12 @@ class Beam {
     Map<RabbetEdge, Rabbet> rabbets = const {},
     this.startCut = (y: 0, z: 0),
     this.endCut = (y: 0, z: 0),
-  }) : _edgeHoles = edgeHoles.isEmpty ? const [] : List.unmodifiable(edgeHoles),
+  }) : groupPath = groupPath != null && groupPath.isNotEmpty
+           ? List.unmodifiable(groupPath)
+           : group == null
+           ? const []
+           : List.unmodifiable([group]),
+       _edgeHoles = edgeHoles.isEmpty ? const [] : List.unmodifiable(edgeHoles),
        holes = bore == null
            ? (holes.isEmpty ? const [] : List.unmodifiable(holes))
            : List.unmodifiable([
@@ -322,6 +330,7 @@ class Beam {
     Vector3? along,
     Vector3? across,
     int? group,
+    Iterable<int>? groupPath,
     bool ungroup = false,
     int? id,
     int? locks,
@@ -347,7 +356,9 @@ class Beam {
     size ?? this.size,
     along ?? this.along,
     across ?? this.across,
-    group: ungroup ? null : group ?? this.group,
+    groupPath: ungroup
+        ? const []
+        : groupPath ?? (group == null ? this.groupPath : [group]),
     locks: locks ?? this.locks,
     hidden: hidden ?? this.hidden,
     finish: finish ?? this.finish,
@@ -398,6 +409,7 @@ class Beam {
     'along': _xyz(along),
     'across': _xyz(across),
     'group': group,
+    if (groupPath.length > 1) 'innerGroups': groupPath.sublist(1),
     'locks': locks,
     if (_drillGroups case final groups?
         when groups.members.isNotEmpty || holes.any((h) => h.boltBore != null))
@@ -433,6 +445,7 @@ class Beam {
         cuts.any((v) => !v.isFinite || v.abs() > maxCutOffset)) {
       throw FormatException(editorStrings.invalidEndCut);
     }
+    final group = json['group'] as int?;
     final b = Beam(
       json['id'] as int,
       json['name'] as String,
@@ -440,7 +453,12 @@ class Beam {
       _readVector(json['size']),
       _readVector(json['along']),
       _readVector(json['across']),
-      group: json['group'] as int?,
+      groupPath: [
+        if (group != null) ...[
+          group,
+          ...(json['innerGroups'] as List? ?? const []).cast<int>(),
+        ],
+      ],
       locks: json['locks'] as int? ?? 0,
       hidden: json['hidden'] as bool? ?? false,
       finish: readPartFinish(json['finish']),
@@ -763,16 +781,11 @@ class Project {
     Map<int, GroupDoor> doors = const {},
   ]) : beams = List.unmodifiable(beams),
        dimensions = List.unmodifiable(dimensions) {
-    if (doors.isNotEmpty) {
-      _groupDoors = Map.unmodifiable({
-        for (final id in this.beams.map((b) => b.group).nonNulls)
-          id: ?doors[id],
-      });
-    }
-    if (groupNames.isNotEmpty) {
+    if (doors.isNotEmpty || groupNames.isNotEmpty) {
+      final ids = this.beams.expand((b) => b.groupPath).toSet();
+      _groupDoors = Map.unmodifiable({for (final id in ids) id: ?doors[id]});
       _groupNames = Map.unmodifiable({
-        for (final id in this.beams.map((b) => b.group).nonNulls)
-          id: ?groupNames[id],
+        for (final id in ids) id: ?groupNames[id],
       });
     }
   }
@@ -791,7 +804,7 @@ class Project {
         )
       : this;
   int get nextId => beams.fold(0, (v, b) => math.max(v, b.id)) + 1;
-  int get nextGroup => beams.fold(0, (v, b) => math.max(v, b.group ?? 0)) + 1;
+  int get nextGroup => beams.expand((b) => b.groupPath).fold(0, math.max) + 1;
   Project copy({
     String? name,
     Iterable<Beam>? beams,
@@ -812,13 +825,12 @@ class Project {
   Set<int> assembly(int id) {
     final b = byId[id];
     if (b == null) return {};
-    return b.group == null
-        ? {id}
-        : {
-            for (final member in beams)
-              if (member.group == b.group) member.id,
-          };
+    final group = b.group;
+    return group == null ? {id} : groupMembers(group).map((b) => b.id).toSet();
   }
+
+  Iterable<Beam> groupMembers(int group) =>
+      beams.where((b) => b.groupPath.contains(group));
 
   Project edit(Set<int> ids, Beam Function(Beam) update) =>
       copy(beams: beams.map((b) => ids.contains(b.id) ? update(b) : b));
@@ -886,7 +898,7 @@ class Project {
   }) {
     final rotatedGroups = groupDoors.keys.toSet();
     for (final b in beams) {
-      if (!ids.contains(b.id)) rotatedGroups.remove(b.group);
+      if (!ids.contains(b.id)) rotatedGroups.removeAll(b.groupPath);
     }
     return copy(
       groupDoors: {
@@ -912,14 +924,17 @@ class Project {
 
   Project remove(Set<int> ids) {
     final remaining = beams.where((b) => !ids.contains(b.id)).toList();
-    final counts = <int?, int>{};
-    for (final b in remaining) {
-      counts[b.group] = (counts[b.group] ?? 0) + 1;
+    final counts = <int, int>{};
+    for (final group in remaining.expand((b) => b.groupPath)) {
+      counts[group] = (counts[group] ?? 0) + 1;
     }
     return copy(
       beams: remaining.map(
-        (b) =>
-            b.group != null && counts[b.group] == 1 ? b.copy(ungroup: true) : b,
+        (b) => b.groupPath.any((group) => counts[group] == 1)
+            ? b.copy(
+                groupPath: b.groupPath.where((group) => counts[group]! > 1),
+              )
+            : b,
       ),
       dimensions: dimensions.where(
         (d) => !ids.contains(d.a.beam) && !ids.contains(d.b.beam),
@@ -991,6 +1006,16 @@ class Project {
             .expand((d) => [d.a, d.b])
             .any((a) => a.beam != null && !p.byId.containsKey(a.beam))) {
       throw FormatException(editorStrings.brokenPartReferences);
+    }
+    final parents = <int, int?>{};
+    for (final part in p.beams) {
+      int? parent;
+      for (final group in part.groupPath) {
+        if (parents.putIfAbsent(group, () => parent) != parent) {
+          throw FormatException(editorStrings.brokenPartReferences);
+        }
+        parent = group;
+      }
     }
     return p;
   }

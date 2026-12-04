@@ -53,6 +53,36 @@ void main() {
     expect(reopened.project.groupDoors[group]!.isOpen, isTrue);
   });
 
+  test('Ungroup restores an open lid after rotating its parent assembly', () {
+    final hidden = lid.first.id, visible = lid.last.id;
+    final other = chest.beams.firstWhere((b) => b.group == null).id;
+    final editor = Editor(chest)
+      ..setPartsHidden({hidden}, true)
+      ..select(visible)
+      ..toggleGroupDoor(group)
+      ..select(other, multi: true)
+      ..group();
+    final members = editor.project.assembly(visible);
+    final pivot = Vector3.zero();
+    editor.commit(editor.project.rotate(members, axis(2), 27, pivot: pivot));
+    editor.ungroup();
+    expect(editor.project.groupNames[group], 'Крышка');
+    expect(editor.project.groupDoors[group]!.isOpen, isTrue);
+    expect(editor.project.byId[hidden]!.hidden, isTrue);
+    editor.toggleGroupDoor(group);
+    final expected = chest.rotate(members, axis(2), 27, pivot: pivot);
+    for (final id in members) {
+      for (var corner = 0; corner < 8; corner++) {
+        expect(
+          editor.project.byId[id]!
+              .corner(corner)
+              .distanceTo(expected.byId[id]!.corner(corner)),
+          lessThan(1e-7),
+        );
+      }
+    }
+  });
+
   test(
     'A rotated duplicate keeps a separate working hinge and hidden members',
     () {

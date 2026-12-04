@@ -72,9 +72,10 @@ class DrawingParts {
   // Visibility, selection and door animation are presentation choices. Resolve
   // mating holes on a closed assembly so both sides identify one installation.
   static Project _assembly(Project project) {
-    for (final entry in project.groupDoors.entries) {
-      if (entry.value.isOpen) {
-        project = entry.value.swing(project, entry.key)(1);
+    // Closing a parent updates the axes of its nested doors.
+    for (final group in project.groupDoors.keys) {
+      if (project.groupDoors[group] case final door? when door.isOpen) {
+        project = door.swing(project, group)(1);
       }
     }
     if (project.hasHiddenParts || project.beams.any((b) => b.doorOpen)) {

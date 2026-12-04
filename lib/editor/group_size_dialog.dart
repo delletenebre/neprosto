@@ -8,7 +8,7 @@ Future<Project?> _editGroupSize(
   Offset position,
   DialogSource? source,
 ) {
-  final members = project.beams.where((b) => b.group == group).toList();
+  final members = project.groupMembers(group).toList();
   final ids = {for (final member in members) member.id};
   Bounds3 boundsOf(Project p) =>
       Bounds3.points(ids.expand((id) => p.byId[id]!.corners));
